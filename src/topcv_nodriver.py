@@ -8,15 +8,20 @@ import logging
 import math
 import numpy as np
 from datetime import datetime
+from urllib.parse import urlparse, urlencode, parse_qs, urlunparse
+from html.parser import HTMLParser
+import sys
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))) # find config.py in root dir
+from config import SEARCH_KEYWORDS as KEYWORDS
 
 timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
 script_start_time = time.time()
 
-OUTPUT_DIR = os.path.join("f:/data_job_market_repo/test", "topcv/raw_data")
+OUTPUT_DIR = "f:/data_job_market_repo/test/topcv/raw_data"
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 OUTPUT_FILE = os.path.join(OUTPUT_DIR, f"topcv_test_data_{timestamp}.jsonl")
 
-LOG_DIR = os.path.join("f:/data_job_market_repo/test", "topcv/logs")
+LOG_DIR = "f:/data_job_market_repo/test/topcv/logs"
 os.makedirs(LOG_DIR, exist_ok=True)
 LOG_FILE = os.path.join(LOG_DIR, f"topcv_{timestamp}.log")
 
@@ -30,50 +35,15 @@ logging.basicConfig(
 )
 log = logging.getLogger()
 
-KEYWORDS = [
-    # Data Core
-    "data-analyst", "data", "data-engineer", "data-scientist",
-    "data-science", "data-analytics", "data-architect", "data-modeler",
-    "data-warehouse", "data-governance", "data-quality", "big-data",
-    # BI
-    "business-intelligence", "analytics-engineer", "bi-developer",
-    "power-bi", "tableau",
-    # Engineering / Database
-    "etl", "database-administrator", "sql",
-    # ML / AI Classic
-    "machine-learning", "deep-learning", "mlops", "ai-engineer",
-    "ai-developer", "ai-researcher", "artificial-intelligence",
-    "computer-vision", "nlp",
-    # GenAI / Modern AI
-    "generative-ai", "gen-ai", "llm", "prompt-engineer", "chatbot",
-    # intern versions
-    "intern-data", "intern-data-analyst", "intern-data-engineer",
-    "intern-data-scientist", "intern-data-science", "intern-data-analytics",
-    "intern-data-architect", "intern-data-modeler", "intern-data-warehouse",
-    "intern-data-governance", "intern-data-quality", "intern-big-data",
-    "intern-business-intelligence", "intern-analytics-engineer",
-    "intern-bi-developer", "intern-power-bi", "intern-tableau",
-    "intern-etl", "intern-database-administrator", "intern-sql",
-    "intern-machine-learning", "intern-deep-learning", "intern-mlops",
-    "intern-ai-engineer", "intern-ai-developer", "intern-ai-researcher",
-    "intern-artificial-intelligence", "intern-computer-vision", "intern-nlp",
-    "intern-generative-ai", "intern-gen-ai", "intern-llm",
-    "intern-prompt-engineer", "intern-chatbot",
-]
 
-# --- seen URLs để tránh scrape trùng ---
-# seen_urls = set()
-
-
+# strip paremeters in links
 def clean_url(url: str) -> str:
-    """
-    Bỏ toàn bộ tracking query params (ta_source, sr_id, ...) khỏi URL TopCV.
-    Chỉ giữ lại path, tránh lỗi CDP -32602 khi các params có ký tự đặc biệt.
-    """
-    from urllib.parse import urlparse, urlunparse
-    parsed = urlparse(url)
-    # TopCV job detail URL chứa đủ thông tin trong path, không cần query string
+    parsed = urlparse(url) # split the url into its components
     return urlunparse(parsed._replace(query="", fragment=""))
+    '''
+    https://www.topcv.vn/viec-lam/python-developer/123456.html?ta_source=search&sr_id=abc%2Fxyz#top (input)
+    https://www.topcv.vn/viec-lam/python-developer/123456.html (output)
+    '''
 
 
 async def human_sleep(min_s=1.0, max_s=4.0):
@@ -96,15 +66,6 @@ async def wait_for_cloudflare(tab, timeout=30):
 
 
 async def dismiss_popup(tab):
-    """
-    Dismiss tất cả các loại popup của TopCV:
-      1. Rating popup    – "Bạn thấy TopCV thế nào?" → bấm "Bỏ qua"
-      2. CV upload popup – "Nhắc tôi sau" / "Bỏ qua"
-      3. Cookie/consent  – nút "Đồng ý"
-      4. Upsell          – "Không, cảm ơn" / "Đóng"
-      5. Fallback        – bất kỳ nút × (close) nào còn lại trong overlay
-    Chạy tối đa 2 lần để bắt các popup xuất hiện theo tầng.
-    """
     # (text_to_find, log_label)
     DISMISS_TEXTS = [
         ("Bỏ qua",        "rating/skip popup"),
@@ -117,7 +78,7 @@ async def dismiss_popup(tab):
     for attempt in range(2):
         dismissed_any = False
 
-        # --- 1. Text-based buttons ---
+        # find for text-based buttons
         for text, label in DISMISS_TEXTS:
             try:
                 btn = await tab.find(text, timeout=3)
@@ -130,13 +91,13 @@ async def dismiss_popup(tab):
             except Exception:
                 continue
 
-        # --- 2. Fallback: nút × / close-button trong modal/overlay ---
+        # if no text-based buttons, find for icon-based buttons (x)
         if not dismissed_any:
             try:
                 closed = await tab.evaluate("""
                     (() => {
                         const selectors = [
-                            // TopCV "Lời mời cơ hội nghề nghiệp" popup (SVG × góc trên phải)
+                            // TopCV "Lời mời cơ hội nghề nghiệp" popup
                             '.job-invitation-modal .close',
                             '.job-invitation-modal button.close',
                             '.modal-job-invitation .close',
@@ -151,12 +112,12 @@ async def dismiss_popup(tab):
                             '.popup .close',
                             '[class*="modal"] button[class*="close"]',
                             '[class*="popup"] button[class*="close"]',
-                            // Last resort: bất kỳ nút × visible nào trong overlay
+                            // Last resort: click any x buttons visible
                             'button.close:not([style*="display:none"])',
                         ];
                         for (const sel of selectors) {
                             const btn = document.querySelector(sel);
-                            // chỉ click nếu element thực sự visible
+                            // only click visible elements
                             if (btn && btn.offsetParent !== null) {
                                 btn.click();
                                 return sel;
@@ -172,13 +133,13 @@ async def dismiss_popup(tab):
             except Exception:
                 pass
 
-        # Nếu không dismiss được gì thêm, không cần thử lần 2
+        # if find none of both cases, break the loop
         if not dismissed_any:
             break
 
 
+# helper function to get text of an element
 async def get_text(tab, selector):
-    """Lấy text của một element, trả về None nếu không tìm thấy."""
     try:
         el = await tab.select(selector)
         if el is None:
@@ -188,8 +149,8 @@ async def get_text(tab, selector):
         return None
 
 
+# helper function to get a list of texts of many elements
 async def get_texts(tab, selector):
-    """Lấy list text của nhiều elements."""
     try:
         els = await tab.select_all(selector)
         if not els:
@@ -199,8 +160,8 @@ async def get_texts(tab, selector):
         return []
 
 
+# use JS to het inner text of complex components
 async def get_innertext(tab, js_selector):
-    """Dùng JS evaluate để lấy innerText của element (cho nội dung có HTML phức tạp)."""
     try:
         result = await tab.evaluate(f"""
             (() => {{
@@ -214,23 +175,8 @@ async def get_innertext(tab, js_selector):
         return None
 
 
+# scrape a single job posting page page
 async def scrape_job_page(tab, url):
-    """
-    Scrape thông tin từ trang job detail của TopCV.
-
-    Chiến lược (theo độ bền vững giảm dần):
-      1. JSON-LD  – <script type="application/ld+json"> — không bao giờ thay đổi vì là
-                    chuẩn SEO schema.org. Dùng cho: title, salary, location, YOE,
-                    position, description, requirements, benefits, due_date, tags.
-      2. Label-based DOM — tìm theo text label tiếng Việt (ít thay đổi hơn class).
-                    Dùng cho: position, degree (không có trong JSON-LD).
-      3. CSS selector fallback — chỉ dùng khi cả 2 trên miss.
-    """
-    from html.parser import HTMLParser
-
-    # =========================================================================
-    # Helper: strip HTML tags → plain text
-    # =========================================================================
     class _StripHTML(HTMLParser):
         def __init__(self):
             super().__init__()
@@ -239,41 +185,36 @@ async def scrape_job_page(tab, url):
             self._parts.append(data)
         def get_text(self):
             return " ".join(p.strip() for p in self._parts if p.strip())
-
+ 
     def strip_html(html_str: str) -> str:
         if not html_str:
             return ""
         p = _StripHTML()
         p.feed(html_str)
         return p.get_text()
-
-    # =========================================================================
-    # 1. Đọc JSON-LD
-    # =========================================================================
+ 
+    # extract information from LD+JSON (core)
     ld_raw = await tab.evaluate("""
         (() => {
             const el = document.querySelector('script[type="application/ld+json"]');
             return el ? el.textContent : null;
         })()
     """)
-
+ 
     ld = {}
     if ld_raw:
         try:
             ld = json.loads(ld_raw)
         except Exception:
             log.warning(f"Failed to parse JSON-LD at {url}")
-
-    # ---- job_title ----
+ 
     job_title = ld.get("title") or None
-
-    # ---- salary_range ----
+ 
     try:
         salary_range = ld["baseSalary"]["value"]["value"]
     except (KeyError, TypeError):
         salary_range = None
-
-    # ---- location ----
+ 
     try:
         addr = ld["jobLocation"]["address"]
         parts = [
@@ -284,56 +225,79 @@ async def scrape_job_page(tab, url):
         location = ", ".join(p for p in parts if p) or None
     except (KeyError, TypeError):
         location = None
-
-    # ---- years_of_experience ----
-    # JSON-LD lưu monthsOfExperience → chuyển sang năm (làm tròn lên)
+ 
+    # get YoE by parsing monthsOfExperience in LD+JSON
     try:
         months = ld["experienceRequirements"]["monthsOfExperience"]
         years_of_experience = str(math.ceil(months / 12)) if months else None
     except (KeyError, TypeError):
         years_of_experience = None
-
-    # ---- position (occupationalCategory) ----
+ 
     position = ld.get("occupationalCategory") or None
+ 
+    industry = ld.get("industry") or None
+ 
+    date_posted = ld.get("datePosted", "")
+    if date_posted:
+        try:
+            from datetime import datetime as _dt
+            posted_date = _dt.fromisoformat(date_posted).strftime("%d/%m/%Y")
+        except Exception:
+            posted_date = date_posted[:10] 
+    else:
+        posted_date = None
+ 
 
-    # ---- description field trong JSON-LD chứa cả mô tả + yêu cầu + quyền lợi
-    #      được wrap trong <h2> sections → tách ra
-    # =========================================================================
     ld_description_html = ld.get("description", "")
-
+ 
     def extract_section(html: str, heading: str) -> str:
-        """Lấy nội dung sau <h2>heading</h2> đến <h2> kế tiếp."""
         import re
         pattern = rf'<h2[^>]*>{re.escape(heading)}<\/h2>(.*?)(?=<h2|$)'
         m = re.search(pattern, html, re.DOTALL | re.IGNORECASE)
         return strip_html(m.group(1)) if m else ""
-
+ 
     job_description  = extract_section(ld_description_html, "Mô tả công việc") or None
     job_requirements = extract_section(ld_description_html, "Yêu cầu ứng viên") or None
-
-    # ---- benefits ----
+ 
     benefits_html = ld.get("jobBenefits", "")
     if not benefits_html:
-        # một số layout nhét benefits vào description
         benefits_html = extract_section(ld_description_html, "Quyền lợi được hưởng")
-
-    # parse từng <li> thành list
+ 
     import re as _re
     li_items = _re.findall(r'<li[^>]*>(.*?)<\/li>', benefits_html, _re.DOTALL)
     if li_items:
         benefits = [strip_html(li).strip() for li in li_items if strip_html(li).strip()]
     else:
         benefits = [strip_html(benefits_html)] if benefits_html else []
-
-    # ---- general_information (skills tags) ----
+ 
     skills_str = ld.get("skills", "")
-    general_information = [s.strip() for s in skills_str.split(",") if s.strip()] if skills_str else []
-    # Fallback sang DOM tags nếu JSON-LD không có
-    if not general_information:
-        general_information = await get_texts(tab, '.job-tags__group-list-tag-scroll .item')
-
-    # ---- due_date ----
-    # validThrough: "2026-06-20T23:59:59+07:00" → "20/06/2026"
+    skills = [s.strip() for s in skills_str.split(",") if s.strip()] if skills_str else []
+ 
+    general_information = await get_texts(tab, '.job-tags__group-list-tag-scroll .item')
+ 
+    try:
+        company_name = ld["hiringOrganization"].get("name") or None
+    except (KeyError, TypeError):
+        company_name = None
+    # try:
+    #     company_url = ld["hiringOrganization"].get("sameAs") or None
+    # except (KeyError, TypeError):
+    #     company_url = None
+ 
+    # employer_overview = ld.get("employerOverview") or None
+    
+    # total openings = number of people company wants to hire
+    try:
+        total_openings = int(ld["totalJobOpenings"]) if ld.get("totalJobOpenings") else None
+    except (ValueError, TypeError):
+        total_openings = None
+ 
+    # try:
+    #     currency = ld["baseSalary"]["value"]["currency"] or None
+    # except (KeyError, TypeError):
+    #     currency = None
+ 
+    # due date
     valid_through = ld.get("validThrough", "")
     if valid_through:
         try:
@@ -341,21 +305,15 @@ async def scrape_job_page(tab, url):
             dt = _dt.fromisoformat(valid_through)
             due_date = dt.strftime("%d/%m/%Y")
         except Exception:
-            due_date = valid_through[:10]  # fallback: lấy YYYY-MM-DD
+            due_date = valid_through[:10]
     else:
         due_date = None
-
-    # =========================================================================
-    # 2. Label-based DOM fallback cho những gì JSON-LD không có
-    # =========================================================================
+ 
+    # get text by label
     async def get_by_label(label_text: str) -> str | None:
-        """
-        Tìm element chứa đúng label_text rồi trả về giá trị kề cạnh.
-        Hoạt động với mọi layout vì dựa vào text, không phải class.
-        """
         return await tab.evaluate(f"""
             (() => {{
-                // Tìm tất cả text nodes khớp label
+                // find nodes that match the label
                 const walker = document.createTreeWalker(
                     document.body,
                     NodeFilter.SHOW_ELEMENT,
@@ -363,14 +321,13 @@ async def scrape_job_page(tab, url):
                 );
                 while (walker.nextNode()) {{
                     const el = walker.currentNode;
-                    // chỉ lấy leaf-like nodes (ít children, text ngắn)
                     if (el.children.length <= 1 &&
                         el.innerText &&
                         el.innerText.trim() === '{label_text}') {{
-                        // thử nextElementSibling
+                        // try nextElementSibling
                         const sib = el.nextElementSibling;
                         if (sib) return sib.innerText.replace(/\\s+/g, ' ').trim();
-                        // thử parent rồi tìm sibling của parent
+                        // search parent node, if none then try sibling of parent node
                         const parentSib = el.parentElement?.nextElementSibling;
                         if (parentSib) return parentSib.innerText.replace(/\\s+/g, ' ').trim();
                     }}
@@ -378,15 +335,12 @@ async def scrape_job_page(tab, url):
                 return null;
             }})()
         """)
-
-    # position: ưu tiên JSON-LD, fallback label DOM
+ 
     if not position:
         position = await get_by_label("Cấp bậc")
-
-    # degree: chỉ có trong DOM
+ 
     degree = await get_by_label("Học vấn")
-
-    # Các field bị miss ở JSON-LD (trang cũ không có full LD) → fallback DOM
+ 
     if not job_title:
         job_title = await tab.evaluate("""
             (() => {
@@ -394,20 +348,20 @@ async def scrape_job_page(tab, url):
                 return el ? el.innerText.replace(/\\s+/g, ' ').trim() : null;
             })()
         """)
-
+ 
     if not salary_range:
         salary_range = await get_by_label("Mức lương") or \
                        await get_text(tab, '.section-salary .job-detail__info--section-content-value')
-
+ 
     if not location:
         loc_short = await get_by_label("Địa điểm") or \
                     await get_by_label("Địa điểm làm việc")
         location = loc_short
-
+ 
     if not years_of_experience:
         yoe_raw = await get_by_label("Kinh nghiệm")
         years_of_experience = yoe_raw.split()[0] if yoe_raw else None
-
+ 
     if not due_date:
         due_raw = await get_text(tab, '.job-detail__information-detail--actions-label')
         if due_raw:
@@ -419,15 +373,23 @@ async def scrape_job_page(tab, url):
                     return el ? el.innerText.replace(/\\s+/g, ' ').trim() : null;
                 })()
             """)
-
+ 
     return {
         "url": url,
         "job_title": job_title,
+        "posted_date": posted_date,
+        "industry": industry,
+        "company_name": company_name,
+        # "company_url": company_url,
+        # "employer_overview": employer_overview,
+        "total_openings": total_openings, 
         "salary_range": salary_range,
+        # "currency": currency,
         "location": location,
         "years_of_experience": years_of_experience,
         "position": position,
         "degree": degree,
+        "skills": skills,
         "general_information": general_information,
         "job_description": job_description,
         "job_requirements": job_requirements,
@@ -435,15 +397,11 @@ async def scrape_job_page(tab, url):
         "due_date": due_date,
         "platform": "TopCV",
     }
+    
+    
 async def scrape_listing_page(tab, keyword):
-    """
-    Scrape tất cả job URL từ một trang listing, trả về list URL.
-    TopCV listing page: div.job-item-search-result h3.title a[href]
 
-    NOTE: tab.evaluate() đôi khi trả về CDP object thay vì plain value.
-    Dùng JSON.stringify để ép về string rồi json.loads() bên Python.
-    """
-    # Scroll xuống cuối để trigger lazy-load toàn bộ job cards
+    # scroll to the end of listing page to trigger lazy loading
     await tab.evaluate("window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' })")
     await asyncio.sleep(1.5)
     await tab.evaluate("window.scrollTo({ top: 0, behavior: 'smooth' })")
@@ -460,29 +418,24 @@ async def scrape_listing_page(tab, keyword):
         job_urls = json.loads(raw) if raw else []
     except Exception:
         job_urls = []
-    # Đảm bảo mỗi phần tử là string thuần (tránh CDP object lọt qua)
     job_urls = [u for u in job_urls if isinstance(u, str) and u.startswith("http")]
     log.info(f"[{keyword}] Found {len(job_urls)} job links on {tab.url}")
     return job_urls
 
 
 async def get_next_page_url(tab):
-    """Lấy URL trang tiếp theo từ pagination."""
     try:
         raw = await tab.evaluate("""
             (() => {
                 const next = document.querySelector('ul.pagination li a[rel="next"]');
                 if (!next) return null;
-                // Ưu tiên href thật, fallback sang data-href
                 return next.href || next.getAttribute('data-href') || null;
             })()
         """)
         if not raw or not isinstance(raw, str):
             return None
-        # Strip tracking query params, chỉ giữ lại URL sạch
-        from urllib.parse import urlparse, urlencode, parse_qs, urlunparse
+        
         parsed = urlparse(raw)
-        # Chỉ giữ param 'page' nếu có, bỏ toàn bộ tracking params
         qs = parse_qs(parsed.query, keep_blank_values=False)
         clean_qs = {k: v for k, v in qs.items() if k == "page"}
         clean_url = urlunparse(parsed._replace(query=urlencode(clean_qs, doseq=True)))
@@ -531,14 +484,7 @@ async def main():
                 break
 
             for idx, job_url in enumerate(job_urls):
-                # Loại bỏ tracking params để tránh lỗi CDP -32602
                 job_url = clean_url(job_url)
-
-                # bỏ qua URL đã scrape
-                # if job_url in seen_urls:
-                #     log.info(f"[{keyword}] Skipping duplicate: {job_url}")
-                #     continue
-                # seen_urls.add(job_url)
 
                 log.info(f"[{keyword}] Scraping job {idx+1}/{len(job_urls)}: {job_url}")
 
@@ -548,7 +494,7 @@ async def main():
                     await human_sleep(1.5, 3.5)
                     await dismiss_popup(tab)
 
-                    # scroll xuống để lazy load content
+                    # trigger lazy load
                     await tab.evaluate("window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' })")
                     await asyncio.sleep(1.5)
                     await tab.evaluate("window.scrollTo({ top: 0, behavior: 'smooth' })")
@@ -566,8 +512,7 @@ async def main():
 
                 await human_sleep(1.0, 2.5)
 
-            # --- next page ---
-            # Cần quay lại listing page để lấy next page URL
+
             await tab.get(current_url)
             await wait_for_cloudflare(tab)
             await human_sleep(1.5, 3.0)
