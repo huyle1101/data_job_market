@@ -5,29 +5,21 @@ import os
 import sys
 import logging
 from datetime import datetime
-from bs4 import BeautifulSoup
-
-sys.stdout.reconfigure(encoding='utf-8')
-
-# ---------------------------------------------------------------------------
-# PATHS
-# ---------------------------------------------------------------------------
-
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-
-OUTPUT_DIR = os.path.join(BASE_DIR, "")          # fill in output folder
-OUTPUT_FILE = os.path.join(OUTPUT_DIR, "")       # fill in .jsonl filename
-
-LOG_DIR = os.path.join(BASE_DIR, "")             # fill in log folder
 timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+from bs4 import BeautifulSoup
+sys.stdout.reconfigure(encoding='utf-8')
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))) # find config.py in root dir
+from config import SEARCH_KEYWORDS as KEYWORDS
+
+
+OUTPUT_DIR = "f:/data_job_market_repo/test/vnw/raw_data"
+os.makedirs(OUTPUT_DIR, exist_ok=True)
+OUTPUT_FILE = os.path.join(OUTPUT_DIR, f"vnw_test_data_{timestamp}.jsonl")
+
+LOG_DIR = "f:/data_job_market_repo/test/vnw/logs"
+os.makedirs(LOG_DIR, exist_ok=True)
 LOG_FILE = os.path.join(LOG_DIR, f"vnw_{timestamp}.log")
 
-os.makedirs(OUTPUT_DIR, exist_ok=True)
-os.makedirs(LOG_DIR, exist_ok=True)
-
-# ---------------------------------------------------------------------------
-# LOGGING  (mirrors itviec_nodriver.py setup)
-# ---------------------------------------------------------------------------
 
 logging.basicConfig(
     level=logging.INFO,
@@ -35,62 +27,9 @@ logging.basicConfig(
     datefmt="%d/%m/%Y %H:%M:%S",
     handlers=[
         logging.FileHandler(LOG_FILE, encoding="utf-8"),
-        logging.StreamHandler(sys.stdout),      # also print to terminal
     ]
 )
 log = logging.getLogger()
-
-# ---------------------------------------------------------------------------
-# KEYWORDS  (from image)
-# ---------------------------------------------------------------------------
-
-KEYWORDS = [
-    # Data Core
-    "data", "data analyst", "data engineer", "data scientist",
-    "data science", "data analytics", "data architect", "data modeler",
-    "data warehouse", "data governance", "data quality", "big data",
-
-    # BI
-    "business intelligence", "analytics engineer", "bi developer",
-    "power bi", "tableau",
-
-    # Engineering / Database
-    "etl", "database administrator", "sql",
-
-    # ML / AI Classic
-    "machine learning", "deep learning", "mlops", "ai engineer",
-    "ai developer", "ai researcher", "artificial intelligence",
-    "computer vision", "nlp",
-
-    # GenAI / Modern AI
-    "generative ai", "gen ai", "llm", "prompt engineer", "chatbot",
-
-    # Data Core Intern
-    "intern data", "intern data analyst", "intern data engineer",
-    "intern data scientist", "intern data science", "intern data analytics",
-    "intern data architect", "intern data modeler", "intern data warehouse",
-    "intern data governance", "intern data quality", "intern big data",
-
-    # BI Intern
-    "intern business intelligence", "intern analytics engineer",
-    "intern bi developer", "intern power bi", "intern tableau",
-
-    # Engineering / Database Intern
-    "intern etl", "intern database administrator", "intern sql",
-
-    # ML / AI Classic Intern
-    "intern machine learning", "intern deep learning", "intern mlops",
-    "intern ai engineer", "intern ai developer", "intern ai researcher",
-    "intern artificial intelligence", "intern computer vision", "intern nlp",
-
-    # GenAI / Modern AI Intern
-    "intern generative ai", "intern gen ai", "intern llm",
-    "intern prompt engineer", "intern chatbot",
-]
-
-# ---------------------------------------------------------------------------
-# SHARED HEADERS  (same as test_playwright.py)
-# ---------------------------------------------------------------------------
 
 SEARCH_HEADERS = {
     'accept': '*/*',
@@ -113,27 +52,20 @@ PAGE_HEADERS = {
     'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
 }
 
-# ---------------------------------------------------------------------------
-# HELPERS
-# ---------------------------------------------------------------------------
 
+# convert ISO 8601 string (e.g. "2026-05-27T17:12:58+07:00") to dd/mm/yyyy
 def parse_date(iso_str):
-    # convert ISO 8601 string (e.g. "2026-05-27T17:12:58+07:00") to dd/mm/yyyy
-    # return None if the string is missing or unparseable
     if not iso_str:
         return None
     try:
-        # strip timezone offset so strptime can handle it without %z quirks
-        date_part = iso_str[:10]                          # "2026-05-27"
+        date_part = iso_str[:10]
         dt = datetime.strptime(date_part, "%Y-%m-%d")
         return dt.strftime("%d/%m/%Y")
     except Exception:
         return None
 
-
+# strip HTML tags and unescape entities, return plain text
 def clean_html(raw_html):
-    # strip HTML tags and unescape entities, return plain text
-    # mirrors the clean_html_data logic in other.py
     if not raw_html:
         return None
     try:
@@ -149,11 +81,8 @@ def clean_html(raw_html):
         log.info(f"clean_html error: {e}")
         return None
 
-# ---------------------------------------------------------------------------
-# STEP 1 - search request for one keyword, one page
-# ---------------------------------------------------------------------------
-
-def search_jobs(keyword, page=0, hits_per_page=100):
+# 100 hits per page is the server's cap
+def search_jobs(keyword, start_page=0, hits_per_page=100):
     # send POST to VietnamWorks search API and return raw JSON or None on error
     payload = {
         'query': keyword,
@@ -161,7 +90,7 @@ def search_jobs(keyword, page=0, hits_per_page=100):
         'ranges': [],
         'order': [{'field': 'approvedOn', 'value': 'desc'}],
         'hitsPerPage': hits_per_page,
-        'page': page,
+        'page': start_page, # start at page=0=first page
         'retrieveFields': [
             'jobId',
             'jobUrl',
@@ -196,14 +125,8 @@ def search_jobs(keyword, page=0, hits_per_page=100):
         log.info(f"Search request error: {e}")
         return None
 
-# ---------------------------------------------------------------------------
-# STEP 2 - parse one job entry from the search result data array
-# ---------------------------------------------------------------------------
-
+# extract all required flat fields from a single job dict
 def parse_job_entry(job):
-    # extract all required flat fields from a single job dict
-
-    # working locations: build a list of dicts with address + cityNameVI
     raw_locations = job.get('workingLocations') or []
     working_locations = [
         {
@@ -220,10 +143,14 @@ def parse_job_entry(job):
     # jobFunction: only need parentNameVI at top level
     job_function = job.get('jobFunction') or {}
     job_function_parent = job_function.get('parentNameVI')
+    
+    job_id = job.get('jobId')
+    raw_url = job.get('jobUrl') or ''
+    constructed_url = f"https://www.vietnamworks.com/job-{job_id}-jd" if not raw_url else raw_url
 
     return {
         'jobId':              job.get('jobId'),
-        'jobUrl':             job.get('jobUrl'),
+        'jobUrl':             constructed_url,
         'jobTitle':           job.get('jobTitle'),
         'posted_date':        parse_date(job.get('approvedOn')),
         'companyName':        job.get('companyName'),
@@ -234,18 +161,14 @@ def parse_job_entry(job):
         'jobLevelVI':         job.get('jobLevelVI'),
         'benefits':           benefits,
         'prettySalary':       job.get('prettySalary'),
-        # placeholders filled by fetch_job_detail below
+        # placeholders filled by fetch_job_detail fucntion below
         'jobDescription':     None,
         'jobRequirement':     None,
     }
 
-# ---------------------------------------------------------------------------
-# STEP 3 - fetch individual job page and extract description + requirement
-# ---------------------------------------------------------------------------
 
+# GET the job page HTML and use regex to extract jobDescription and jobRequirement
 def fetch_job_detail(job_url):
-    # GET the job page HTML and use regex to extract jobDescription and jobRequirement
-    # mirrors the extraction logic in other.py
     if not job_url:
         return None, None
 
@@ -259,14 +182,12 @@ def fetch_job_detail(job_url):
         log.info(f"Detail page request error: {e}")
         return None, None
 
-    # follow redirect hint embedded in Next.js HTML if the slug changed
     redirect_match = re.search(r'NEXT_REDIRECT;replace;(https://[^;]+);', html_text)
     if redirect_match:
         correct_url = redirect_match.group(1)
         log.info(f"Redirect detected, following: {correct_url}")
         return fetch_job_detail(correct_url)
 
-    # stitch Next.js chunked script tags back into one continuous string
     stitched = re.sub(
         r'"\]\)\s*</script>\s*<script[^>]*>\s*self\.__next_f\.push\(\[1,"',
         '',
@@ -274,14 +195,12 @@ def fetch_job_detail(job_url):
     )
 
     def extract_field(field_name, text):
-        # locate the field key, resolve any $ref variable, return raw HTML string
         match = re.search(rf'\\"{field_name}\\"\s*:\s*\\"(.*?)\\"', text)
         if not match:
             return None
 
         value = match.group(1)
 
-        # check if value is a reference variable like $2a or $abc
         ref_match = re.match(r'^\$([a-zA-Z0-9]+)$', value)
         if ref_match:
             var_id = ref_match.group(1)
@@ -298,21 +217,14 @@ def fetch_job_detail(job_url):
 
     return clean_html(raw_jd), clean_html(raw_jr)
 
-# ---------------------------------------------------------------------------
-# STEP 4 - append one job record to the JSONL output file
-# ---------------------------------------------------------------------------
-
+# append job record to output file
 def save_job(job_data):
     with open(OUTPUT_FILE, 'a', encoding='utf-8') as f:
         f.write(json.dumps(job_data, ensure_ascii=False) + '\n')
         f.flush()
 
-# ---------------------------------------------------------------------------
-# MAIN - loop keywords, paginate, deduplicate, fetch details, save
-# ---------------------------------------------------------------------------
 
 def main():
-    seen_job_ids = set()        # track already-processed jobIds across all keywords
     total_saved = 0
 
     log.info(f"Starting VietnamWorks scraper. Keywords: {len(KEYWORDS)}")
@@ -323,7 +235,7 @@ def main():
 
         while True:
             log.info(f"  Fetching page {page} for '{keyword}'...")
-            result = search_jobs(keyword, page=page)
+            result = search_jobs(keyword, start_page=page)
 
             if not result:
                 log.info(f"  No result returned, skipping keyword.")
@@ -340,12 +252,8 @@ def main():
 
             for job in jobs:
                 job_id = job.get('jobId')
-
-                # skip if we have already saved this job from a previous keyword
-                if job_id in seen_job_ids:
-                    log.info(f"  Duplicate jobId={job_id}, skipping.")
-                    continue
-                seen_job_ids.add(job_id)
+                # print(job_id)
+                # break # for testing 
 
                 # parse flat fields from search result
                 record = parse_job_entry(job)
@@ -371,5 +279,4 @@ def main():
     log.info(f"Scraper finished. Total jobs saved: {total_saved}")
 
 
-if __name__ == '__main__':
-    main()
+main()
