@@ -2,7 +2,9 @@ import nodriver as uc
 import asyncio
 import json
 import os
-# os.chdir("playwright")
+import sys
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))) # find config.py in root dir
+from config import SEARCH_KEYWORDS as KEYWORDS
 from dotenv import load_dotenv
 load_dotenv()
 from datetime import datetime, timedelta
@@ -34,52 +36,6 @@ logging.basicConfig(
     ]
 )
 log = logging.getLogger()
-
-
-KEYWORDS = [
-    # Data Core
-    "data", "data-analyst", "data-engineer", "data-scientist",
-    "data-science", "data-analytics", "data-architect", "data-modeler",
-    "data-warehouse", "data-governance", "data-quality", "big-data",
-
-    # BI
-    "business-intelligence", "analytics-engineer", "bi-developer",
-    "power-bi", "tableau",
-
-    # Engineering / Database
-    "etl", "database-administrator", "sql",
-
-    # ML / AI Classic
-    "machine-learning", "deep-learning", "mlops", "ai-engineer",
-    "ai-developer", "ai-researcher", "artificial-intelligence",
-    "computer-vision", "nlp",
-
-    # GenAI / Modern AI
-    "generative-ai", "gen-ai", "llm", "prompt-engineer", "chatbot",
-
-    # intern versions
-    # Data Core Intern
-    "intern-data", "intern-data-analyst", "intern-data-engineer", 
-    "intern-data-scientist", "intern-data-science", "intern-data-analytics", 
-    "intern-data-architect", "intern-data-modeler", "intern-data-warehouse", 
-    "intern-data-governance", "intern-data-quality", "intern-big-data",
-
-    # BI Intern
-    "intern-business-intelligence", "intern-analytics-engineer", 
-    "intern-bi-developer", "intern-power-bi", "intern-tableau",
-
-    # Engineering / Database Intern
-    "intern-etl", "intern-database-administrator", "intern-sql",
-
-    # ML / AI Classic Intern
-    "intern-machine-learning", "intern-deep-learning", "intern-mlops", 
-    "intern-ai-engineer", "intern-ai-developer", "intern-ai-researcher", 
-    "intern-artificial-intelligence", "intern-computer-vision", "intern-nlp",
-
-    # GenAI / Modern AI Intern
-    "intern-generative-ai", "intern-gen-ai", "intern-llm", 
-    "intern-prompt-engineer", "intern-chatbot"
-]
 
 current_date = datetime.now()
 
