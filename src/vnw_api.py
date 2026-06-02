@@ -119,7 +119,7 @@ def search_jobs(keyword, start_page=0, hits_per_page=100):
         if response.status_code == 200:
             return response.json()
         else:
-            log.info(f"Search failed [{response.status_code}] keyword='{keyword}' page={page}")
+            log.info(f"Search failed [{response.status_code}] keyword='{keyword}' page={start_page}")
             return None
     except Exception as e:
         log.info(f"Search request error: {e}")
