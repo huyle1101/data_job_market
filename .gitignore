@@ -12,6 +12,7 @@ scrape.py
 playwright/itviec_cookies.json
 test_playwright.py
 *.json
+*.jsonl
 *.html
 *.txt
 test.py

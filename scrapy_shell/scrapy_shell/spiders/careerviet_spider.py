@@ -5,6 +5,18 @@ import scrapy
 from scrapy_shell.items import careerviet_item
 import logging
 logger = logging.getLogger(__name__)
+import os
+import sys
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))) # find config.py in root dir
+from config import SEARCH_KEYWORDS as KEYWORDS
+
+OUTPUT_DIR = "f:/data_job_market_repo/test/careerviet/raw_data"
+os.makedirs(OUTPUT_DIR, exist_ok=True)
+OUTPUT_FILE = os.path.join(OUTPUT_DIR, f"careerviet_test_data_{timestamp}.jsonl")
+
+LOG_DIR = "f:/data_job_market_repo/test/careerviet/logs"
+os.makedirs(LOG_DIR, exist_ok=True)
+LOG_FILE = os.path.join(LOG_DIR, f"careerviet_{timestamp}.log")
 
 
 page=1
@@ -14,10 +26,10 @@ class CareervietSpiderSpider(scrapy.Spider):
 
     custom_settings = {
         "ROBOTSTXT_OBEY": False,
-        "LOG_FILE":f"f:/data_job_market_repo/test/careerviet/logs/careerviet_{timestamp}.log",
+        "LOG_FILE": LOG_FILE,
         "LOG_LEVEL":"INFO",
         "FEEDS":{
-            f"f:/data_job_market_repo/test/careerviet/raw_data/careerviet_{timestamp}.jsonl":{
+            OUTPUT_FILE :{
                 'format':'jsonlines',
                 "encoding": "utf8"
                 # "overwrite": False
@@ -39,21 +51,23 @@ class CareervietSpiderSpider(scrapy.Spider):
         "AUTOTHROTTLE_TARGET_CONCURRENCY"  : 32, # average number of requests Scrapy should be sending in parallel to each remote server
         
         "FEED_EXPORT_FIELDS": [ 
-            "url",
-            "title",
-            "company_name",
-            "location",
-            "posted_date",
-            "due_date",
-            "salary",
-            "job_category",
-            "experience",
-            "employment_type",
+            "url", # change
+            "job_title",# change
+            "company_name",# change
+            "explicit_location", # change (new name)
+            "city", # add
+            "posted_date",# change + parse
+            "due_date", # change + parse
+            "salary", # change
+            "job_category", # change
+            "years_of_experience", # change
+            "employment_type", # change
             "position",
-            "benefits",
+            "benefits", # change
             "job_description",
             "job_requirements",
-            "other_information"
+            "other_information",
+            "platform",
         ]
     }
 
@@ -62,100 +76,6 @@ class CareervietSpiderSpider(scrapy.Spider):
     # https://careerviet.vn/viec-lam/data-analyst-k-vi.html
     # https://careerviet.vn/viec-lam/data-engineer-k-vi.html
 
-    KEYWORDS = [
-        # Data Core
-        "data",
-        "data-analyst",
-        "data-engineer",
-        "data-scientist",
-        "data-science",
-        "data-analytics",
-        "data-architect",
-        "data-modeler",
-        "data-warehouse",
-        "data-governance",
-        "data-quality",
-        "big-data",
-
-        # BI
-        "business-intelligence",
-        "analytics-engineer",
-        "bi-developer",
-        "power-bi",
-        "tableau",
-
-        # Engineering / Database
-        "etl",
-        "database-administrator",
-        "sql",
-
-        # ML / AI Classic
-        "machine-learning",
-        "deep-learning",
-        "mlops",
-        "ai-engineer",
-        "ai-developer",
-        "ai-researcher",
-        "artificial-intelligence",
-        "computer-vision",
-        "nlp",
-
-        # GenAI / Modern AI
-        "generative-ai",
-        "gen-ai",
-        "llm",
-        "prompt-engineer",
-        "chatbot",
-
-        # Data Core
-        "intern-data",
-        "intern-data-analyst",
-        "intern-data-engineer",
-        "intern-data-scientist",
-        "intern-data-science",
-        "intern-data-analytics",
-        "intern-data-architect",
-        "intern-data-modeler",
-        "intern-data-warehouse",
-        "intern-data-governance",
-        "intern-data-quality",
-        "intern-big-data",
-
-        # BI
-        "intern-business-intelligence",
-        "intern-analytics-engineer",
-        "intern-bi-developer",
-        "intern-power-bi",
-        "intern-tableau",
-
-        # Engineering / Database
-        "intern-etl",
-        "intern-database-administrator",
-        "intern-sql",
-
-        # ML / AI Classic
-        "intern-machine-learning",
-        "intern-deep-learning",
-        "intern-mlops",
-        "intern-ai-engineer",
-        "intern-ai-developer",
-        "intern-ai-researcher",
-        "intern-artificial-intelligence",
-        "intern-computer-vision",
-        "intern-nlp",
-
-        # GenAI / Modern AI
-        "intern-generative-ai",
-        "intern-gen-ai",
-        "intern-llm",
-        "intern-prompt-engineer",
-        "intern-chatbot",
-    ]
-    # tmp = []
-    # for i in KEYWORDS:
-    #     tmp.append(f"https://careerviet.vn/viec-lam/{i}-k-vi.html")
-
-    # start with the first keyword, then move sequentially to the next one after exhausting all jobs of the current keyword
     current_keyword_index=0
     start_urls = [f"https://careerviet.vn/viec-lam/{KEYWORDS[0]}-k-vi.html"]
 
@@ -165,7 +85,8 @@ class CareervietSpiderSpider(scrapy.Spider):
         if len(job_links) > 0:
             for job_link in job_links:
                 yield response.follow(
-                    f'https://careerviet.vn/{job_link}',
+                    # f'https://careerviet.vn/{job_link}',
+                    job_link,
                     callback=self.parse_job                
                 )
         
