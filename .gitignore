@@ -17,3 +17,4 @@ test_playwright.py
 *.txt
 test.py
 test_topcv.py
+user_profile/
