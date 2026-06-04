@@ -18,3 +18,4 @@ test_playwright.py
 test.py
 test_topcv.py
 user_profile/
+vnw_extract.py
