@@ -53,17 +53,6 @@ PAGE_HEADERS = {
 }
 
 
-# convert ISO 8601 string (e.g. "2026-05-27T17:12:58+07:00") to dd/mm/yyyy
-def parse_date(iso_str):
-    if not iso_str:
-        return None
-    try:
-        date_part = iso_str[:10]
-        dt = datetime.strptime(date_part, "%Y-%m-%d")
-        return dt.strftime("%d/%m/%Y")
-    except Exception:
-        return None
-
 # strip HTML tags and unescape entities, return plain text
 def clean_html(raw_html):
     if not raw_html:
@@ -91,20 +80,7 @@ def search_jobs(keyword, start_page=0, hits_per_page=100):
         'order': [{'field': 'approvedOn', 'value': 'desc'}],
         'hitsPerPage': hits_per_page,
         'page': start_page, # start at page=0=first page
-        'retrieveFields': [
-            'jobId',
-            'jobUrl',
-            'jobTitle',
-            'approvedOn',
-            'companyName',
-            'workingLocations',
-            'expiredOn',
-            'jobFunction',
-            'yearsOfExperience',
-            'jobLevelVI',
-            'benefits',
-            'prettySalary',
-        ],
+        'retrieveFields': [],
         'exclude': [],
         'userId': None,
     }
@@ -125,49 +101,7 @@ def search_jobs(keyword, start_page=0, hits_per_page=100):
         log.info(f"Search request error: {e}")
         return None
 
-# extract all required flat fields from a single job dict
-def parse_job_entry(job):
-    raw_locations = job.get('workingLocations') or []
-    working_locations = [
-        {
-            'address': loc.get('address'),
-            'cityNameVI': loc.get('cityNameVI'),
-        }
-        for loc in raw_locations
-    ]
-
-    # benefits: collect every benefitValue string into a list
-    raw_benefits = job.get('benefits') or []
-    benefits = [b.get('benefitValue') for b in raw_benefits if b.get('benefitValue')]
-
-    # jobFunction: only need parentNameVI at top level
-    job_function = job.get('jobFunction') or {}
-    job_function_parent = job_function.get('parentNameVI')
-    
-    job_id = job.get('jobId')
-    raw_url = job.get('jobUrl') or ''
-    constructed_url = f"https://www.vietnamworks.com/job-{job_id}-jd" if not raw_url else raw_url
-
-    return {
-        'jobId':              job.get('jobId'),
-        'jobUrl':             constructed_url,
-        'jobTitle':           job.get('jobTitle'),
-        'posted_date':        parse_date(job.get('approvedOn')),
-        'companyName':        job.get('companyName'),
-        'workingLocations':   working_locations,
-        'due_date':           parse_date(job.get('expiredOn')),
-        'jobFunction':        job_function_parent,
-        'yearsOfExperience':  job.get('yearsOfExperience'),
-        'jobLevelVI':         job.get('jobLevelVI'),
-        'benefits':           benefits,
-        'prettySalary':       job.get('prettySalary'),
-        # placeholders filled by fetch_job_detail fucntion below
-        'jobDescription':     None,
-        'jobRequirement':     None,
-    }
-
-
-# GET the job page HTML and use regex to extract jobDescription and jobRequirement
+# GET the job page HTML and use regex to extract jobDescription and jobRequirement, and put it in the record based on jobid
 def fetch_job_detail(job_url):
     if not job_url:
         return None, None
@@ -217,7 +151,7 @@ def fetch_job_detail(job_url):
 
     return clean_html(raw_jd), clean_html(raw_jr)
 
-# append job record to output file
+# append job record to output files
 def save_job(job_data):
     with open(OUTPUT_FILE, 'a', encoding='utf-8') as f:
         f.write(json.dumps(job_data, ensure_ascii=False) + '\n')
@@ -234,41 +168,34 @@ def main():
         page = 0
 
         while True:
-            log.info(f"  Fetching page {page} for '{keyword}'...")
+            log.info(f"Fetching page {page} for '{keyword}'...")
             result = search_jobs(keyword, start_page=page)
 
             if not result:
-                log.info(f"  No result returned, skipping keyword.")
+                log.info(f"No result returned, skipping keyword.")
                 break
 
             meta = result.get('meta', {})
-            jobs = result.get('data', [])
+            jobs = result.get('data', []) 
             total_pages = meta.get('nbPages', 1)
 
-            log.info(f"  Page {page}/{total_pages - 1}, jobs on page: {len(jobs)}")
+            log.info(f"Page {page}/{total_pages - 1}, jobs on page: {len(jobs)}")
 
             if not jobs:
                 break
 
             for job in jobs:
-                job_id = job.get('jobId')
-                # print(job_id)
-                # break # for testing 
-
-                # parse flat fields from search result
-                record = parse_job_entry(job)
-
-                # fetch full description and requirement from detail page
-                job_url = record.get('jobUrl')
-                log.info(f"  Fetching detail for jobId={job_id} ...")
+                # fetch full description and requirement from detail page and save them into the job record based on jobUrl
+                job_url = job.get('jobUrl')
+                # log.info(f"  Fetching detail for jobId={job_id} ...")
                 jd, jr = fetch_job_detail(job_url)
-                record['jobDescription'] = jd
-                record['jobRequirement'] = jr
+                job['jobDescription'] = jd
+                job['jobRequirement'] = jr
 
                 # write to JSONL
-                save_job(record)
+                save_job(job)
                 total_saved += 1
-                log.info(f"  Saved: [{total_saved}] {record['jobTitle']} @ {record['companyName']}")
+                log.info(f"  Saved: [{total_saved}] {job['jobTitle']} @ {job['companyName']}")
 
             # move to next page if there are more
             page += 1
@@ -277,6 +204,5 @@ def main():
                 break
 
     log.info(f"Scraper finished. Total jobs saved: {total_saved}")
-
 
 main()
