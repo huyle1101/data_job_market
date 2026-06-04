@@ -37,11 +37,6 @@ log = logging.getLogger()
 COOKIES_FILE = os.path.join(BASE_DIR, "linkedin_cookies.json")
 current_date = datetime.now()
 
-
-# ─────────────────────────────────────────────
-# Helpers
-# ─────────────────────────────────────────────
-
 async def human_sleep(min_s=1.0, max_s=4.0):
     mean = (min_s + max_s) / 2
     std  = (max_s - min_s) / 6
@@ -49,20 +44,21 @@ async def human_sleep(min_s=1.0, max_s=4.0):
     await asyncio.sleep(secs)
 
 
-async def wait_for_cloudflare(tab, timeout=30):
-    log.info("Waiting for Cloudflare / LinkedIn challenge...")
-    for _ in range(timeout):
-        content = await tab.get_content()
-        if "Just a moment" not in content and "Verify you are human" not in content:
-            log.info("Challenge cleared.")
-            return True
-        await asyncio.sleep(1)
-    log.warning("Challenge timed out.")
-    return False
+# async def wait_for_cloudflare(tab, timeout=30):
+#     log.info("Waiting for Cloudflare / LinkedIn challenge...")
+#     for _ in range(timeout):
+#         content = await tab.get_content()
+#         if "Just a moment" not in content and "Verify you are human" not in content:
+#             log.info("Challenge cleared.")
+#             return True
+#         await asyncio.sleep(1)
+#     log.warning("Challenge timed out.")
+#     return False
+
+    
 
 
 async def dismiss_popup(tab):
-    """Dismiss any modal / overlay that may block clicks."""
     dismiss_texts = [
         "Dismiss",
         "Close",
@@ -82,188 +78,72 @@ async def dismiss_popup(tab):
         except Exception:
             pass
 
+async def search_jobs(tab, keyword):
+    log.info(f"Đang mở trang Jobs để tìm từ khóa: {keyword}...")
+    await tab.get("https://www.linkedin.com/jobs/")
+    
+    # Chờ trang tải và tìm ô search
+    await asyncio.sleep(random.uniform(2, 4))
+    
+    # Dùng JS để nhập liệu và trigger search an toàn hơn
+    search_success = await tab.evaluate(f"""
+        (() => {{
+            const searchBox = document.querySelector('input.jobs-search-box__keyboard-text-input') || 
+                              document.querySelector('input[aria-label="Search jobs"]');
+            if (searchBox) {{
+                searchBox.value = "{keyword}";
+                // Kích hoạt event input để React/LinkedIn nhận diện thay đổi
+                searchBox.dispatchEvent(new Event('input', {{ bubbles: true }}));
+                
+                // Nhấn Enter
+                const enterEvent = new KeyboardEvent('keydown', {{
+                    key: 'Enter',
+                    code: 'Enter',
+                    keyCode: 13,
+                    which: 13,
+                    bubbles: true
+                }});
+                searchBox.dispatchEvent(enterEvent);
+                return true;
+            }}
+            return false;
+        }})()
+    """)
+    
+    if search_success:
+        log.info("Đã submit từ khóa, đang chờ kết quả...")
+        await human_sleep(3.0, 5.0)
+    else:
+        log.error("Không tìm thấy thanh tìm kiếm!")
 
-# ─────────────────────────────────────────────
-# Cookie helpers
-# ─────────────────────────────────────────────
-
-async def save_cookies(tab):
-    try:
-        cookies = await tab.browser.cookies.get_all()
-        data = [
-            {
-                "name":     c.name,
-                "value":    c.value,
-                "domain":   c.domain,
-                "path":     c.path,
-                "secure":   c.secure,
-                "httpOnly": c.http_only,
-                "sameSite": c.same_site,
-            }
-            for c in cookies
-        ]
-        with open(COOKIES_FILE, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False, indent=2)
-        log.info(f"Saved {len(data)} cookies → {COOKIES_FILE}")
-    except Exception as e:
-        log.warning(f"Could not save cookies: {e}")
-
-
-async def load_cookies(tab):
-    if not os.path.exists(COOKIES_FILE):
-        return False
-    try:
-        with open(COOKIES_FILE, "r", encoding="utf-8") as f:
-            cookies = json.load(f)
-        for c in cookies:
-            await tab.browser.cookies.set_all([c])
-        log.info(f"Loaded {len(cookies)} cookies from {COOKIES_FILE}")
-        return True
-    except Exception as e:
-        log.warning(f"Could not load cookies: {e}")
-        return False
-
-
-async def is_logged_in(tab):
-    """Navigate to feed; if redirected to login page we are NOT logged in."""
-    await tab.get("https://www.linkedin.com/feed/")
-    await asyncio.sleep(3)
-    return "feed" in tab.url
-
-
-# ─────────────────────────────────────────────
-# Auth
-# ─────────────────────────────────────────────
-
-async def _wait_for_selector(tab, selectors, timeout=20, label="element"):
-    """
-    Poll until one of the CSS selectors matches an element.
-    Returns the first element found, or raises RuntimeError on timeout.
-    Language-agnostic: never relies on visible text or localised attributes.
-    """
-    if isinstance(selectors, str):
-        selectors = [selectors]
-    for _ in range(timeout):
-        for sel in selectors:
-            try:
-                el = await tab.select(sel)
-                if el:
-                    return el
-            except Exception:
-                pass
-        await asyncio.sleep(1)
-    raise RuntimeError(
-        f"Timed out waiting for {label} after {timeout}s. "
-        f"Tried selectors: {selectors}"
-    )
-
-
-async def login_with_credentials(tab):
-    log.info("Logging in with email/password...")
-    await tab.get("https://www.linkedin.com/login")
-    await wait_for_cloudflare(tab)
-    await human_sleep(2, 4)
-
-    # ——— Wait for the login form to be present in the DOM ————————
-    # Selectors are intentionally language-agnostic: utilizing
-    # legacy attributes and stable browser-autofill attributes.
-    email_input = await _wait_for_selector(
-        tab,
-        [
-            "input[name='session_key']",
-            "#username",
-            "input[autocomplete='username']"
-        ],
-        timeout=20,
-        label="email input",
-    )
-    await email_input.clear_input()
-    await email_input.send_keys(LINKEDIN_EMAIL)
-    log.info("Filled email field.")
-
-    password_input = await _wait_for_selector(
-        tab,
-        [
-            "input[name='session_password']",
-            "#password",
-            "input[type='password']",
-            "input[autocomplete='current-password']"
-        ],
-        timeout=10,
-        label="password input",
-    )
-    await password_input.clear_input()
-    await password_input.send_keys(LINKEDIN_PASSWORD)
-    log.info("Filled password field.")
-
-    await human_sleep(1, 2)
-
-    # ——— Submit the form ————————
-    # The new React DOM uses standard <button type="button"> outside of a <form> tag.
-    # We use a mix of classic attributes, XPath text targets, and localized fallbacks.
-    try:
-        submit_btn = await _wait_for_selector(
-            tab,
-            [
-                "button[data-litms-control-urn*='login-submit']",  # Classic legacy
-                "form button[type='submit']",                      # Classic form
-                "button[type='submit']",                           # Classic fallback
-                "//button[contains(., 'Sign in')]",                # New DOM (English)
-                "//button[contains(., 'Đăng nhập')]"               # New DOM (Vietnamese)
-            ],
-            timeout=10,
-            label="submit button",
-        )
-        await submit_btn.click()
-    except Exception as e:
-        log.warning("Submit button not found via selectors, attempting ENTER key fallback...")
-        # The ultimate language/DOM-agnostic fallback: sending the ENTER key 
-        # directly to the active password input.
-        await password_input.send_keys('\n')
-
-    await tab.wait()
-    await human_sleep(3, 5)
-
-    # LinkedIn sometimes shows a CAPTCHA / security check here — just wait
-    await wait_for_cloudflare(tab)
-
-    if "feed" in tab.url or "checkpoint" not in tab.url:
-        log.info(f"Login successful. URL: {tab.url}")
-        await save_cookies(tab)
-        return True
-        
-    log.warning(f"Login may have failed. URL: {tab.url}")
-    return False
-
-async def authenticate(browser):
-    """
-    Try cookie auth first; fall back to email/password.
-    Returns the main tab after successful auth.
-    """
-    tab = browser.main_tab
-
-    # 1. Try loading saved cookies
-    if os.path.exists(COOKIES_FILE):
-        loaded = await load_cookies(tab)
-        if loaded:
-            logged_in = await is_logged_in(tab)
-            if logged_in:
-                log.info("Cookie login succeeded.")
-                return tab
-            else:
-                log.info("Cookie login failed (expired?). Falling back to credentials.")
-
-    # 2. Fall back to email/password
-    success = await login_with_credentials(tab)
-    if not success:
-        raise RuntimeError("LinkedIn authentication failed. Check credentials or handle CAPTCHA manually.")
-
-    return tab
-
-
-# ─────────────────────────────────────────────
-# Wait helpers
-# ─────────────────────────────────────────────
+async def click_job_card(tab, index):
+    # Trả về True nếu click thành công để tiếp tục scrape_job, ngược lại False
+    clicked = await tab.evaluate(f"""
+        (() => {{
+            const cards = document.querySelectorAll('li.jobs-search-results__list-item');
+            if (cards && cards[{index}]) {{
+                const card = cards[{index}];
+                
+                // Cuộn thẻ job vào giữa màn hình
+                card.scrollIntoView({{behavior: 'smooth', block: 'center'}});
+                
+                // Tìm vùng có thể click (thường là thẻ a chứa title hoặc toàn bộ div bọc ngoài)
+                const clickable = card.querySelector('.job-card-list__title') || 
+                                  card.querySelector('.job-card-container--clickable');
+                if (clickable) {{
+                    clickable.click();
+                    return true;
+                }}
+            }}
+            return false;
+        }})()
+    """)
+    
+    if clicked:
+        # Quan trọng: Đợi panel bên phải load thông tin xong sau khi click
+        await asyncio.sleep(random.uniform(1.5, 3))
+    
+    return clicked
 
 async def wait_for_job_panel(tab, timeout=15):
     """Wait until the right-side job detail panel is populated."""
@@ -278,219 +158,67 @@ async def wait_for_job_panel(tab, timeout=15):
     return False
 
 
-# ─────────────────────────────────────────────
-# Scrape a single job from the right panel
-# ─────────────────────────────────────────────
-
-async def scrape_job(tab):
-    async def text(selector):
-        try:
-            el = await tab.select(selector)
-            return el.text.strip() if el and el.text else None
-        except Exception:
-            return None
-
-    async def texts(selector):
-        try:
-            els = await tab.select_all(selector)
-            return [e.text.strip() for e in els if e.text and e.text.strip()] if els else []
-        except Exception:
-            return []
-
-    async def attr(selector, attribute):
-        try:
-            el = await tab.select(selector)
-            return el.attrs.get(attribute) if el else None
-        except Exception:
-            return None
-
-    # ── Job URL ──────────────────────────────
-    job_url = await tab.evaluate("""
+async def scrape_job_details(tab):
+    job_data = await tab.evaluate("""
         (() => {
-            const canonical = document.querySelector('link[rel="canonical"]');
-            if (canonical) return canonical.href;
-            const a = document.querySelector('a[href*="/jobs/view/"]');
-            return a ? a.href : window.location.href;
-        })()
-    """)
+            let data = {
+                location: null,
+                posted_time: null,
+                work_type: null
+            };
 
-    # ── Title ────────────────────────────────
-    title = await text(".job-details-jobs-unified-top-card__job-title")
-    if not title:
-        title = await text("h1.t-24")
-
-    # ── Company ──────────────────────────────
-    company_name = await text(".job-details-jobs-unified-top-card__company-name")
-    if not company_name:
-        company_name = await text(".jobs-unified-top-card__company-name")
-
-    # ── Location ─────────────────────────────
-    location = await text(".job-details-jobs-unified-top-card__bullet")
-    if not location:
-        location = await text(".jobs-unified-top-card__bullet")
-
-    # ── Posted date ───────────────────────────
-    posted_raw = await text(".job-details-jobs-unified-top-card__primary-description-without-tagline span[class*='posted']")
-    if not posted_raw:
-        posted_raw = await tab.evaluate("""
-            (() => {
-                const spans = document.querySelectorAll(
-                    '.job-details-jobs-unified-top-card__primary-description-without-tagline span'
-                );
-                for (const s of spans) {
-                    const t = s.innerText.trim();
-                    if (t.includes('ago') || t.includes('hour') || t.includes('day') || t.includes('week') || t.includes('month')) return t;
-                }
-                return null;
-            })()
-        """)
-
-    posted_date = current_date.strftime("%d/%m/%Y")  # fallback
-    if posted_raw:
-        try:
-            parts = posted_raw.lower().split()
-            amount = int(parts[0])
-            if "hour" in posted_raw:
-                posted_date = (current_date - timedelta(hours=amount)).strftime("%d/%m/%Y")
-            elif "day" in posted_raw:
-                posted_date = (current_date - timedelta(days=amount)).strftime("%d/%m/%Y")
-            elif "week" in posted_raw:
-                posted_date = (current_date - timedelta(weeks=amount)).strftime("%d/%m/%Y")
-            elif "month" in posted_raw:
-                posted_date = (current_date - timedelta(days=amount * 30)).strftime("%d/%m/%Y")
-        except Exception:
-            pass
-
-    # ── Work type / Workplace type ────────────────
-    # LinkedIn shows "On-site / Remote / Hybrid" in the workplace type badge
-    work_type = await tab.evaluate("""
-        (() => {
-            const items = document.querySelectorAll(
-                '.job-details-jobs-unified-top-card__job-insight span, ' +
-                '.jobs-unified-top-card__workplace-type'
-            );
-            for (const el of items) {
-                const t = el.innerText.trim();
-                if (['On-site','Remote','Hybrid'].some(k => t.includes(k))) return t;
+            // 1. Lấy Location và Posted Time
+            // Chúng thường nằm chung trong 1 thẻ div mô tả chính, ngăn cách bởi dấu chấm '·'
+            const primaryDesc = document.querySelector('.job-details-jobs-unified-top-card__primary-description');
+            if (primaryDesc) {
+                // Lấy toàn bộ text, xóa khoảng trắng thừa
+                const fullText = primaryDesc.textContent.replace(/\\s+/g, ' ').trim();
+                const parts = fullText.split('·').map(p => p.trim());
+                
+                // Phần tử đầu tiên thường là Location (vd: "Da Nang, Da Nang, Vietnam")
+                if (parts.length > 0) data.location = parts[0];
+                
+                // Tìm phần tử chứa thông tin thời gian
+                const timePart = parts.find(p => p.match(/\\d+/)); // Tìm chuỗi có chứa số (vd: 2 tuần trước, 3 days ago)
+                if (timePart) data.posted_time = timePart;
             }
-            return null;
+
+            // 2. Lấy Work Type (On-site, Remote, Hybrid)
+            // Nằm trong các thẻ li có class job-insight
+            const insightItems = document.querySelectorAll('.job-details-jobs-unified-top-card__job-insight span');
+            let insightTexts = Array.from(insightItems).map(el => el.textContent.trim());
+            
+            const workTypes = ['On-site', 'Remote', 'Hybrid', 'Từ xa', 'Tại chỗ', 'Kết hợp'];
+            data.work_type = insightTexts.find(text => 
+                workTypes.some(wt => text.toLowerCase().includes(wt.toLowerCase()))
+            ) || "Không xác định";
+
+            return data;
         })()
     """)
-
-    # ── Salary ───────────────────────────────
-    salary = await tab.evaluate("""
-        (() => {
-            const items = document.querySelectorAll(
-                '.job-details-jobs-unified-top-card__job-insight span, ' +
-                '.jobs-unified-top-card__salary-info'
-            );
-            for (const el of items) {
-                const t = el.innerText.trim();
-                if (t.includes('$') || t.includes('₫') || t.includes('/yr') || t.includes('/mo') || t.includes('year') || t.includes('month')) return t;
-            }
-            return null;
-        })()
-    """)
-
-    # ── Criteria (seniority, employment type, job function, industries) ──
-    # LinkedIn lists these in .jobs-unified-top-card__job-insight or description criteria section
-    criteria = await tab.evaluate("""
-        (() => {
-            const result = { seniority: null, employment_type: null, job_function: null, industries: null };
-            const sections = document.querySelectorAll(
-                'li.job-details-jobs-unified-top-card__job-insight, ' +
-                '.description__job-criteria-item'
-            );
-            sections.forEach(sec => {
-                const header = sec.querySelector('h3, span[class*="subheading"]');
-                const value  = sec.querySelector('span[class*="text"], p');
-                if (!header || !value) return;
-                const h = header.innerText.trim().toLowerCase();
-                const v = value.innerText.trim();
-                if (h.includes('seniority'))       result.seniority       = v;
-                else if (h.includes('employment')) result.employment_type = v;
-                else if (h.includes('function'))   result.job_function    = v;
-                else if (h.includes('industries') || h.includes('industry')) result.industries = v;
-            });
-            return result;
-        })()
-    """)
-
-    seniority_level  = criteria.get("seniority")   if criteria else None
-    employment_type  = criteria.get("employment_type") if criteria else None
-    job_function     = criteria.get("job_function") if criteria else None
-    industries       = criteria.get("industries")   if criteria else None
-
-    # ── Skills ───────────────────────────────
-    # LinkedIn shows "Skills: Python, SQL …" in a section; also try the tag pills
-    skill_list = await tab.evaluate("""
-        (() => {
-            // Try the "Skills: X · Y · Z" insight line first
-            const insights = document.querySelectorAll(
-                '.job-details-jobs-unified-top-card__job-insight span, ' +
-                '.jobs-unified-top-card__job-insight-view-model-secondary'
-            );
-            for (const el of insights) {
-                const t = el.innerText;
-                if (t.toLowerCase().startsWith('skills:') || t.toLowerCase().includes('skill match')) {
-                    return t.replace(/skills?:?/i, '').split(/[,·\n]/).map(s => s.trim()).filter(Boolean);
-                }
-            }
-            // Fallback: skill pills in the "How you match" section
-            const pills = document.querySelectorAll('.job-details-skill-match-status-list li');
-            if (pills.length) return Array.from(pills).map(p => p.innerText.trim()).filter(Boolean);
-            return [];
-        })()
-    """)
-
-    # ── Job description (full text) ──────────
-    job_description = await tab.evaluate("""
-        (() => {
-            const el = document.querySelector('.jobs-description__content .jobs-box__html-content') ||
-                       document.querySelector('#job-details') ||
-                       document.querySelector('.jobs-description-content__text');
-            return el ? el.innerText.trim() : null;
-        })()
-    """)
-
-    return {
-        "url":              job_url,
-        "title":            title,
-        "company_name":     company_name,
-        "location":         location,
-        "posted_date":      posted_date,
-        "work_type":        work_type,
-        "salary":           salary,
-        "seniority_level":  seniority_level,
-        "employment_type":  employment_type,
-        "job_function":     job_function,
-        "industries":       industries,
-        "skill_list":       skill_list if isinstance(skill_list, list) else [],
-        "job_description":  job_description,
-    }
+    
+    return job_data
 
 
-# ─────────────────────────────────────────────
-# Main
-# ─────────────────────────────────────────────
+
 
 async def main():
     browser = await uc.start(
         headless=False,
+        user_data_dir = "f:/data_job_market_repo/user_profile/linkedin",
         browser_args=[
-            "--lang=en-US", # use English to better locate elements
+            "--lang=en-US",
             "--accept-lang=en,en-US",
             "--disable-blink-features=AutomationControlled",
             "--password-store=basic",
             "--disable-save-password-bubble",
             "--disable-features=PasswordManagerOnboarding,AutofillServerCommunication",
-            "--disable-features=PasswordLeakDetection,PasswordManagerOnboarding,AutofillEnableAccountWalletStorage",
-            "--disable-features=PasswordManagerOnboarding,AutofillEnableAccountWalletStorage,PasswordImport",
         ],
         lang="en-US",
     )
 
-    tab = await authenticate(browser)
+    # tab = await authenticate(browser)
+    tab = browser.main_tab
 
     seen_job_ids = set()  # de-duplicate across pages / keywords
 
