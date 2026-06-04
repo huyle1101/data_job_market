@@ -40,10 +40,6 @@ log = logging.getLogger()
 def clean_url(url: str) -> str:
     parsed = urlparse(url) # split the url into its components
     return urlunparse(parsed._replace(query="", fragment=""))
-    '''
-    https://www.topcv.vn/viec-lam/python-developer/123456.html?ta_source=search&sr_id=abc%2Fxyz#top (input)
-    https://www.topcv.vn/viec-lam/python-developer/123456.html (output)
-    '''
 
 
 async def human_sleep(min_s=1.0, max_s=4.0):
