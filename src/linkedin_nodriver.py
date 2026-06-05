@@ -8,8 +8,8 @@ from config import SEARCH_KEYWORDS as KEYWORDS
 from dotenv import load_dotenv
 load_dotenv()
 from datetime import datetime, timedelta
+from dateutil.relativedelta import relativedelta
 import re
-import random
 import numpy as np
 import time
 script_start_time = time.time()
@@ -87,170 +87,84 @@ async def scrape_job_details(tab) -> dict:
             job_url = a["href"]
     if not job_url:
         job_url = tab.url
+
+    # job title + company name
+    title_texts = await tab.evaluate("document.title")
+    log.info(f"title {title_texts}")
+    job_title = title_texts.split('|')[0].strip()
+    company_name = title_texts.split('|')[1].strip()
  
-    # job title
-    title_el = await tab.query_selector('a[href*="/jobs/view/"]')
-    if title_el:
-        job_title = title_el.text_all.strip()
+    # company avt url
+    img = await tab.select('img[alt^="Company logo for,"]')
+    log.info(f"img -- {img}")
+    try:
+        company_avt_url = await img.get_attribute('src') if img else None
+    except Exception as e:
+        log.info(f"company_avt_url error -- {e}")
+        company_avt_url = img.attrs.get('src') if img else None
+    log.info(f"company_avt_url -- {company_avt_url}")
+                
+    # return a list of location, posted time and number of people applied
+    raw = await tab.evaluate("document.body.innerText")
+
+    location = re.search(r'[\w\s,]+Vietnam', raw)
+    posted_time = re.search(r'[\w\s]+ago', raw)
+
+    location = location.group().strip() if location else None
+    log.info(f"location -- {location}")
+    
+    
+    posted_time = posted_time.group().strip() if posted_time else None
+    log.info(f"posted_time -- {posted_time}")
+    # time_element = posted_time.split()[1]
+    # num = int(posted_time.split()[0])
+    # now = datetime.now()
+
+    # # infer posted date based on posted time
+    # if "second" in time_element:
+    #     posted_date = now - timedelta(seconds=num)
+    # elif "minute" in time_element:
+    #     posted_date = now - timedelta(minutes=num)
+    # elif "hour" in time_element:
+    #     posted_date = now - timedelta(hours=num)
+    # elif "day" in time_element:
+    #     posted_date = now - timedelta(days=num)
+    # elif "week" in time_element:
+    #     posted_date = now - timedelta(weeks=num)
+    # elif "month" in time_element:
+    #     posted_date = now - relativedelta(months=num)
+    # elif "year" in time_element:
+    #     posted_date = now - relativedelta(years=num)
+
  
-    # ── Company Name ─────────────────────────────────────────
-    company_name = None
-    for selector in [
-        '.job-details-jobs-unified-top-card__company-name a',
-        '.job-details-jobs-unified-top-card__company-name',
-        'a[data-tracking-control-name*="company"]',
-    ]:
-        el = await tab.select(selector, timeout=0)
-        if el:
-            text = el.text_all.strip()
-            if text:
-                company_name = text
-                break
-    # Fallback: find company link inside primary description
-    if not company_name:
-        links = await tab.select_all(
-            '.job-details-jobs-unified-top-card__primary-description-without-tagline a',
-            timeout=0,
-        )
-        for a in links:
-            href = a["href"] or ""
-            if "/company/" in href:
-                company_name = a.text_all.strip()
-                break
+    # work type
+    work_type_el = await tab.select('.job-details-fit-level-preferences')
+    log.info(f"work_type -- {work_type_el}")
+    work_type = (await work_type_el.get_attribute('innerText')).strip() if work_type_el else None
+    
+    
+    # find and click on more button to reveal about the job section
+    more_button = await tab.find('[data-testid="expandable-text-button"]')
+    log.info(f"more_button -- {more_button}")
+    if more_button:
+        await more_button.click()
  
-    # ── Company Avatar URL ───────────────────────────────────
-    company_avt_url = None
-    for selector in [
-        '.job-details-jobs-unified-top-card__company-logo img',
-        '.jobs-company__logo img',
-        '.artdeco-entity-image',
-        'img[data-delayed-url*="company-logo"]',
-        'img[src*="company-logo"]',
-    ]:
-        img = await tab.select(selector, timeout=0)
-        if img:
-            company_avt_url = img["data-delayed-url"] or img["src"]
-            if company_avt_url:
-                break
-    # Fallback: img inside primary description container
-    if not company_avt_url:
-        top_card = await tab.select(
-            '.job-details-jobs-unified-top-card__primary-description-without-tagline',
-            timeout=0,
-        )
-        if top_card:
-            img = await top_card.query_selector("img")
-            if img:
-                company_avt_url = img["src"]
- 
-    # ── Location ─────────────────────────────────────────────
-    location = None
-    for selector in [
-        '.job-details-jobs-unified-top-card__bullet',
-        '.jobs-unified-top-card__bullet',
-        '.job-details-jobs-unified-top-card__primary-description-without-tagline span',
-    ]:
-        els = await tab.select_all(selector, timeout=0)
-        for el in els:
-            text = el.text_all.strip()
-            # Location is usually "City, Country" — skip time-ago or applicant count spans
-            if text and "ago" not in text and "applicant" not in text and len(text) < 80:
-                location = text
-                break
-        if location:
-            break
- 
-    # ── Posted Time ──────────────────────────────────────────
-    posted_time = None
-    time_selectors = [
-        '.job-details-jobs-unified-top-card__primary-description-without-tagline span',
-        '.jobs-unified-top-card__posted-date',
-        'span[class*="posted"]',
-    ]
-    for selector in time_selectors:
-        spans = await tab.select_all(selector, timeout=0)
-        for span in spans:
-            text = span.text_all.strip()
-            if re.search(r'\d+\s*(hour|day|week|month|minute)', text, re.IGNORECASE) or "ago" in text:
-                posted_time = text
-                break
-        if posted_time:
-            break
- 
-    # ── Work Type (On-site / Remote / Hybrid) ───────────────
-    work_type = None
-    work_keywords = ['On-site', 'Remote', 'Hybrid', 'Tại chỗ', 'Kết hợp']
-    work_selectors = [
-        '.job-details-jobs-unified-top-card__workplace-type',
-        '.job-details-jobs-unified-top-card__job-insight span',
-        '.jobs-unified-top-card__workplace-type',
-        '.job-details-jobs-unified-top-card__primary-description-without-tagline span',
-    ]
-    for selector in work_selectors:
-        els = await tab.select_all(selector, timeout=0)
-        for el in els:
-            text = el.text_all.strip()
-            if any(k in text for k in work_keywords):
-                work_type = text
-                break
-        if work_type:
-            break
- 
-    # ── Click "more" button to expand About the job ─────────
-    more_clicked = False
-    more_labels = {'more', 'show more', 'see more', 'xem thêm'}
-    for selector in ['button', '[aria-label*="more"]', '[aria-expanded="false"]']:
-        candidates = await tab.select_all(selector, timeout=0)
-        for btn in candidates:
-            label = (btn.text_all or btn["aria-label"] or "").lower().strip()
-            if label in more_labels:
-                await btn.click()
-                more_clicked = True
-                break
-        if more_clicked:
-            break
- 
-    if more_clicked:
-        await tab.sleep(1.5)
- 
-    # ── About the job (full text) ────────────────────────────
-    about_the_job = None
-    for selector in [
-        '.jobs-description__content .jobs-box__html-content',
-        '#job-details',
-        '.jobs-description-content__text',
-        '.job-details-jobs-unified-top-card__job-description',
-        '[data-test-job-description]',
-    ]:
-        el = await tab.select(selector, timeout=0)
-        if el:
-            text = el.text_all.strip()
-            if text:
-                about_the_job = text
-                break
-    # Fallback: find section with "About the job" / "Về công việc" heading
-    if not about_the_job:
-        headers = await tab.select_all('h2, h3', timeout=0)
-        for h in headers:
-            h_text = h.text_all.strip().lower()
-            if 'about the job' in h_text or 'về công việc' in h_text:
-                # Walk up to the nearest <section>, or use the next sibling element
-                siblings = await tab.select_all(
-                    'section, .jobs-description__content', timeout=0
-                )
-                if siblings:
-                    about_the_job = siblings[0].text_all.strip()
-                break
+    # about the job
+    about_the_job_el = await tab.select('[data-sdui-component="com.linkedin.sdui.generated.jobseeker.dsl.impl.aboutTheJob"]')
+    log.info(f"about_the_job_el -- {about_the_job_el}")
+    about_the_job = (await about_the_job_el.get_attribute('innerText')).strip() if about_the_job_el else None
  
     return {
         "job_url":         job_url,
         "job_title":       job_title,
         "company_name":    company_name,
         "company_avt_url": company_avt_url,
-        "location":        location,
-        "posted_time":     posted_time,
+        # "location":        location,
+        # "posted_time":     posted_time,
+        # "posted_date": posted_date,
         "work_type":       work_type,
-        "about_the_job":   about_the_job,
+        "job_description":   about_the_job,
+        "platform": "Linkedin"
     }
 
 
@@ -327,7 +241,7 @@ async def main():
 
                 await human_sleep(4, 7)
                 
-                # scroll down - to fix
+                # scroll down
                 for selector in [
                     '.jobs-search__job-details--wrapper',
                     '.job-details-jobs-unified-top-card__container--two-pane',
@@ -340,7 +254,7 @@ async def main():
 
                 await human_sleep(1, 1.5)
 
-                # scroll back to the top - to fix 
+                # scroll back to the top
                 for selector in [
                     '.jobs-search__job-details--wrapper',
                     '.job-details-jobs-unified-top-card__container--two-pane',
@@ -360,14 +274,14 @@ async def main():
                     # log.info(f"Saved: {job_data['job_title']} @ {job_data['company_name']}")
                     log.info(f"Saved job number {idx}")
                 except Exception as e:
-                    log.info(f"Error scraping job: {e}")
+                    log.info(f"Error scraping job: {e}", exc_info=True)
 
                 await human_sleep(1.0, 2.5)
 
             log.info(f"Page {page_num} done in {time.time() - page_start_time:.1f}s")
 
-            # ── Pagination ────────────────────────────────────────────────
-            next_btn_el = await tab.query_selector('button[aria-label="Next"]')
+            # next button, if there is none of it (no more jobs) --> break
+            next_btn_el = await tab.select('button[data-testid="pagination-controls-next-button-visible"]', timeout=0)
             is_disabled = await tab.evaluate("(el) => el.disabled", next_btn_el) if next_btn_el else True
             next_btn = next_btn_el is not None and not is_disabled
 
