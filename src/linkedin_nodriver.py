@@ -75,6 +75,8 @@ async def search_jobs(tab, keyword) -> None:
 
     await human_sleep(5, 8)
 
+   
+
 
 async def scrape_job_details(tab, container) -> dict:
     # job_url
@@ -212,6 +214,7 @@ async def scrape_job_details(tab, container) -> dict:
     }
 
 
+
 async def main():
     browser = await uc.start(
         headless=False,
@@ -301,26 +304,19 @@ async def main():
             log.info(f"Page {page_num} done in {time.time() - page_start_time:.1f}s")
 
             # next button, if there is none of it (no more jobs) --> break
-            next_btn_el = await tab.select('button[data-testid="pagination-controls-next-button-visible"]', timeout=0)
-            is_disabled = await tab.evaluate("(el) => el.disabled", next_btn_el) if next_btn_el else True
-            next_btn = next_btn_el is not None and not is_disabled
+            next_btn = await tab.select('button[data-testid="pagination-controls-next-button-visible"]', timeout=0)
 
             if next_btn:
-                log.info("Going to next page...")
-                btn_el = await tab.select('button[aria-label="Next"]')
-                if btn_el:
-                    await btn_el.scroll_into_view()
-                    await human_sleep(0.5, 0.75)
-                    await btn_el.click()
-                    await human_sleep(2, 5)
-                    await wait_for_cloudflare(tab)
-                    page_num += 1
-                else:
-                    log.info("Next button not found in DOM, stopping.")
-                    break
+                await next_btn.scroll_into_view()
+                await human_sleep(0.5, 0.75)
+                await next_btn.click()
+                await human_sleep(2, 5)
+                await wait_for_cloudflare(tab)
+                page_num += 1
             else:
                 log.info("No more pages for this keyword.")
                 break
+            
 
         log.info(f"Keyword '{keyword}' done in {time.time() - keyword_start_time:.1f}s")
 
@@ -329,3 +325,11 @@ async def main():
 
 
 uc.loop().run_until_complete(main())
+
+            
+async def main():
+    # await test_next_button()
+    pass
+            
+if __name__ == '__main__':
+    asyncio.run(main())
