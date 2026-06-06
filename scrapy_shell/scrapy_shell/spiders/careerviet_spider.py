@@ -8,7 +8,7 @@ logger = logging.getLogger(__name__)
 import os
 import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))) # find config.py in root dir
-from config import SEARCH_KEYWORDS as KEYWORDS
+from shared.config import SEARCH_KEYWORDS as KEYWORDS
 
 OUTPUT_DIR = "f:/data_job_market_repo/test/careerviet/raw_data"
 os.makedirs(OUTPUT_DIR, exist_ok=True)

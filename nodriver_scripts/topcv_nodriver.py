@@ -12,7 +12,7 @@ from urllib.parse import urlparse, urlencode, parse_qs, urlunparse
 from html.parser import HTMLParser
 import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))) # find config.py in root dir
-from config import SEARCH_KEYWORDS as KEYWORDS
+from shared.config import SEARCH_KEYWORDS as KEYWORDS
 
 timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
 script_start_time = time.time()

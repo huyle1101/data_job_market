@@ -4,7 +4,7 @@ import json
 import os
 import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))) # find config.py in root dir
-from config import SEARCH_KEYWORDS as KEYWORDS
+from shared.config import SEARCH_KEYWORDS as KEYWORDS
 from dotenv import load_dotenv
 load_dotenv()
 from datetime import datetime, timedelta
