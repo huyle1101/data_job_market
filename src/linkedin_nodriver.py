@@ -76,7 +76,7 @@ async def search_jobs(tab, keyword) -> None:
     await human_sleep(5, 8)
 
 
-async def scrape_job_details(tab, raw_container_text) -> dict:
+async def scrape_job_details(tab, container) -> dict:
     # job_url
     job_url = None
     canonical = await tab.select('link[rel="canonical"]', timeout=0)
@@ -99,8 +99,8 @@ async def scrape_job_details(tab, raw_container_text) -> dict:
     try:
         company_avt_url = img.attrs.get('src') if img else None
 
-        # get work type tags: from 3rd link after image, stop at "Apply"
-        work_type = await tab.evaluate("""
+        # get work type tags: 3rd link after image url, stop if faced with text apply
+        work_type_el = await tab.evaluate("""
             (() => {
                 const img = document.querySelector('img[alt^="Company logo for,"]');
                 if (!img) return null;
@@ -118,35 +118,67 @@ async def scrape_job_details(tab, raw_container_text) -> dict:
                 return results.length > 0 ? results : null;
             })()
         """)
+        
+        work_type = [item["value"] for item in work_type_el]
 
     except Exception as e:
         log.error(f"company_avt_url error -- {e}")
         company_avt_url = None
         work_type = None
 
-                    
-    lines = [line.strip() for line in raw_container_text.splitlines() if line.strip()]
+    raw_container_text = await container.apply("""
+        (el) => {
+            const title = el.querySelector('span._4ab588a1')?.innerText.trim() || null;
+            const paras = Array.from(el.querySelectorAll('p'))
+                .map(p => p.innerText.trim())
+                .filter(t => t && t !== '·');
+                
+            // find the _4ab588a1 span that contains "Posted", then get its next sibling aria-hidden span
+            let posted = null;
+            const candidateSpans = el.querySelectorAll('span._4ab588a1');
+            for (const span of candidateSpans) {
+                if (span.innerText.trim().toLowerCase().startsWith('posted')) {
+                    const sibling = span.nextElementSibling;
+                    if (sibling && sibling.getAttribute('aria-hidden') === 'true') {
+                        posted = sibling.innerText.trim();
+                    }
+                    break;
+                }
+            }
+            
+            return { title, paras, posted };
+        }
+    """)
 
-    # location is always the 3rd line (index 2)
-    location = lines[2] if len(lines) > 2 else None
 
-    # posted time: find line containing "ago"
-    try:
-        posted_line = next(l for l in lines if 'ago' in l.lower())
-        posted_time = re.search(r'\d+\s+\w+\s+ago', posted_line)
-        posted_time = posted_time.group(0).strip() if posted_time else None
-    except StopIteration:
+    # location at the 3rd line in the container
+    # posted time at the <span> tag with aria_hidden=True right after <span> tag with text "Posted"
+    if raw_container_text:
+        paras = raw_container_text.get('paras', [])
+        location = paras[2] if len(paras) > 2 else None 
+        posted_time = raw_container_text.get('posted')
+    else:
+        location = None
         posted_time = None
 
-    log.info(f"location -- {location}")
-    log.info(f"posted_time -- {posted_time}")
-        
-    # find and click on more button to reveal about the job section
-    more_button = await tab.find('[data-testid="expandable-text-button"]')
-    if more_button:
-        await more_button.scroll_into_view()
-        await more_button.click()
-        await human_sleep(1, 2)
+    num = int(posted_time.split()[0])
+    now = datetime.now()
+
+    # infer posted date based on posted time
+    if "second" in posted_time:
+        posted_date = now - timedelta(seconds=num)
+    elif "minute" in posted_time:
+        posted_date = now - timedelta(minutes=num)
+    elif "hour" in posted_time:
+        posted_date = now - timedelta(hours=num)
+    elif "day" in posted_time:
+        posted_date = now - timedelta(days=num)
+    elif "week" in posted_time:
+        posted_date = now - timedelta(weeks=num)
+    elif "month" in posted_time:
+        posted_date = now - relativedelta(months=num)
+    elif "year" in posted_time:
+        posted_date = now - relativedelta(years=num)
  
     # about the job
     about_the_job = await tab.evaluate("""
@@ -172,10 +204,11 @@ async def scrape_job_details(tab, raw_container_text) -> dict:
         "company_avt_url": company_avt_url,
         "location":        location,
         "posted_time":     posted_time,
-        # "posted_date": posted_date,
+        "posted_date": posted_date.strftime("%Y-%m-%d %H:%M:%S"),
         "work_type":       work_type,
         "job_description":   about_the_job,
-        "platform": "Linkedin"
+        "scraped_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "platform": "Linkedin",
     }
 
 
@@ -236,10 +269,9 @@ async def main():
             if not job_containers:
                 log.info("No job containers found — stopping pagination for this keyword.")
                 break
-
+                
             for idx, container in enumerate(job_containers):
                 log.info(f"Scraping job {idx + 1}/{len(job_containers)}...")
-
 
                 await container.scroll_into_view()
                 await human_sleep(0.5, 2)
@@ -252,40 +284,15 @@ async def main():
 
                 await human_sleep(4, 7)
                 
-                # # scroll down
-                # for selector in [
-                #     '.jobs-search__job-details--wrapper',
-                #     '.job-details-jobs-unified-top-card__container--two-pane',
-                # ]:
-                #     panel = await tab.query_selector(selector)
-                #     if panel:
-                #         await panel.apply("(el) => el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })")
-                #         break
-
-
-                # await human_sleep(1, 1.5)
-
-                # # scroll back to the top
-                # for selector in [
-                #     '.jobs-search__job-details--wrapper',
-                #     '.job-details-jobs-unified-top-card__container--two-pane',
-                # ]:
-                #     panel = await tab.query_selector(selector)
-                #     if panel:
-                #         await panel.apply("(el) => el.scrollTo({ top: 0, behavior: 'smooth' })")
-                #         break
                 
                 await human_sleep(2.0, 3.0)
 
                 try:
-                    raw_container_text = container.text # get all texts inside container then use regex in scrape_job_details to extract location and posted_time
-                    log.info(f"raw_container_text {raw_container_text}")
-                    job_data = await scrape_job_details(tab, raw_container_text)
+                    job_data = await scrape_job_details(tab, container)
                     with open(OUTPUT_FILE, "a", encoding="utf-8") as f:
                         f.write(json.dumps(job_data, ensure_ascii=False) + "\n")
                         f.flush()
-                    # log.info(f"Saved: {job_data['job_title']} @ {job_data['company_name']}")
-                    log.info(f"Saved job number {idx}")
+                    log.info(f"Saved: {job_data['job_title']} @ {job_data['company_name']}")
                 except Exception as e:
                     log.error(f"Error scraping job: {e}", exc_info=True)
 
