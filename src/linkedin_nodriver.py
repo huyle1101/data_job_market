@@ -9,8 +9,6 @@ from dotenv import load_dotenv
 load_dotenv()
 from datetime import datetime, timedelta
 from dateutil.relativedelta import relativedelta
-from bs4 import BeautifulSoup
-import re
 import numpy as np
 import time
 script_start_time = time.time()
@@ -55,27 +53,38 @@ async def wait_for_cloudflare(tab, timeout=30):
 
 # click on the search bar and search keyword
 async def search_jobs(tab, keyword) -> None:
-    search_box = await tab.select('[componentkey="jobSearchBox"]')
-    await human_sleep(3.0, 4.0)
-
-    # triple click to select all old texts
-    await search_box.click()
-    await asyncio.sleep(0.1)
-    await search_box.click()
-    await asyncio.sleep(0.1)
-    await search_box.click()
-
-    await search_box.send_keys(keyword)
+    first_time_search_box = await tab.select('[componentkey="jobSearchBox"]')
     await human_sleep(0.5, 1)
-    await tab.evaluate("""
-        document.querySelector('[componentkey="jobSearchBox"]').dispatchEvent(
-            new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true })
-        )
-    """)
+    
+    # first time search
+    if first_time_search_box:
+        await first_time_search_box.send_keys(keyword)
+        await tab.evaluate("""
+            document.querySelector('[componentkey="jobSearchBox"]').dispatchEvent(
+                new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true })
+            )
+        """)
 
-    await human_sleep(5, 8)
+        await human_sleep(5, 8)
+    
+    # if a search box is already filled with keywords, its component key changes
+    else:
+        search_box = await tab.select('[componentkey="semanticSearchBox"]')
+        
+        # click on x button to clear old texts
+        clear_btn = await tab.select('[data-testid="typeahead-input-clear-button"]')
+        if clear_btn:
+            await clear_btn.click()
+            await human_sleep(0.5, 1)
+        
+        await search_box.send_keys(keyword)
+        await tab.evaluate("""
+            document.querySelector('[componentkey="semanticSearchBox"]').dispatchEvent(
+                new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true })
+            )
+        """)
 
-   
+        await human_sleep(5, 8)
 
 
 async def scrape_job_details(tab, container) -> dict:
@@ -323,13 +332,5 @@ async def main():
     log.info(f"Script finished in {time.time() - script_start_time:.1f}s")
     browser.stop()
 
-
-uc.loop().run_until_complete(main())
-
-            
-async def main():
-    # await test_next_button()
-    pass
-            
 if __name__ == '__main__':
-    asyncio.run(main())
+    uc.loop().run_until_complete(main())
