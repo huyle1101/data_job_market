@@ -5,6 +5,7 @@ import os
 import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))) # go back 2 steps from the current file dir, hence go to the project root dir
 from shared.config import SEARCH_KEYWORDS as KEYWORDS
+from shared.dedup_utils import init_dedup, is_visited
 from dotenv import load_dotenv
 load_dotenv()
 from datetime import datetime, timedelta
@@ -88,17 +89,17 @@ async def search_jobs(tab, keyword) -> None:
 
 
 async def scrape_job_details(tab, container) -> dict:
-    # job_url
-    job_url = None
-    canonical = await tab.select('link[rel="canonical"]', timeout=0)
-    if canonical:
-        job_url = canonical["href"]
-    if not job_url:
-        a = await tab.select('a[href*="/jobs/view/"]', timeout=0)
-        if a:
-            job_url = a["href"]
-    if not job_url:
-        job_url = tab.url
+    # # job_url
+    # job_url = None
+    # canonical = await tab.select('link[rel="canonical"]', timeout=0)
+    # if canonical:
+    #     job_url = canonical["href"]
+    # if not job_url:
+    #     a = await tab.select('a[href*="/jobs/view/"]', timeout=0)
+    #     if a:
+    #         job_url = a["href"]
+    # if not job_url:
+    #     job_url = tab.url
 
     # job title + company name
     title_texts = await tab.evaluate("document.title")
@@ -209,7 +210,7 @@ async def scrape_job_details(tab, container) -> dict:
     
  
     return {
-        "job_url":         job_url,
+        # "job_url":         job_url,
         "job_title":       job_title,
         "company_name":    company_name,
         "company_avt_url": company_avt_url,
@@ -244,6 +245,9 @@ async def main():
     # go to job page
     await tab.get("https://www.linkedin.com/jobs/")
     await human_sleep(1.0, 4.0)
+    
+    count = await init_dedup("linkedin")
+    log.info(f"Loaded {count} visited URLs")
 
     for i, keyword in enumerate(KEYWORDS): # enumarate -> index + list value
         keyword_start_time = time.time()
@@ -284,6 +288,7 @@ async def main():
                 
             for idx, container in enumerate(job_containers):
                 log.info(f"Scraping job {idx + 1}/{len(job_containers)}...")
+                record = {}
 
                 await container.scroll_into_view()
                 await human_sleep(0.5, 2)
@@ -295,16 +300,28 @@ async def main():
                     await container.click()  # fallback
 
                 await human_sleep(4, 7)
-                
-                
-                await human_sleep(2.0, 3.0)
+
 
                 try:
-                    job_data = await scrape_job_details(tab, container)
-                    with open(OUTPUT_FILE, "a", encoding="utf-8") as f:
-                        f.write(json.dumps(job_data, ensure_ascii=False) + "\n")
-                        f.flush()
-                    log.info(f"Saved: {job_data['job_title']} @ {job_data['company_name']}")
+                    # get job_url first to check
+                    a = await tab.select('a[href*="/jobs/view/"]', timeout=0)
+                    if a:
+                        job_url = a["href"]
+                    if not job_url:
+                        job_url = tab.url
+                        
+                    # check if url is scraped or not
+                    if await is_visited(job_url):
+                        log.debug(f"Skip: {job_url}")
+                        continue
+                    else:
+                        record['job_url'] = job_url
+                        job_data = await scrape_job_details(tab, container)
+                        record.update(job_data)
+                        with open(OUTPUT_FILE, "a", encoding="utf-8") as f:
+                            f.write(json.dumps(record, ensure_ascii=False) + "\n")
+                            f.flush()
+                        log.info(f"Saved: {record['job_title']} @ {record['company_name']}")
                 except Exception as e:
                     log.error(f"Error scraping job: {e}", exc_info=True)
 
