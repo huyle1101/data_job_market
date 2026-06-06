@@ -14,7 +14,8 @@ test_playwright.py
 *.json
 *.jsonl
 *.html
-*.txt
+text.txt
+text_2.txt
 test.py
 test_topcv.py
 user_profile/
