@@ -9,6 +9,7 @@ from dotenv import load_dotenv
 load_dotenv()
 from datetime import datetime, timedelta
 from dateutil.relativedelta import relativedelta
+from bs4 import BeautifulSoup
 import re
 import numpy as np
 import time
@@ -19,7 +20,7 @@ timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
 
 OUTPUT_DIR  = "f:/data_job_market_repo/test/linkedin/raw_data"
 os.makedirs(OUTPUT_DIR, exist_ok=True)
-OUTPUT_FILE = os.path.join(OUTPUT_DIR, "linkedin_test_data.jsonl")
+OUTPUT_FILE = os.path.join(OUTPUT_DIR, f"linkedin_test_data_{timestamp}.jsonl")
 
 LOG_DIR  = "f:/data_job_market_repo/test/linkedin/logs"
 os.makedirs(LOG_DIR, exist_ok=True)
@@ -55,7 +56,7 @@ async def wait_for_cloudflare(tab, timeout=30):
 # click on the search bar and search keyword
 async def search_jobs(tab, keyword) -> None:
     search_box = await tab.select('[componentkey="jobSearchBox"]')
-    await human_sleep(1.0, 2.0)
+    await human_sleep(3.0, 4.0)
 
     # triple click to select all old texts
     await search_box.click()
@@ -75,7 +76,7 @@ async def search_jobs(tab, keyword) -> None:
     await human_sleep(5, 8)
 
 
-async def scrape_job_details(tab) -> dict:
+async def scrape_job_details(tab, raw_container_text) -> dict:
     # job_url
     job_url = None
     canonical = await tab.select('link[rel="canonical"]', timeout=0)
@@ -90,77 +91,87 @@ async def scrape_job_details(tab) -> dict:
 
     # job title + company name
     title_texts = await tab.evaluate("document.title")
-    log.info(f"title {title_texts}")
     job_title = title_texts.split('|')[0].strip()
     company_name = title_texts.split('|')[1].strip()
- 
+    
     # company avt url
     img = await tab.select('img[alt^="Company logo for,"]')
-    log.info(f"img -- {img}")
     try:
-        company_avt_url = await img.get_attribute('src') if img else None
-    except Exception as e:
-        log.info(f"company_avt_url error -- {e}")
         company_avt_url = img.attrs.get('src') if img else None
-    log.info(f"company_avt_url -- {company_avt_url}")
-                
-    # return a list of location, posted time and number of people applied
-    raw = await tab.evaluate("document.body.innerText")
 
-    location = re.search(r'[\w\s,]+Vietnam', raw)
-    posted_time = re.search(r'[\w\s]+ago', raw)
+        # get work type tags: from 3rd link after image, stop at "Apply"
+        work_type = await tab.evaluate("""
+            (() => {
+                const img = document.querySelector('img[alt^="Company logo for,"]');
+                if (!img) return null;
 
-    location = location.group().strip() if location else None
+                const allLinks = Array.from(document.querySelectorAll('a'));
+                const imgLinkIndex = allLinks.findIndex(a => a.contains(img) || img.closest('a') === a);
+
+                const results = [];
+                for (let i = imgLinkIndex + 3; i < allLinks.length; i++) {
+                    const text = allLinks[i].innerText.trim();
+                    if (text.toLowerCase().includes('apply')) break;
+                    if (text) results.push(text);
+                }
+
+                return results.length > 0 ? results : null;
+            })()
+        """)
+
+    except Exception as e:
+        log.error(f"company_avt_url error -- {e}")
+        company_avt_url = None
+        work_type = None
+
+                    
+    lines = [line.strip() for line in raw_container_text.splitlines() if line.strip()]
+
+    # location is always the 3rd line (index 2)
+    location = lines[2] if len(lines) > 2 else None
+
+    # posted time: find line containing "ago"
+    try:
+        posted_line = next(l for l in lines if 'ago' in l.lower())
+        posted_time = re.search(r'\d+\s+\w+\s+ago', posted_line)
+        posted_time = posted_time.group(0).strip() if posted_time else None
+    except StopIteration:
+        posted_time = None
+
     log.info(f"location -- {location}")
-    
-    
-    posted_time = posted_time.group().strip() if posted_time else None
     log.info(f"posted_time -- {posted_time}")
-    # time_element = posted_time.split()[1]
-    # num = int(posted_time.split()[0])
-    # now = datetime.now()
-
-    # # infer posted date based on posted time
-    # if "second" in time_element:
-    #     posted_date = now - timedelta(seconds=num)
-    # elif "minute" in time_element:
-    #     posted_date = now - timedelta(minutes=num)
-    # elif "hour" in time_element:
-    #     posted_date = now - timedelta(hours=num)
-    # elif "day" in time_element:
-    #     posted_date = now - timedelta(days=num)
-    # elif "week" in time_element:
-    #     posted_date = now - timedelta(weeks=num)
-    # elif "month" in time_element:
-    #     posted_date = now - relativedelta(months=num)
-    # elif "year" in time_element:
-    #     posted_date = now - relativedelta(years=num)
-
- 
-    # work type
-    work_type_el = await tab.select('.job-details-fit-level-preferences')
-    log.info(f"work_type -- {work_type_el}")
-    work_type = (await work_type_el.get_attribute('innerText')).strip() if work_type_el else None
-    
-    
+        
     # find and click on more button to reveal about the job section
     more_button = await tab.find('[data-testid="expandable-text-button"]')
-    log.info(f"more_button -- {more_button}")
     if more_button:
+        await more_button.scroll_into_view()
         await more_button.click()
+        await human_sleep(1, 2)
  
     # about the job
-    about_the_job_el = await tab.select('[data-sdui-component="com.linkedin.sdui.generated.jobseeker.dsl.impl.aboutTheJob"]')
-    log.info(f"about_the_job_el -- {about_the_job_el}")
-    about_the_job = (await about_the_job_el.get_attribute('innerText')).strip() if about_the_job_el else None
+    about_the_job = await tab.evaluate("""
+    (() => {
+        const parent = document.querySelector('[data-sdui-component="com.linkedin.sdui.generated.jobseeker.dsl.impl.aboutTheJob"]');
+        if (!parent) return null;
+
+        const expandableEls = parent.querySelectorAll('[data-testid="expandable-text-box"]');
+        if (!expandableEls.length) return null;
+
+        return Array.from(expandableEls)
+            .map(el => el.innerText.trim())
+            .filter(text => text.length > 0)
+            .join("\\n");
+    })()
+""")
+    
  
     return {
         "job_url":         job_url,
         "job_title":       job_title,
         "company_name":    company_name,
         "company_avt_url": company_avt_url,
-        # "location":        location,
-        # "posted_time":     posted_time,
+        "location":        location,
+        "posted_time":     posted_time,
         # "posted_date": posted_date,
         "work_type":       work_type,
         "job_description":   about_the_job,
@@ -241,40 +252,42 @@ async def main():
 
                 await human_sleep(4, 7)
                 
-                # scroll down
-                for selector in [
-                    '.jobs-search__job-details--wrapper',
-                    '.job-details-jobs-unified-top-card__container--two-pane',
-                ]:
-                    panel = await tab.query_selector(selector)
-                    if panel:
-                        await panel.apply("(el) => el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })")
-                        break
+                # # scroll down
+                # for selector in [
+                #     '.jobs-search__job-details--wrapper',
+                #     '.job-details-jobs-unified-top-card__container--two-pane',
+                # ]:
+                #     panel = await tab.query_selector(selector)
+                #     if panel:
+                #         await panel.apply("(el) => el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })")
+                #         break
 
 
-                await human_sleep(1, 1.5)
+                # await human_sleep(1, 1.5)
 
-                # scroll back to the top
-                for selector in [
-                    '.jobs-search__job-details--wrapper',
-                    '.job-details-jobs-unified-top-card__container--two-pane',
-                ]:
-                    panel = await tab.query_selector(selector)
-                    if panel:
-                        await panel.apply("(el) => el.scrollTo({ top: 0, behavior: 'smooth' })")
-                        break
+                # # scroll back to the top
+                # for selector in [
+                #     '.jobs-search__job-details--wrapper',
+                #     '.job-details-jobs-unified-top-card__container--two-pane',
+                # ]:
+                #     panel = await tab.query_selector(selector)
+                #     if panel:
+                #         await panel.apply("(el) => el.scrollTo({ top: 0, behavior: 'smooth' })")
+                #         break
                 
                 await human_sleep(2.0, 3.0)
 
                 try:
-                    job_data = await scrape_job_details(tab)
+                    raw_container_text = container.text # get all texts inside container then use regex in scrape_job_details to extract location and posted_time
+                    log.info(f"raw_container_text {raw_container_text}")
+                    job_data = await scrape_job_details(tab, raw_container_text)
                     with open(OUTPUT_FILE, "a", encoding="utf-8") as f:
                         f.write(json.dumps(job_data, ensure_ascii=False) + "\n")
                         f.flush()
                     # log.info(f"Saved: {job_data['job_title']} @ {job_data['company_name']}")
                     log.info(f"Saved job number {idx}")
                 except Exception as e:
-                    log.info(f"Error scraping job: {e}", exc_info=True)
+                    log.error(f"Error scraping job: {e}", exc_info=True)
 
                 await human_sleep(1.0, 2.5)
 
