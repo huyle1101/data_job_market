@@ -15,12 +15,13 @@ import numpy as np
 import time
 script_start_time = time.time()
 timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+today = datetime.now().strftime("%Y-%m-%d")
 
 log = setup_crawler_log("linkedin")
 
-OUTPUT_DIR  = "f:/data_job_market_repo/test/linkedin/raw_data"
+OUTPUT_DIR  = f"f:/data_job_market_repo/data/bronze/linkedin/date={today}"
 os.makedirs(OUTPUT_DIR, exist_ok=True)
-OUTPUT_FILE = os.path.join(OUTPUT_DIR, f"linkedin_test_data_{timestamp}.jsonl")
+OUTPUT_FILE = os.path.join(OUTPUT_DIR, f"data_{timestamp}.jsonl")
 
 
 current_date = datetime.now()
