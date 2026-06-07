@@ -325,18 +325,17 @@ async def main():
                 await human_sleep(4, 7)
 
                 job_url = None
+                # get job_url first to check
+                a = await tab.select('a[href*="/jobs/view/"]', timeout=0)
+                if a:
+                    job_url = a["href"]
+                if not job_url:
+                    job_url = tab.url
+                job_url_normalized = await normalize_job_url(job_url)
+                match = re.search(r'/jobs/view/(\d+)', job_url_normalized)
+                id_extracted = match.group(1) if match else None
+                
                 try:
-                    # get job_url first to check
-                    a = await tab.select('a[href*="/jobs/view/"]', timeout=0)
-                    if a:
-                        job_url = a["href"]
-                    if not job_url:
-                        job_url = tab.url
-                    
-                    job_url_normalized = await normalize_job_url(job_url)
-                    match = re.search(r'/jobs/view/(\d+)', job_url_normalized)
-                    id_extracted = match.group(1) if match else None
-                        
                     # check if url is scraped or not
                     if await is_visited(id_extracted):
                         log.info(f"Skip: {job_url_normalized}")
@@ -351,6 +350,7 @@ async def main():
                         log.info(f"Saved: {record['job_title']} @ {record['company_name']}")
                 except Exception as e:
                     log.error(f"Error scraping job: {e}", exc_info=True)
+                    log.info(job_url_normalized)
 
                 await human_sleep(1.0, 2.5)
 
