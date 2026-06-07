@@ -6,6 +6,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))) # go back 2 steps from the current file dir, hence go to the project root dir
 from shared.config import SEARCH_KEYWORDS as KEYWORDS
 from shared.dedup_utils import init_dedup, is_visited
+from shared.log_utils import setup_crawler_log
 from dotenv import load_dotenv
 load_dotenv()
 from datetime import datetime, timedelta
@@ -13,24 +14,14 @@ from dateutil.relativedelta import relativedelta
 import numpy as np
 import time
 script_start_time = time.time()
-import logging
 timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
 
+log = setup_crawler_log("linkedin")
 
 OUTPUT_DIR  = "f:/data_job_market_repo/test/linkedin/raw_data"
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 OUTPUT_FILE = os.path.join(OUTPUT_DIR, f"linkedin_test_data_{timestamp}.jsonl")
 
-LOG_DIR  = "f:/data_job_market_repo/test/linkedin/logs"
-os.makedirs(LOG_DIR, exist_ok=True)
-LOG_FILE = os.path.join(LOG_DIR, f"linkedin_{timestamp}.log")
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s %(message)s",
-    datefmt="%d/%m/%Y %H:%M:%S",
-    handlers=[logging.FileHandler(LOG_FILE, encoding="utf-8")],
-)
-log = logging.getLogger()
 
 current_date = datetime.now()
 
