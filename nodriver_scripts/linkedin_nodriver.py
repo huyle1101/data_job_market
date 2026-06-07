@@ -35,19 +35,25 @@ async def human_sleep(min_s=1.0, max_s=4.0):
 
 async def wait_for_cloudflare(tab, timeout=30):
     log.info("Waiting for Cloudflare / LinkedIn challenge...")
-    for _ in range(timeout):
-        content = await tab.get_content()
-        if "Just a moment" not in content and "Verify you are human" not in content:
-            log.info("Challenge cleared.")
-            return True
-        await human_sleep(1, 3)
+    try:
+        for _ in range(timeout):
+            content = await tab.get_content()
+            if "Just a moment" not in content and "Verify you are human" not in content:
+                log.info("Challenge cleared.")
+                return True
+            await human_sleep(1, 3)
+    except Exception as e:
+        log.error(f"error at cloudflare waiting {e}", exc_info=True)
     log.warning("Challenge timed out.")
     return False
 
 # click on the search bar and search keyword
 async def search_jobs(tab, keyword) -> None:
-    first_time_search_box = await tab.select('[componentkey="jobSearchBox"]')
-    await human_sleep(0.5, 1)
+    try:
+        first_time_search_box = await tab.select('[componentkey="jobSearchBox"]')
+        await human_sleep(0.5, 1)
+    except Exception as e:
+        log.error(f"first time search box error {e}", exc_info=True)
     
     # first time search
     if first_time_search_box:
@@ -62,22 +68,25 @@ async def search_jobs(tab, keyword) -> None:
     
     # if a search box is already filled with keywords, its component key changes
     else:
-        search_box = await tab.select('[componentkey="semanticSearchBox"]')
-        
-        # click on x button to clear old texts
-        clear_btn = await tab.select('[data-testid="typeahead-input-clear-button"]')
-        if clear_btn:
-            await clear_btn.click()
-            await human_sleep(0.5, 1)
-        
-        await search_box.send_keys(keyword)
-        await tab.evaluate("""
-            document.querySelector('[componentkey="semanticSearchBox"]').dispatchEvent(
-                new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true })
-            )
-        """)
+        try:
+            search_box = await tab.select('[componentkey="semanticSearchBox"]')
+            
+            # click on x button to clear old texts
+            clear_btn = await tab.select('[data-testid="typeahead-input-clear-button"]')
+            if clear_btn:
+                await clear_btn.click()
+                await human_sleep(0.5, 1)
+            
+            await search_box.send_keys(keyword)
+            await tab.evaluate("""
+                document.querySelector('[componentkey="semanticSearchBox"]').dispatchEvent(
+                    new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true })
+                )
+            """)
 
-        await human_sleep(5, 8)
+            await human_sleep(5, 8)
+        except Exception as e:
+            log.error(f"second time search box error {e}", exc_info=True)
 
 
 async def scrape_job_details(tab, container) -> dict:
@@ -94,13 +103,18 @@ async def scrape_job_details(tab, container) -> dict:
     #     job_url = tab.url
 
     # job title + company name
-    title_texts = await tab.evaluate("document.title")
-    job_title = title_texts.split('|')[0].strip()
-    company_name = title_texts.split('|')[1].strip()
+    try:
+        title_texts = await tab.evaluate("document.title")
+        job_title = title_texts.split('|')[0].strip()
+        company_name = title_texts.split('|')[1].strip()
+    except Exception as e:
+        log.error(f"job title and company name error -- {e}", exc_info=True)
+        job_title=None
+        company_name=None
     
     # company avt url
-    img = await tab.select('img[alt^="Company logo for,"]')
     try:
+        img = await tab.select('img[alt^="Company logo for,"]')
         company_avt_url = img.attrs.get('src') if img else None
 
         # get work type tags: 3rd link after image url, stop if faced with text apply
@@ -126,79 +140,90 @@ async def scrape_job_details(tab, container) -> dict:
         work_type = [item["value"] for item in work_type_el]
 
     except Exception as e:
-        log.error(f"company_avt_url error -- {e}")
+        log.error(f"company_avt_url error -- {e}", exc_info=True)
         company_avt_url = None
         work_type = None
 
-    raw_container_text = await container.apply("""
-        (el) => {
-            const title = el.querySelector('span._4ab588a1')?.innerText.trim() || null;
-            const paras = Array.from(el.querySelectorAll('p'))
-                .map(p => p.innerText.trim())
-                .filter(t => t && t !== '·');
-                
-            // find the _4ab588a1 span that contains "Posted", then get its next sibling aria-hidden span
-            let posted = null;
-            const candidateSpans = el.querySelectorAll('span._4ab588a1');
-            for (const span of candidateSpans) {
-                if (span.innerText.trim().toLowerCase().startsWith('posted')) {
-                    const sibling = span.nextElementSibling;
-                    if (sibling && sibling.getAttribute('aria-hidden') === 'true') {
-                        posted = sibling.innerText.trim();
+    try:
+        raw_container_text = await container.apply("""
+            (el) => {
+                const title = el.querySelector('span._4ab588a1')?.innerText.trim() || null;
+                const paras = Array.from(el.querySelectorAll('p'))
+                    .map(p => p.innerText.trim())
+                    .filter(t => t && t !== '·');
+                    
+                // find the _4ab588a1 span that contains "Posted", then get its next sibling aria-hidden span
+                let posted = null;
+                const candidateSpans = el.querySelectorAll('span._4ab588a1');
+                for (const span of candidateSpans) {
+                    if (span.innerText.trim().toLowerCase().startsWith('posted')) {
+                        const sibling = span.nextElementSibling;
+                        if (sibling && sibling.getAttribute('aria-hidden') === 'true') {
+                            posted = sibling.innerText.trim();
+                        }
+                        break;
                     }
-                    break;
                 }
+                
+                return { title, paras, posted };
             }
-            
-            return { title, paras, posted };
-        }
-    """)
+        """)
 
 
-    # location at the 3rd line in the container
-    # posted time at the <span> tag with aria_hidden=True right after <span> tag with text "Posted"
-    if raw_container_text:
-        paras = raw_container_text.get('paras', [])
-        location = paras[2] if len(paras) > 2 else None 
-        posted_time = raw_container_text.get('posted')
-    else:
-        location = None
-        posted_time = None
+        # location at the 3rd line in the container
+        # posted time at the <span> tag with aria_hidden=True right after <span> tag with text "Posted"
+        if raw_container_text:
+            paras = raw_container_text.get('paras', [])
+            location = paras[2] if len(paras) > 2 else None 
+            posted_time = raw_container_text.get('posted')
+        else:
+            location = None
+            posted_time = None
 
-    num = int(posted_time.split()[0])
-    now = datetime.now()
+        num = int(posted_time.split()[0])
+        now = datetime.now()
 
-    # infer posted date based on posted time
-    if "second" in posted_time:
-        posted_date = now - timedelta(seconds=num)
-    elif "minute" in posted_time:
-        posted_date = now - timedelta(minutes=num)
-    elif "hour" in posted_time:
-        posted_date = now - timedelta(hours=num)
-    elif "day" in posted_time:
-        posted_date = now - timedelta(days=num)
-    elif "week" in posted_time:
-        posted_date = now - timedelta(weeks=num)
-    elif "month" in posted_time:
-        posted_date = now - relativedelta(months=num)
-    elif "year" in posted_time:
-        posted_date = now - relativedelta(years=num)
+        # infer posted date based on posted time
+        if "second" in posted_time:
+            posted_date = now - timedelta(seconds=num)
+        elif "minute" in posted_time:
+            posted_date = now - timedelta(minutes=num)
+        elif "hour" in posted_time:
+            posted_date = now - timedelta(hours=num)
+        elif "day" in posted_time:
+            posted_date = now - timedelta(days=num)
+        elif "week" in posted_time:
+            posted_date = now - timedelta(weeks=num)
+        elif "month" in posted_time:
+            posted_date = now - relativedelta(months=num)
+        elif "year" in posted_time:
+            posted_date = now - relativedelta(years=num)
+    
+    except Exception as e:
+        log.error(f"location, posted date, posted time error {e}", exc_info=True)
+        location=None
+        posted_time=None
+        posted_date=None
  
     # about the job
-    about_the_job = await tab.evaluate("""
-    (() => {
-        const parent = document.querySelector('[data-sdui-component="com.linkedin.sdui.generated.jobseeker.dsl.impl.aboutTheJob"]');
-        if (!parent) return null;
+    try:
+        about_the_job = await tab.evaluate("""
+        (() => {
+            const parent = document.querySelector('[data-sdui-component="com.linkedin.sdui.generated.jobseeker.dsl.impl.aboutTheJob"]');
+            if (!parent) return null;
 
-        const expandableEls = parent.querySelectorAll('[data-testid="expandable-text-box"]');
-        if (!expandableEls.length) return null;
+            const expandableEls = parent.querySelectorAll('[data-testid="expandable-text-box"]');
+            if (!expandableEls.length) return null;
 
-        return Array.from(expandableEls)
-            .map(el => el.innerText.trim())
-            .filter(text => text.length > 0)
-            .join("\\n");
-    })()
-""")
+            return Array.from(expandableEls)
+                .map(el => el.innerText.trim())
+                .filter(text => text.length > 0)
+                .join("\\n");
+        })()
+    """)
+    except Exception as e:
+        log.error(f"about the job error {e}", exc_info=True)
+        about_the_job=None
     
  
     return {
@@ -208,7 +233,7 @@ async def scrape_job_details(tab, container) -> dict:
         "company_avt_url": company_avt_url,
         "location":        location,
         "posted_time":     posted_time,
-        "posted_date": posted_date.strftime("%Y-%m-%d %H:%M:%S"),
+        "posted_date": posted_date.strftime("%Y-%m-%d %H:%M:%S") if posted_date else None,
         "work_type":       work_type,
         "job_description":   about_the_job,
         "scraped_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -293,7 +318,7 @@ async def main():
 
                 await human_sleep(4, 7)
 
-
+                job_url = None
                 try:
                     # get job_url first to check
                     a = await tab.select('a[href*="/jobs/view/"]', timeout=0)
@@ -304,7 +329,7 @@ async def main():
                         
                     # check if url is scraped or not
                     if await is_visited(job_url):
-                        log.debug(f"Skip: {job_url}")
+                        log.info(f"Skip: {job_url}")
                         continue
                     else:
                         record['job_url'] = job_url
@@ -322,19 +347,23 @@ async def main():
             log.info(f"Page {page_num} done in {time.time() - page_start_time:.1f}s")
 
             # next button, if there is none of it (no more jobs) --> break
-            next_btn = await tab.select('button[data-testid="pagination-controls-next-button-visible"]', timeout=0)
+            try:
+                next_btn = await tab.select('button[data-testid="pagination-controls-next-button-visible"]', timeout=0)
 
-            if next_btn:
-                await next_btn.scroll_into_view()
-                await human_sleep(0.5, 0.75)
-                await next_btn.click()
-                await human_sleep(2, 5)
-                await wait_for_cloudflare(tab)
-                page_num += 1
-            else:
-                log.info("No more pages for this keyword.")
+                if next_btn:
+                    await next_btn.scroll_into_view()
+                    await human_sleep(0.5, 0.75)
+                    await next_btn.click()
+                    await human_sleep(2, 5)
+                    await wait_for_cloudflare(tab)
+                    page_num += 1
+                else:
+                    log.info("No more pages for this keyword.")
+                    break
+            except Exception as e:
+                log.error(f"next button error {e}", exc_info=True)
                 break
-            
+                
 
         log.info(f"Keyword '{keyword}' done in {time.time() - keyword_start_time:.1f}s")
 
