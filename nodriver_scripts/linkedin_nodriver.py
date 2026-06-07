@@ -198,35 +198,47 @@ async def scrape_job_details(tab, container) -> dict:
         posted_date=None
         
     # find and click more button
+    more_button_clicked=False
     try:
-        more_button = await tab.select('[data-testid="expandable-text-button"]')
-        # log.info(f"more_button -- {more_button}")
-        if more_button:
-            await more_button.scroll_into_view()
-            await more_button.click()
-            await human_sleep(1, 2) 
+        for i in range(3):
+            more_button = await tab.select('[data-testid="expandable-text-button"]')
+            if more_button:
+                await more_button.scroll_into_view()
+                await more_button.click()
+                more_button_clicked=True
+                await human_sleep(1, 2) 
+                break
+            
     except Exception as e:
         log.error(f"more button error {e}", exc_info=True)
         more_button=None
+        more_button_clicked=False
  
     # get about the job
     about_the_job = None
     try:
-        if more_button: # only get jd when more button is clicked 
-            about_the_job = await tab.evaluate("""
-            (() => {
-                const parent = document.querySelector('[data-sdui-component="com.linkedin.sdui.generated.jobseeker.dsl.impl.aboutTheJob"]');
-                if (!parent) return null;
+        if more_button_clicked: # only get jd when more button is clicked 
+            for i in range(3):
+                about_the_job = await tab.evaluate("""
+                (() => {
+                    const parent = document.querySelector('[data-sdui-component="com.linkedin.sdui.generated.jobseeker.dsl.impl.aboutTheJob"]');
+                    if (!parent) return null;
 
-                const expandableEls = parent.querySelectorAll('[data-testid="expandable-text-box"]');
-                if (!expandableEls.length) return null;
+                    const expandableEls = parent.querySelectorAll('[data-testid="expandable-text-box"]');
+                    if (!expandableEls.length) return null;
 
-                return Array.from(expandableEls)
-                    .map(el => el.innerText.trim())
-                    .filter(text => text.length > 0)
-                    .join("\\n");
-            })()
-        """)
+                    return Array.from(expandableEls)
+                        .map(el => el.innerText.trim())
+                        .filter(text => text.length > 0)
+                        .join("\\n");
+                })()
+            """)
+
+                if about_the_job:
+                    break
+                
+                await human_sleep(1,2)
+                
     except Exception as e:
         log.error(f"about the job error {e}", exc_info=True)
         about_the_job=None
@@ -259,6 +271,8 @@ async def main():
             "--password-store=basic",
             "--disable-save-password-bubble",
             "--disable-features=PasswordManagerOnboarding,AutofillServerCommunication",
+            "--disable-backgrounding-occluded-windows",  # still render when minimized
+            "--disable-renderer-backgrounding", # still render when on another tab
         ],
         lang="en-US",
     )
