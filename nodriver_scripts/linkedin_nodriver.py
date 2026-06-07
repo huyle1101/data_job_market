@@ -2,6 +2,7 @@ import nodriver as uc
 import asyncio
 import json
 import os
+import re
 import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))) # go back 2 steps from the current file dir, hence go to the project root dir
 from shared.config import SEARCH_KEYWORDS as KEYWORDS
@@ -9,13 +10,16 @@ from shared.dedup_utils import init_dedup, is_visited
 from shared.log_utils import setup_crawler_log
 from dotenv import load_dotenv
 load_dotenv()
+from urllib.parse import urlparse, urlunparse
 from datetime import datetime, timedelta
 from dateutil.relativedelta import relativedelta
+from zoneinfo import ZoneInfo
+TZ = ZoneInfo("Asia/Ho_Chi_Minh")
 import numpy as np
 import time
 script_start_time = time.time()
-timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-today = datetime.now().strftime("%Y-%m-%d")
+timestamp = datetime.now(tz=TZ).strftime("%Y%m%d_%H%M%S")
+today = datetime.now(tz=TZ).strftime("%Y-%m-%d")
 
 log = setup_crawler_log("linkedin")
 
@@ -23,8 +27,9 @@ OUTPUT_DIR  = f"f:/data_job_market_repo/data/bronze/linkedin/date={today}"
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 OUTPUT_FILE = os.path.join(OUTPUT_DIR, f"data_{timestamp}.jsonl")
 
-
-current_date = datetime.now()
+async def normalize_job_url(url: str) -> str:
+    p = urlparse(url)
+    return urlunparse((p.scheme, p.netloc, p.path, "", "", ""))
 
 async def human_sleep(min_s=1.0, max_s=4.0):
     mean = (min_s + max_s) / 2
@@ -90,19 +95,6 @@ async def search_jobs(tab, keyword) -> None:
 
 
 async def scrape_job_details(tab, container) -> dict:
-    # # job_url
-    # job_url = None
-    # canonical = await tab.select('link[rel="canonical"]', timeout=0)
-    # if canonical:
-    #     job_url = canonical["href"]
-    # if not job_url:
-    #     a = await tab.select('a[href*="/jobs/view/"]', timeout=0)
-    #     if a:
-    #         job_url = a["href"]
-    # if not job_url:
-    #     job_url = tab.url
-
-    # job title + company name
     try:
         title_texts = await tab.evaluate("document.title")
         job_title = title_texts.split('|')[0].strip()
@@ -181,7 +173,7 @@ async def scrape_job_details(tab, container) -> dict:
             posted_time = None
 
         num = int(posted_time.split()[0])
-        now = datetime.now()
+        now = datetime.now(tz=TZ)
 
         # infer posted date based on posted time
         if "second" in posted_time:
@@ -204,23 +196,37 @@ async def scrape_job_details(tab, container) -> dict:
         location=None
         posted_time=None
         posted_date=None
- 
-    # about the job
+        
+    # find and click more button
     try:
-        about_the_job = await tab.evaluate("""
-        (() => {
-            const parent = document.querySelector('[data-sdui-component="com.linkedin.sdui.generated.jobseeker.dsl.impl.aboutTheJob"]');
-            if (!parent) return null;
+        more_button = await tab.select('[data-testid="expandable-text-button"]')
+        # log.info(f"more_button -- {more_button}")
+        if more_button:
+            await more_button.scroll_into_view()
+            await more_button.click()
+            await human_sleep(1, 2) 
+    except Exception as e:
+        log.error(f"more button error {e}", exc_info=True)
+        more_button=None
+ 
+    # get about the job
+    about_the_job = None
+    try:
+        if more_button: # only get jd when more button is clicked 
+            about_the_job = await tab.evaluate("""
+            (() => {
+                const parent = document.querySelector('[data-sdui-component="com.linkedin.sdui.generated.jobseeker.dsl.impl.aboutTheJob"]');
+                if (!parent) return null;
 
-            const expandableEls = parent.querySelectorAll('[data-testid="expandable-text-box"]');
-            if (!expandableEls.length) return null;
+                const expandableEls = parent.querySelectorAll('[data-testid="expandable-text-box"]');
+                if (!expandableEls.length) return null;
 
-            return Array.from(expandableEls)
-                .map(el => el.innerText.trim())
-                .filter(text => text.length > 0)
-                .join("\\n");
-        })()
-    """)
+                return Array.from(expandableEls)
+                    .map(el => el.innerText.trim())
+                    .filter(text => text.length > 0)
+                    .join("\\n");
+            })()
+        """)
     except Exception as e:
         log.error(f"about the job error {e}", exc_info=True)
         about_the_job=None
@@ -236,7 +242,7 @@ async def scrape_job_details(tab, container) -> dict:
         "posted_date": posted_date.strftime("%Y-%m-%d %H:%M:%S") if posted_date else None,
         "work_type":       work_type,
         "job_description":   about_the_job,
-        "scraped_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "scraped_at": datetime.now(tz=TZ).strftime("%Y-%m-%d %H:%M:%S"),
         "platform": "Linkedin",
     }
 
@@ -326,13 +332,17 @@ async def main():
                         job_url = a["href"]
                     if not job_url:
                         job_url = tab.url
+                    
+                    job_url_normalized = await normalize_job_url(job_url)
+                    match = re.search(r'/jobs/view/(\d+)', job_url_normalized)
+                    id_extracted = match.group(1) if match else None
                         
                     # check if url is scraped or not
-                    if await is_visited(job_url):
-                        log.info(f"Skip: {job_url}")
+                    if await is_visited(id_extracted):
+                        log.info(f"Skip: {job_url_normalized}")
                         continue
                     else:
-                        record['job_url'] = job_url
+                        record['job_url'] = job_url_normalized
                         job_data = await scrape_job_details(tab, container)
                         record.update(job_data)
                         with open(OUTPUT_FILE, "a", encoding="utf-8") as f:
