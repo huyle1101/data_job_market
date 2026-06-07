@@ -35,7 +35,6 @@ async def is_visited(url: str) -> bool:
         _dedup_set.add(url)
 
     async with aiofiles.open(_dedup_file, "a", encoding="utf-8") as f:
-        await f.write("\n")
         await f.write(url + "\n")
 
     return False
