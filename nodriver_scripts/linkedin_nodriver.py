@@ -6,7 +6,7 @@ import re
 import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))) # go back 2 steps from the current file dir, hence go to the project root dir
 from shared.config import SEARCH_KEYWORDS as KEYWORDS
-from shared.dedup_utils import init_dedup, is_visited
+from shared.dedup_utils import init_dedup, is_visited, mark_visited
 from shared.log_utils import setup_crawler_log
 from dotenv import load_dotenv
 load_dotenv()
@@ -128,14 +128,20 @@ async def scrape_job_details(tab, container) -> dict:
                 return results.length > 0 ? results : null;
             })()
         """)
-        
-        work_type = [item["value"] for item in work_type_el]
+        if work_type_el:
+            work_type = [item["value"] for item in work_type_el]
+        else:
+            work_type = None
 
     except Exception as e:
         log.error(f"company_avt_url error -- {e}", exc_info=True)
         company_avt_url = None
         work_type = None
 
+
+    location=None
+    posted_time=None
+    posted_date=None
     try:
         raw_container_text = await container.apply("""
             (el) => {
@@ -172,33 +178,31 @@ async def scrape_job_details(tab, container) -> dict:
             location = None
             posted_time = None
 
-        num = int(posted_time.split()[0])
-        now = datetime.now(tz=TZ)
+        if posted_time:
+            num = int(posted_time.split()[0])
+            now = datetime.now(tz=TZ)
 
-        # infer posted date based on posted time
-        if "second" in posted_time:
-            posted_date = now - timedelta(seconds=num)
-        elif "minute" in posted_time:
-            posted_date = now - timedelta(minutes=num)
-        elif "hour" in posted_time:
-            posted_date = now - timedelta(hours=num)
-        elif "day" in posted_time:
-            posted_date = now - timedelta(days=num)
-        elif "week" in posted_time:
-            posted_date = now - timedelta(weeks=num)
-        elif "month" in posted_time:
-            posted_date = now - relativedelta(months=num)
-        elif "year" in posted_time:
-            posted_date = now - relativedelta(years=num)
+            # infer posted date based on posted time
+            if "second" in posted_time:
+                posted_date = now - timedelta(seconds=num)
+            elif "minute" in posted_time:
+                posted_date = now - timedelta(minutes=num)
+            elif "hour" in posted_time:
+                posted_date = now - timedelta(hours=num)
+            elif "day" in posted_time:
+                posted_date = now - timedelta(days=num)
+            elif "week" in posted_time:
+                posted_date = now - timedelta(weeks=num)
+            elif "month" in posted_time:
+                posted_date = now - relativedelta(months=num)
+            elif "year" in posted_time:
+                posted_date = now - relativedelta(years=num)
     
     except Exception as e:
         log.error(f"location, posted date, posted time error {e}", exc_info=True)
-        location=None
-        posted_time=None
-        posted_date=None
+
         
     # find and click more button
-    more_button_clicked=False
     try:
         for i in range(3):
             more_button = await tab.select('[data-testid="expandable-text-button"]')
@@ -216,32 +220,31 @@ async def scrape_job_details(tab, container) -> dict:
  
     # get about the job
     about_the_job = None
+    # short about the job doesn't need to click on more button
     try:
-        if more_button_clicked: # only get jd when more button is clicked 
-            for i in range(3):
-                about_the_job = await tab.evaluate("""
-                (() => {
-                    const parent = document.querySelector('[data-sdui-component="com.linkedin.sdui.generated.jobseeker.dsl.impl.aboutTheJob"]');
-                    if (!parent) return null;
+        for i in range(3):
+            about_the_job = await tab.evaluate("""
+            (() => {
+                const parent = document.querySelector('[data-sdui-component="com.linkedin.sdui.generated.jobseeker.dsl.impl.aboutTheJob"]');
+                if (!parent) return null;
 
-                    const expandableEls = parent.querySelectorAll('[data-testid="expandable-text-box"]');
-                    if (!expandableEls.length) return null;
+                const expandableEls = parent.querySelectorAll('[data-testid="expandable-text-box"]');
+                if (!expandableEls.length) return null;
 
-                    return Array.from(expandableEls)
-                        .map(el => el.innerText.trim())
-                        .filter(text => text.length > 0)
-                        .join("\\n");
-                })()
-            """)
+                return Array.from(expandableEls)
+                    .map(el => el.innerText.trim())
+                    .filter(text => text.length > 0)
+                    .join("\\n");
+            })()
+        """)
 
-                if about_the_job:
-                    break
-                
-                await human_sleep(1,2)
+            if about_the_job:
+                break
+            
+            await human_sleep(1,2)
                 
     except Exception as e:
         log.error(f"about the job error {e}", exc_info=True)
-        about_the_job=None
     
  
     return {
@@ -349,7 +352,7 @@ async def main():
                 match = re.search(r'/jobs/view/(\d+)', job_url_normalized)
                 id_extracted = match.group(1) if match else None
                 
-                try:
+                try: # catch extreme errors not in scrape_job_details function (timeout, network error, etc.)
                     # check if url is scraped or not
                     if await is_visited(id_extracted):
                         log.info(f"Skip: {job_url_normalized}")
@@ -362,6 +365,7 @@ async def main():
                             f.write(json.dumps(record, ensure_ascii=False) + "\n")
                             f.flush()
                         log.info(f"Saved: {record['job_title']} @ {record['company_name']}")
+                        mark_visited(id_extracted)
                 except Exception as e:
                     log.error(f"Error scraping job: {e}", exc_info=True)
                     log.info(job_url_normalized)
