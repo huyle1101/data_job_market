@@ -51,7 +51,7 @@ async def wait_for_cloudflare(tab, timeout=30):
     for _ in range(timeout):
         content = await tab.get_content()
         if "Just a moment" not in content and "Verify you are human" not in content:
-            await human_sleep(30, 60)
+            await human_sleep(60, 120)
             log.info("Cloudflare cleared!")
             return True
         await asyncio.sleep(1)
