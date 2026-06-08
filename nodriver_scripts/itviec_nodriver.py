@@ -14,19 +14,21 @@ import random
 import numpy as np
 import time
 script_start_time = time.time()
-import logging
+from zoneinfo import ZoneInfo
+TZ = ZoneInfo("Asia/Ho_Chi_Minh")
 from datetime import datetime
 timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+today = datetime.now(tz=TZ).strftime("%Y-%m-%d")
 
 ITVIEC_EMAIL = os.getenv('ITVIEC_EMAIL')
 ITVIEC_PASSWORD = os.getenv('ITVIEC_PASSWORD')
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # get project root dir
 
-OUTPUT_DIR = os.path.join(BASE_DIR, "test/itviec/raw_data")
+OUTPUT_DIR  = f"f:/data_job_market_repo/data/bronze/itviec/date={today}"
 os.makedirs(OUTPUT_DIR, exist_ok=True)
-OUTPUT_FILE = os.path.join(OUTPUT_DIR, "itviec_test_data.jsonl")
+OUTPUT_FILE = os.path.join(OUTPUT_DIR, f"data_{timestamp}.jsonl")
 
-log = setup_crawler_log("linkedin")
+log = setup_crawler_log("itviec")
 
 current_date = datetime.now()
 
@@ -46,13 +48,16 @@ async def human_sleep(min_s=1.0, max_s=4.0):
 # wait for clouflare verification to pass and do nothing else since nodriver looks like a real human
 async def wait_for_cloudflare(tab, timeout=30):
     log.info("Waiting for Cloudflare to clear")
-    for _ in range(timeout):
-        title = await tab.get_content()
-        if "Just a moment" not in title and "Verify you are human" not in title:
-            log.info("Cloudflare cleared!")
-            return True
-        await asyncio.sleep(1)
-    log.info("Cloudflare challenge timed out.")
+    try:
+        for _ in range(timeout):
+            title = await tab.get_content()
+            if "Just a moment" not in title and "Verify you are human" not in title:
+                log.info("Cloudflare cleared!")
+                return True
+            await asyncio.sleep(1)
+        log.info("Cloudflare challenge timed out.")
+    except Exception as e:
+        log.error(f"error at cloudflare waiting {e}", exc_info=True)
     return False
 
 async def dismiss_popup(tab): # dismiss cv popup
@@ -98,6 +103,34 @@ async def login(browser):
     # await dismiss_password_popup(tab)
     await dismiss_popup(tab)
     log.info("Logged in. Currently at: " + tab.url)
+
+# get all urls from a page, return a list
+async def get_urls(tab) -> list:
+    result = await tab.evaluate("""
+            (() => {
+                const scripts = document.querySelectorAll('script[type="application/ld+json"]');
+                for (const script of scripts) {
+                    try {
+                        const data = JSON.parse(script.textContent);
+                        if (data['@type'] === 'ItemList' && Array.isArray(data.itemListElement)) {
+                            return JSON.stringify(data.itemListElement);
+                        }
+                    } catch (e) {
+                        continue;
+                    }
+                }
+                return null;
+            })()
+        """)
+ 
+    if result is None:
+        print("No ItemList JSON-LD script found on the page.")
+        return []
+ 
+    items = json.loads(result)
+    urls = [item["url"] for item in items if "url" in item]
+    return urls
+    
 
 
 async def scrape_job(tab):
@@ -193,6 +226,7 @@ async def main():
     count = init_dedup("itviec")
     log.info(f"Loaded {count} visited URLS")
 
+    page=1
     for i, keyword in enumerate(KEYWORDS):
         keyword_start_time = time.time()
         # long break every 10 keywords
