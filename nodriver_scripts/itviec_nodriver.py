@@ -47,17 +47,20 @@ async def human_sleep(min_s=1.0, max_s=4.0):
 
 # wait for clouflare verification to pass and do nothing else since nodriver looks like a real human
 async def wait_for_cloudflare(tab, timeout=30):
-    log.info("Waiting for Cloudflare to clear")
-    try:
-        for _ in range(timeout):
-            title = await tab.get_content()
-            if "Just a moment" not in title and "Verify you are human" not in title:
-                log.info("Cloudflare cleared!")
-                return True
-            await asyncio.sleep(1)
-        log.info("Cloudflare challenge timed out.")
-    except Exception as e:
-        log.error(f"error at cloudflare waiting {e}", exc_info=True)
+    content = await tab.get_content()
+    if "Just a moment" not in content and "Verify you are human" not in content: # skip if there is no cloudflare
+        return True
+    
+    log.info("Waiting for Cloudflare to clear...")
+    for _ in range(timeout):
+        content = await tab.get_content()
+        if "Just a moment" not in content and "Verify you are human" not in content:
+            await human_sleep(60, 120)
+            log.info("Cloudflare cleared!")
+            return True
+        await asyncio.sleep(1)
+
+    log.warning("Cloudflare challenge timed out.")
     return False
 
 async def dismiss_popup(tab): # dismiss cv popup
