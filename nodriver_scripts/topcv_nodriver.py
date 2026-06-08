@@ -51,6 +51,7 @@ async def wait_for_cloudflare(tab, timeout=30):
     for _ in range(timeout):
         content = await tab.get_content()
         if "Just a moment" not in content and "Verify you are human" not in content:
+            await human_sleep(30, 60)
             log.info("Cloudflare cleared!")
             return True
         await asyncio.sleep(1)
@@ -60,7 +61,6 @@ async def wait_for_cloudflare(tab, timeout=30):
 
 
 async def dismiss_popup(tab):
-    # (text_to_find, log_label)
     DISMISS_TEXTS = [
         ("Bỏ qua",        "rating/skip popup"),
         ("Nhắc tôi sau",  "CV upload popup"),
@@ -68,68 +68,87 @@ async def dismiss_popup(tab):
         ("Không, cảm ơn", "upsell popup"),
         ("Đóng",          "generic close popup"),
     ]
-
     for attempt in range(2):
         dismissed_any = False
 
-        # find for text-based buttons
-        for text, label in DISMISS_TEXTS:
-            try:
-                btn = await tab.find(text, timeout=3)
-                if btn:
-                    await btn.click()
-                    log.info(f"Dismissed [{label}] (attempt {attempt+1})")
-                    await asyncio.sleep(0.8)
-                    dismissed_any = True
-                    break
-            except Exception:
-                continue
+        # Ưu tiên JS click trước (bắt được cả <a> lẫn <button>, kể cả trong modal aria-hidden)
+        try:
+            closed = await tab.evaluate("""
+                (() => {
+                    const selectors = [
+                        // TopCV rating/skip popup - từ ảnh: <a class="btn btn-cancel">
+                        'a.btn-cancel',
+                        'a.btn-cancel[aria-label="Close"]',
+                        '.modal a.btn-cancel',
+                        // TopCV "Lời mời cơ hội nghề nghiệp" popup
+                        '.job-invitation-modal .close',
+                        '.job-invitation-modal button.close',
+                        '.modal-job-invitation .close',
+                        '[class*="invitation"] .close',
+                        '[class*="invitation"] button[class*="close"]',
+                        // Generic Bootstrap / custom modal close
+                        '.modal .btn-close',
+                        '.modal button[aria-label="Close"]',
+                        '.modal a[aria-label="Close"]',
+                        '.modal .close',
+                        '.popup .btn-close',
+                        '.popup button[aria-label="Close"]',
+                        '.popup .close',
+                        '[class*="modal"] button[class*="close"]',
+                        '[class*="modal"] a[class*="close"]',
+                        '[class*="popup"] button[class*="close"]',
+                        '[class*="popup"] a[class*="close"]',
+                        // Last resort: bất kỳ nút close nào đang visible
+                        'button.close:not([style*="display:none"])',
+                        'a.close:not([style*="display:none"])',
+                    ];
 
-        # if no text-based buttons, find for icon-based buttons (x)
-        if not dismissed_any:
-            try:
-                closed = await tab.evaluate("""
-                    (() => {
-                        const selectors = [
-                            // TopCV "Lời mời cơ hội nghề nghiệp" popup
-                            'a.btn-cancel',
-                            'a.btn-cancel[aria-label="Close"]',
-                            '.job-invitation-modal .close',
-                            '.job-invitation-modal button.close',
-                            '.modal-job-invitation .close',
-                            '[class*="invitation"] .close',
-                            '[class*="invitation"] button[class*="close"]',
-                            // Generic Bootstrap / custom modal close
-                            '.modal .btn-close',
-                            '.modal button[aria-label="Close"]',
-                            '.modal .close',
-                            '.popup .btn-close',
-                            '.popup button[aria-label="Close"]',
-                            '.popup .close',
-                            '[class*="modal"] button[class*="close"]',
-                            '[class*="popup"] button[class*="close"]',
-                            // Last resort: click any x buttons visible
-                            'button.close:not([style*="display:none"])',
-                        ];
-                        for (const sel of selectors) {
-                            const btn = document.querySelector(sel);
-                            // only click visible elements
-                            if (btn && btn.offsetParent !== null) {
-                                btn.click();
-                                return sel;
-                            }
+                    // Tìm theo selector
+                    for (const sel of selectors) {
+                        const btn = document.querySelector(sel);
+                        if (btn && btn.offsetParent !== null) {
+                            btn.click();
+                            return `selector:${sel}`;
                         }
-                        return null;
-                    })()
-                """)
-                if closed:
-                    log.info(f"Dismissed fallback close button [{closed}] (attempt {attempt+1})")
-                    await asyncio.sleep(0.8)
-                    dismissed_any = True
-            except Exception:
-                pass
+                    }
 
-        # if find none of both cases, break the loop
+                    // Fallback: tìm theo text content
+                    const dismissTexts = ["Bỏ qua", "Nhắc tôi sau", "Đồng ý", "Không, cảm ơn", "Đóng"];
+                    const candidates = document.querySelectorAll(
+                        '.modal a, .modal button, .popup a, .popup button, [class*="modal"] a, [class*="modal"] button'
+                    );
+                    for (const el of candidates) {
+                        const txt = el.textContent.trim();
+                        if (dismissTexts.includes(txt) && el.offsetParent !== null) {
+                            el.click();
+                            return `text:${txt}`;
+                        }
+                    }
+
+                    return null;
+                })()
+            """)
+            if closed:
+                log.info(f"Dismissed via JS [{closed}] (attempt {attempt+1})")
+                await asyncio.sleep(0.8)
+                dismissed_any = True
+        except Exception:
+            pass
+
+        # Fallback: dùng tab.find() cho các text thông thường (trường hợp JS bị chặn)
+        if not dismissed_any:
+            for text, label in DISMISS_TEXTS:
+                try:
+                    btn = await tab.find(text, timeout=3)
+                    if btn:
+                        await btn.click()
+                        log.info(f"Dismissed [{label}] via tab.find (attempt {attempt+1})")
+                        await asyncio.sleep(0.8)
+                        dismissed_any = True
+                        break
+                except Exception:
+                    continue
+
         if not dismissed_any:
             break
 
@@ -151,6 +170,7 @@ async def scrape_listing_page(tab, keyword) :
     await dismiss_popup(tab)
     await human_sleep(2, 4)
     await tab.evaluate("window.scrollTo({ top: 0, behavior: 'smooth' })")
+    await dismiss_popup(tab)
     await human_sleep(1,3)
 
     raw = await tab.evaluate("""
@@ -174,7 +194,7 @@ async def scrape_job_details(browser, url):
     new_tab = await browser.get(url, new_tab=True)
     
     await wait_for_cloudflare(new_tab)
-    await human_sleep(1.5, 3.5)
+    await human_sleep(2, 4)
 
     
     # trigger lazy load
@@ -184,6 +204,7 @@ async def scrape_job_details(browser, url):
     await new_tab.evaluate("window.scrollTo({ top: 0, behavior: 'smooth' })")
     
     ld_json= None
+    new_tab.wait_for_selector('script[type="application/ld+json"]')
     try:
         results = await new_tab.evaluate("""
         (() => {
@@ -193,14 +214,14 @@ async def scrape_job_details(browser, url):
     """)
 
         ld_json_list = [json.loads(item["value"]) for item in results if item.get("value")]
-        ld_json = ld_json_list[0]
+        ld_json = ld_json_list[0] if ld_json_list else None
         general_information = await get_texts(new_tab, '.job-tags__group-list-tag-scroll .item')
         ld_json['general_information']=general_information
         ld_json['job_url']=url
         ld_json['platform']="TopCV"
         
     except Exception as e:
-        log.error(f"LD+JSON extract error error {e}", exc_info=True)
+        log.error(f"LD+JSON extract error {e}", exc_info=True)
 
     await human_sleep(2,4)
     await new_tab.close()
@@ -266,10 +287,9 @@ async def main():
             await wait_for_cloudflare(tab)
             await human_sleep(2, 4)
 
-            
-
             job_urls = await scrape_listing_page(tab, keyword)
             log.info(f"Found {len(job_urls)} on page {page} of keyword {keyword}")
+            page_start_time = time.time()
 
             if not job_urls:
                 log.info(f"No jobs found at for keyword {keyword}")
@@ -279,29 +299,28 @@ async def main():
                 log.info(f"[{keyword}] Scraping job {idx+1}/{len(job_urls)}")
                 job_url = clean_url(job_url)
                 job_id = re.search(r'[/-]j?(\d+)\.html', job_url).group(1)
+                if await is_visited(job_id):
+                    log.info(f"Skip {job_url}")
+                    continue  
 
                 try:
-                    if await is_visited(job_id):
-                        log.info(f"Skip {job_url}")
-                        continue            
-                
+                    job_data = await scrape_job_details(browser, job_url)
+                    if job_data is not None:
+                        with open(OUTPUT_FILE, "a", encoding="utf-8") as f:
+                            f.write(json.dumps(job_data, ensure_ascii=False) + "\n")
+                            f.flush()
+                        title = job_data.get("title")
+                        company = job_data.get("hiringOrganization", {}).get("name")
+                        log.info(f"[{keyword}] Saved: {title} @ {company}")
+                        await mark_visited(job_id)
                     else:
-                        job_data = await scrape_job_details(browser, job_url)
-                        if job_data is not None:
-                            with open(OUTPUT_FILE, "a", encoding="utf-8") as f:
-                                f.write(json.dumps(job_data, ensure_ascii=False) + "\n")
-                                f.flush()
-                            title = job_data.get("title")
-                            company = job_data.get("hiringOrganization", {}).get("name")
-                            log.info(f"[{keyword}] Saved: {title} @ {company}")
-                            await mark_visited(job_id)
-                        else:
-                            log.info(f"job_data is None {job_url}")
+                        log.info(f"job_data is None {job_url}")
                             
                 except Exception as e:
                     log.error(f"[{keyword}] Error scraping {job_url}: {e}", exc_info=True)
 
                 await human_sleep(1.0, 2.5)
+            log.info(f"Page {page} done for keyword: {keyword} in {time.time()-page_start_time:.1f}s")
 
 
             next_url = await get_next_page_url(tab)
