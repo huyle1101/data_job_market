@@ -67,9 +67,10 @@ TWISTED_REACTOR = "twisted.internet.asyncioreactor.AsyncioSelectorReactor"
 
 # Enable or disable spider middlewares
 # See https://docs.scrapy.org/en/latest/topics/spider-middleware.html
-# SPIDER_MIDDLEWARES = {
-#    "scrapy_shell.middlewares.ScrapyShellSpiderMiddleware": 543,
-# }
+SPIDER_MIDDLEWARES = {
+   "scrapy_shell.middlewares.ScrapyShellSpiderMiddleware": 543,
+   'scrapy_deltafetch.DeltaFetch': 100,
+}
 
 # Enable or disable downloader middlewares
 # See https://docs.scrapy.org/en/latest/topics/downloader-middleware.html
