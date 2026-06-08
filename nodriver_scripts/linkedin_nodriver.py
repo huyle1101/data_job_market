@@ -38,18 +38,28 @@ async def human_sleep(min_s=1.0, max_s=4.0):
     await asyncio.sleep(secs)
 
 
+async def human_sleep(min_s=1.0, max_s=4.0):
+    mean = (min_s + max_s) / 2
+    std  = (max_s - min_s) / 6
+    secs = float(np.clip(np.random.normal(mean, std), min_s, max_s))
+    await asyncio.sleep(secs)
+
+# wait for clouflare verification to pass and do nothing else since nodriver looks like a real human
 async def wait_for_cloudflare(tab, timeout=30):
-    log.info("Waiting for Cloudflare / LinkedIn challenge...")
-    try:
-        for _ in range(timeout):
-            content = await tab.get_content()
-            if "Just a moment" not in content and "Verify you are human" not in content:
-                log.info("Challenge cleared.")
-                return True
-            await human_sleep(1, 3)
-    except Exception as e:
-        log.error(f"error at cloudflare waiting {e}", exc_info=True)
-    log.warning("Challenge timed out.")
+    content = await tab.get_content()
+    if "Just a moment" not in content and "Verify you are human" not in content: # skip if there is no cloudflare
+        return True
+    
+    log.info("Waiting for Cloudflare to clear...")
+    for _ in range(timeout):
+        content = await tab.get_content()
+        if "Just a moment" not in content and "Verify you are human" not in content:
+            await human_sleep(60, 120)
+            log.info("Cloudflare cleared!")
+            return True
+        await asyncio.sleep(1)
+
+    log.warning("Cloudflare challenge timed out.")
     return False
 
 # click on the search bar and search keyword
