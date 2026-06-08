@@ -197,7 +197,7 @@ async def main():
     tab = browser.main_tab
     
     count = await init_dedup("itviec")
-    log.info(f"Loaded {count} visited URLS")
+    log.info(f"Loaded {count} visited URLs")
 
     page=1
     for i, keyword in enumerate(KEYWORDS):

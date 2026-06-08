@@ -265,7 +265,7 @@ async def main():
 
     tab = browser.main_tab
     count = await init_dedup("topcv")
-    log.info(f"Loaded {count} visited URLS")
+    log.info(f"Loaded {count} visited IDs")
 
 
     for i, keyword in enumerate(KEYWORDS):
