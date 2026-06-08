@@ -156,6 +156,7 @@ async def scrape_job_details(browser, url) -> json:
     
     job_jsonld=None
     try:
+        await new_tab.wait_for(selector='script[type="application/ld+json"]', timeout=30)
         result = await new_tab.evaluate("""
         document.querySelector('script[type="application/ld+json"]').textContent
     """)
