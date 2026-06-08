@@ -4,32 +4,30 @@ import re
 import os
 import sys
 import logging
+import asyncio
 from datetime import datetime
-timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
 from bs4 import BeautifulSoup
 sys.stdout.reconfigure(encoding='utf-8')
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))) # find config.py in root dir
 from shared.config import SEARCH_KEYWORDS as KEYWORDS
+from shared.dedup_utils import init_dedup, is_visited, mark_visited
+from shared.log_utils import setup_crawler_log
+import time
+script_start_time = time.time()
+from zoneinfo import ZoneInfo
+TZ = ZoneInfo("Asia/Ho_Chi_Minh")
+from datetime import datetime
+timestamp = datetime.now(tz=TZ).strftime("%Y%m%d_%H%M%S")
+today = datetime.now(tz=TZ).strftime("%Y-%m-%d")
 
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # get project root dir
 
-OUTPUT_DIR = "f:/data_job_market_repo/test/vnw/raw_data"
+OUTPUT_DIR  = f"f:/data_job_market_repo/data/bronze/vietnamworks/date={today}"
 os.makedirs(OUTPUT_DIR, exist_ok=True)
-OUTPUT_FILE = os.path.join(OUTPUT_DIR, f"vnw_test_data_{timestamp}.jsonl")
+OUTPUT_FILE = os.path.join(OUTPUT_DIR, f"data_{timestamp}.jsonl")
 
-LOG_DIR = "f:/data_job_market_repo/test/vnw/logs"
-os.makedirs(LOG_DIR, exist_ok=True)
-LOG_FILE = os.path.join(LOG_DIR, f"vnw_{timestamp}.log")
+log = setup_crawler_log("vietnamworks")
 
-
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s %(message)s",
-    datefmt="%d/%m/%Y %H:%M:%S",
-    handlers=[
-        logging.FileHandler(LOG_FILE, encoding="utf-8"),
-    ]
-)
-log = logging.getLogger()
 
 SEARCH_HEADERS = {
     'accept': '*/*',
@@ -54,7 +52,7 @@ PAGE_HEADERS = {
 
 
 # strip HTML tags and unescape entities, return plain text
-def clean_html(raw_html):
+async def clean_html(raw_html):
     if not raw_html:
         return None
     try:
@@ -71,7 +69,7 @@ def clean_html(raw_html):
         return None
 
 # 100 hits per page is the server's cap
-def search_jobs(keyword, start_page=0, hits_per_page=100):
+async def search_jobs(keyword, start_page=0, hits_per_page=100):
     # send POST to VietnamWorks search API and return raw JSON or None on error
     payload = {
         'query': keyword,
@@ -102,7 +100,7 @@ def search_jobs(keyword, start_page=0, hits_per_page=100):
         return None
 
 # GET the job page HTML and use regex to extract jobDescription and jobRequirement, and put it in the record based on jobid
-def fetch_job_detail(job_url):
+async def fetch_job_jd_and_jr(job_url):
     if not job_url:
         return None, None
 
@@ -120,7 +118,7 @@ def fetch_job_detail(job_url):
     if redirect_match:
         correct_url = redirect_match.group(1)
         log.info(f"Redirect detected, following: {correct_url}")
-        return fetch_job_detail(correct_url)
+        return await fetch_job_jd_and_jr(correct_url)
 
     stitched = re.sub(
         r'"\]\)\s*</script>\s*<script[^>]*>\s*self\.__next_f\.push\(\[1,"',
@@ -149,53 +147,58 @@ def fetch_job_detail(job_url):
     raw_jd = extract_field('jobDescription', stitched)
     raw_jr = extract_field('jobRequirement', stitched)
 
-    return clean_html(raw_jd), clean_html(raw_jr)
+    return await clean_html(raw_jd), await clean_html(raw_jr)
 
 # append job record to output files
-def save_job(job_data):
+async def save_job(job_data):
     with open(OUTPUT_FILE, 'a', encoding='utf-8') as f:
         f.write(json.dumps(job_data, ensure_ascii=False) + '\n')
         f.flush()
 
 
-def main():
+async def main():
     total_saved = 0
-
+    count = await init_dedup('vietnamworks')
+    log.info(f"Loaded {count} visited ID")
+    
     log.info(f"Starting VietnamWorks scraper. Keywords: {len(KEYWORDS)}")
 
     for kw_idx, keyword in enumerate(KEYWORDS):
         log.info(f"[{kw_idx + 1}/{len(KEYWORDS)}] Keyword: '{keyword}'")
-        page = 0
+        page = 0 # don't change this to 1 or else will crash
+        
 
         while True:
             log.info(f"Fetching page {page} for '{keyword}'...")
-            result = search_jobs(keyword, start_page=page)
+            result = await search_jobs(keyword, start_page=page)
 
             if not result:
                 log.info(f"No result returned, skipping keyword.")
                 break
 
             meta = result.get('meta', {})
-            jobs = result.get('data', []) 
+            jobs = result.get('data', [])
             total_pages = meta.get('nbPages', 1)
 
-            log.info(f"Page {page}/{total_pages - 1}, jobs on page: {len(jobs)}")
+            log.info(f"Page {page+1}/{total_pages - 1}, jobs on page: {len(jobs)}")
 
             if not jobs:
                 break
 
             for job in jobs:
+                if await is_visited(job.get('jobId')):
+                    continue
+                
                 # fetch full description and requirement from detail page and save them into the job record based on jobUrl
                 job_url = job.get('jobUrl')
-                # log.info(f"  Fetching detail for jobId={job_id} ...")
-                jd, jr = fetch_job_detail(job_url)
+                jd, jr = await fetch_job_jd_and_jr(job_url)
                 job['jobDescription'] = jd
                 job['jobRequirement'] = jr
 
                 # write to JSONL
-                save_job(job)
-                total_saved += 1
-                log.info(f"  Saved: [{total_saved}] {job['jobTitle']} @ {job['companyName']}")
+                await save_job(job)
+                await mark_visited(str(job.get('jobId')))
+                log.info(f"  Saved: {job['jobTitle']} @ {job['companyName']}")
 
             # move to next page if there are more
             page += 1
@@ -205,4 +208,4 @@ def main():
 
     log.info(f"Scraper finished. Total jobs saved: {total_saved}")
 
-main()
+asyncio.run(main())
