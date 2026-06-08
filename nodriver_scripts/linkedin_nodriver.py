@@ -365,7 +365,7 @@ async def main():
                             f.write(json.dumps(record, ensure_ascii=False) + "\n")
                             f.flush()
                         log.info(f"Saved: {record['job_title']} @ {record['company_name']}")
-                        mark_visited(id_extracted)
+                        await mark_visited(id_extracted)
                 except Exception as e:
                     log.error(f"Error scraping job: {e}", exc_info=True)
                     log.info(job_url_normalized)
