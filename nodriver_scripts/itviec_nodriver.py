@@ -5,6 +5,8 @@ import os
 import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))) # find config.py in root dir
 from shared.config import SEARCH_KEYWORDS as KEYWORDS
+from shared.dedup_utils import init_dedup, is_visited
+from shared.log_utils import setup_crawler_log
 from dotenv import load_dotenv
 load_dotenv()
 from datetime import datetime, timedelta
@@ -24,18 +26,7 @@ OUTPUT_DIR = os.path.join(BASE_DIR, "test/itviec/raw_data")
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 OUTPUT_FILE = os.path.join(OUTPUT_DIR, "itviec_test_data.jsonl")
 
-LOG_DIR = os.path.join(BASE_DIR, "test/itviec/logs")
-os.makedirs(LOG_DIR, exist_ok=True)
-LOG_FILE = os.path.join(LOG_DIR, f"itviec_{timestamp}.log")
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s %(message)s",
-    datefmt="%d/%m/%Y %H:%M:%S",
-    handlers=[
-        logging.FileHandler(LOG_FILE, encoding="utf-8")
-    ]
-)
-log = logging.getLogger()
+log = setup_crawler_log("linkedin")
 
 current_date = datetime.now()
 
@@ -198,6 +189,9 @@ async def main():
 
     await login(browser)
     tab = browser.main_tab
+    
+    count = init_dedup("itviec")
+    log.info(f"Loaded {count} visited URLS")
 
     for i, keyword in enumerate(KEYWORDS):
         keyword_start_time = time.time()
