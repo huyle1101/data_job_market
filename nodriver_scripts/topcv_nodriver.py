@@ -8,32 +8,25 @@ import logging
 import math
 import numpy as np
 from datetime import datetime
+from zoneinfo import ZoneInfo
+TZ = ZoneInfo("Asia/Ho_Chi_Minh")
 from urllib.parse import urlparse, urlencode, parse_qs, urlunparse
 from html.parser import HTMLParser
 import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))) # find config.py in root dir
 from shared.config import SEARCH_KEYWORDS as KEYWORDS
+from shared.dedup_utils import init_dedup, is_visited, mark_visited
+from shared.log_utils import setup_crawler_log
 
-timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+timestamp = datetime.now(tz=TZ).strftime("%Y%m%d_%H%M%S")
+today = datetime.now(tz=TZ).strftime("%Y-%m-%d")
 script_start_time = time.time()
 
-OUTPUT_DIR = "f:/data_job_market_repo/test/topcv/raw_data"
+OUTPUT_DIR  = f"f:/data_job_market_repo/data/bronze/topcv/date={today}"
 os.makedirs(OUTPUT_DIR, exist_ok=True)
-OUTPUT_FILE = os.path.join(OUTPUT_DIR, f"topcv_test_data_{timestamp}.jsonl")
+OUTPUT_FILE = os.path.join(OUTPUT_DIR, f"data_{timestamp}.jsonl")
 
-LOG_DIR = "f:/data_job_market_repo/test/topcv/logs"
-os.makedirs(LOG_DIR, exist_ok=True)
-LOG_FILE = os.path.join(LOG_DIR, f"topcv_{timestamp}.log")
-
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s %(message)s",
-    datefmt="%d/%m/%Y %H:%M:%S",
-    handlers=[
-        logging.FileHandler(LOG_FILE, encoding="utf-8"),
-    ]
-)
-log = logging.getLogger()
+log = setup_crawler_log("topcv")
 
 
 # strip paremeters in links
@@ -395,7 +388,7 @@ async def scrape_job_page(tab, url):
     }
     
     
-async def scrape_listing_page(tab, keyword):
+async def scrape_listing_page(tab, keyword) :
 
     # scroll to the end of listing page to trigger lazy loading
     await tab.evaluate("window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' })")
