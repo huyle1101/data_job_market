@@ -360,12 +360,16 @@ async def main():
                     else:
                         record['job_url'] = job_url_normalized
                         job_data = await scrape_job_details(tab, container)
-                        record.update(job_data)
-                        with open(OUTPUT_FILE, "a", encoding="utf-8") as f:
-                            f.write(json.dumps(record, ensure_ascii=False) + "\n")
-                            f.flush()
-                        log.info(f"Saved: {record['job_title']} @ {record['company_name']}")
-                        await mark_visited(id_extracted)
+                        if job_data is not None:
+                            record.update(job_data)
+                            with open(OUTPUT_FILE, "a", encoding="utf-8") as f:
+                                f.write(json.dumps(record, ensure_ascii=False) + "\n")
+                                f.flush()
+                            log.info(f"Saved: {record['job_title']} @ {record['company_name']}")
+                            await mark_visited(id_extracted)
+                        else:
+                            log.info(f"job_data is None {job_url_normalized}")
+                            
                 except Exception as e:
                     log.error(f"Error scraping job: {e}", exc_info=True)
                     log.info(job_url_normalized)
