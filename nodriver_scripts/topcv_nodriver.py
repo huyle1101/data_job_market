@@ -204,7 +204,7 @@ async def scrape_job_details(browser, url):
     await new_tab.evaluate("window.scrollTo({ top: 0, behavior: 'smooth' })")
     
     ld_json= None
-    new_tab.wait_for_selector('script[type="application/ld+json"]')
+    await new_tab.wait_for(selector='script[type="application/ld+json"]', timeout=30)
     try:
         results = await new_tab.evaluate("""
         (() => {
