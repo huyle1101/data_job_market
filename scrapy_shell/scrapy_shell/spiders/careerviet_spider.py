@@ -1,23 +1,32 @@
 from datetime import datetime
-timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+from zoneinfo import ZoneInfo
+TZ = ZoneInfo("Asia/Ho_Chi_Minh")
+timestamp = datetime.now(tz=TZ).strftime("%Y%m%d_%H%M%S")
 import re
+import json
 import scrapy
 from scrapy_shell.items import careerviet_item
 import logging
-logger = logging.getLogger(__name__)
+log = logging.getLogger(__name__)
 import os
 import sys
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))) # find config.py in root dir
+from pathlib import Path
+root_dir = str(Path(__file__).resolve().parents[3])
+sys.path.insert(0, root_dir) # find config.py in root dir
 from shared.config import SEARCH_KEYWORDS as KEYWORDS
+from datetime import datetime
+timestamp = datetime.now(tz=TZ).strftime("%Y%m%d_%H%M%S")
+today = datetime.now(tz=TZ).strftime("%Y-%m-%d")
 
-OUTPUT_DIR = "f:/data_job_market_repo/test/careerviet/raw_data"
+OUTPUT_DIR  = f"f:/data_job_market_repo/data/bronze/careerviet/date={today}"
 os.makedirs(OUTPUT_DIR, exist_ok=True)
-OUTPUT_FILE = os.path.join(OUTPUT_DIR, f"careerviet_test_data_{timestamp}.jsonl")
+OUTPUT_FILE = os.path.join(OUTPUT_DIR, f"data_{timestamp}.jsonl")
 
-LOG_DIR = "f:/data_job_market_repo/test/careerviet/logs"
-os.makedirs(LOG_DIR, exist_ok=True)
-LOG_FILE = os.path.join(LOG_DIR, f"careerviet_{timestamp}.log")
 
+archive_dir = "f:/data_job_market_repo/logs/careerviet/crawling"
+os.makedirs(archive_dir, exist_ok=True)
+log_ts = datetime.now(tz=TZ).strftime("%Y-%m-%d_%Hh%M")
+LOG_FILE = os.path.join(archive_dir, f"careerviet_{log_ts}.log")
 
 page=1
 class CareervietSpiderSpider(scrapy.Spider):
@@ -50,37 +59,25 @@ class CareervietSpiderSpider(scrapy.Spider):
         "AUTOTHROTTLE_MAX_DELAY": 60, # maximum download delay to be set in case of high latencies
         "AUTOTHROTTLE_TARGET_CONCURRENCY"  : 32, # average number of requests Scrapy should be sending in parallel to each remote server
         
-        "FEED_EXPORT_FIELDS": [ 
-            "url", # change
-            "job_title",# change
-            "company_name",# change
-            "explicit_location", # change (new name)
-            "city", # add
-            "posted_date",# change + parse
-            "due_date", # change + parse
-            "salary", # change
-            "job_category", # change
-            "years_of_experience", # change
-            "employment_type", # change
-            "position",
-            "benefits", # change
-            "job_description",
-            "job_requirements",
-            "other_information",
-            "platform",
-        ]
+        "DELTAFETCH_ENABLED": True,
+        "DELTAFETCH_ITEM_BASED":True,
+
     }
 
     # url = f'https://careerviet.vn/viec-lam/{search_keyword}-k-vi.html'
     # https://careerviet.vn/viec-lam/data-k-vi.html
     # https://careerviet.vn/viec-lam/data-analyst-k-vi.html
     # https://careerviet.vn/viec-lam/data-engineer-k-vi.html
+    
+    # https://careerviet.vn/vi/tim-viec-lam/data-analyst.35C7782C.html -> id=35C7782C
 
     current_keyword_index=0
     start_urls = [f"https://careerviet.vn/viec-lam/{KEYWORDS[0]}-k-vi.html"]
+    
+    def remove_html_tags(self, html_text):
+        return re.sub(r'[\n\t]+', '', html_text)
 
     def parse(self, response):
-        # changed structured: https://careerviet.vn/vi/tim-viec-lam/chuyen-vien-tai-chinh-financial-analyst-financial-specialist.35C759A7.html
         job_links = response.xpath('//a[contains(@class, "job_link")]/@href').getall()
         if len(job_links) > 0:
             for job_link in job_links:
@@ -103,84 +100,30 @@ class CareervietSpiderSpider(scrapy.Spider):
 
         # if no job links found, move to the next keyword
         else:
-            logger.info(f"No job links found on {response.url}")
-            logger.info(f"Done with keyword: {self.KEYWORDS[self.current_keyword_index]}, moving to the next keyword")
+            log.info(f"No job links found on {response.url}")
+            log.info(f"Done with keyword: {self.KEYWORDS[self.current_keyword_index]}, moving to the next keyword")
             self.current_keyword_index += 1
             if self.current_keyword_index < len(self.KEYWORDS):
                     next_keyword = self.KEYWORDS[self.current_keyword_index]
                     next_url = f"https://careerviet.vn/viec-lam/{next_keyword}-k-vi.html"
                     
-                    logger.info(f"Proceeding with {next_keyword}")
+                    log.info(f"Proceeding with {next_keyword}")
                     yield scrapy.Request(url=next_url, callback=self.parse)
             else:
-                logger.info("Keyword list exhausted. Crawling completed.")
+                log.info("Keyword list exhausted. Crawling completed.")
 
-    def remove_html_tags(self, html_text):
-        return re.sub(r'[\n\t]+', '', html_text)
     
     def parse_job(self, response):
-        item = careerviet_item()
-        item['url'] = response.url
-        
-        title_1 = response.xpath('//h1[@class="title"]/text()').get()
-        title_2 = response.xpath('//div[contains(@class, "title")]/h2/text()').get()
-        item['title'] = title_1 if title_1 else title_2
 
-        company_name_1 = response.css('a.job-company-name::text').get()
-        company_name_2 = response.xpath('//a[contains(@class, "company")]/text()').get()
-        item['company_name'] = company_name_1 if company_name_1 else company_name_2
+        script_text = response.css('script#job-posting-schema::text').get()
+        if not script_text:
+            log.error("LD+JSON not found")
+            return
 
-        # case 1
-        explicit_location = response.xpath('//div[@class="place-name"]/span/text()').getall()
-        location_1 = response.xpath('//strong[re:test(., "địa điểm", "i")]/following-sibling::p/a/text()').getall()
-        location_2 = response.css('p.list-workplace a::text').getall()
-
-        if location_1:
-            item['location'] = list(set(location_1 + explicit_location))
-        else:
-            item['location'] = list(set(location_2 + explicit_location))
-        
-        # re:test to ignore case
-        text_list = response.xpath('//td[@class="content"]/p[not(@class)]/text()').getall()
-        
-        posted_date_1 = response.xpath('//strong[re:test(., "ngày cập nhật", "i")]/following-sibling::p//text()').get()
-        posted_date_2 = text_list[-1] if len(text_list) > 0 else None
-        item['posted_date'] = posted_date_1 if posted_date_1 else posted_date_2
-
-        due_date_1 = response.xpath('//strong[re:test(., "hết hạn nộp", "i")]/following-sibling::p//text()').get()
-        due_date_2 = response.css('td.content p.red::text').get()
-        item['due_date'] = due_date_1 if due_date_1 else due_date_2
-        
-        salary_1 = response.xpath('//strong[re:test(., "lương", "i")]/following-sibling::p//text()').get()
-        salary_2 = response.css('div.box-info td.content p.green strong::text').get()
-        item['salary'] = salary_1 if salary_1 else salary_2
-
-        job_category_1 = response.xpath('//strong[re:test(., "ngành nghề", "i")]/following-sibling::p//text()').get()
-        job_category_2 = response.css('td.content span a::text').getall()
-        item['job_category'] = job_category_1 if job_category_1 else job_category_2
-        
-        
-        item['experience'] = response.xpath('//strong[re:test(., "kinh nghiệm", "i")]/following-sibling::p//text()').getall()
-        
-        employment_type_1 = response.xpath('//strong[re:test(., "hình thức", "i")]/following-sibling::p//text()').get()
-        employment_type_2 = text_list[0] if len(text_list) > 0 else None
-        item['employment_type'] = employment_type_1 if employment_type_1 else employment_type_2
-        
-        position_1 = response.xpath('//strong[re:test(., "cấp bậc", "i")]/following-sibling::p//text()').get()
-        position_2 = text_list[1] if len(text_list) > 1 else None
-        item['position'] = position_1 if position_1 else position_2
-
-        item['benefits'] = response.xpath('//ul[@class="welfare-list"]/li/text()').getall()
-
-        jd_text = response.xpath('//h2[re:test(., "mô tả công việc", "i")]/following-sibling::div//text()').getall()
-        item['job_description'] = ' '.join(list(map(self.remove_html_tags, jd_text)))
-
-        jr_text = response.xpath('//h2[re:test(., "yêu cầu công việc", "i")]/following-sibling::div//text()').getall()
-        item['job_requirements'] = ' '.join(list(map(self.remove_html_tags, jr_text)))
-
+        ld_json = json.loads(script_text)
         other_info_text = response.xpath('//h3[re:test(., "thông tin khác", "i")]/following-sibling::div//text()').getall()
-        item['other_information'] = ' '.join(list(map(self.remove_html_tags, other_info_text)))
-        item['platform'] = "CareerViet"
+        ld_json['other_information'] = ' '.join(list(map(self.remove_html_tags, other_info_text)))
+        ld_json['platform'] = "CareerViet"
 
-        yield item
+        yield ld_json
 
