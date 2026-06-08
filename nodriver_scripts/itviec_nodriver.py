@@ -17,7 +17,7 @@ script_start_time = time.time()
 from zoneinfo import ZoneInfo
 TZ = ZoneInfo("Asia/Ho_Chi_Minh")
 from datetime import datetime
-timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+timestamp = datetime.now(tz=TZ).strftime("%Y%m%d_%H%M%S")
 today = datetime.now(tz=TZ).strftime("%Y-%m-%d")
 
 ITVIEC_EMAIL = os.getenv('ITVIEC_EMAIL')
@@ -30,7 +30,7 @@ OUTPUT_FILE = os.path.join(OUTPUT_DIR, f"data_{timestamp}.jsonl")
 
 log = setup_crawler_log("itviec")
 
-current_date = datetime.now()
+current_date = datetime.now(tz=TZ)
 
 '''
 async --> function A can be paused
