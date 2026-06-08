@@ -5,7 +5,7 @@ import os
 import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))) # find config.py in root dir
 from shared.config import SEARCH_KEYWORDS as KEYWORDS
-from shared.dedup_utils import init_dedup, is_visited
+from shared.dedup_utils import init_dedup, is_visited, mark_visited
 from shared.log_utils import setup_crawler_log
 from dotenv import load_dotenv
 load_dotenv()
@@ -71,14 +71,6 @@ async def dismiss_popup(tab): # dismiss cv popup
         pass  # no popup, continue normally
 
 
-async def wait_for_preview(tab, timeout=10): # wait for the job data panel to fully show up before scraping
-    for _ in range(timeout):
-        title = await tab.select('.preview-job-wrapper h2') # wait here till tab.select('.preview-job-wrapper h2') done then store in title
-        if title and title.text and title.text.strip():
-            return True
-        await asyncio.sleep(1) # sleep for 1 sec, other async functions can run during this time 
-    return False
-
 
 async def login(browser):
     tab = await browser.get("https://itviec.com/sign_in")
@@ -103,6 +95,7 @@ async def login(browser):
     # await dismiss_password_popup(tab)
     await dismiss_popup(tab)
     log.info("Logged in. Currently at: " + tab.url)
+
 
 # get all urls from a page, return a list
 async def get_urls(tab) -> list:
@@ -133,77 +126,50 @@ async def get_urls(tab) -> list:
     
 
 
-async def scrape_job(tab):
+async def scrape_job_details(browser, url) -> json:
     # help function to return a list of scraped data
     async def texts(selector):
         try:
-            els = await tab.select_all(selector)
+            els = await new_tab.select_all(selector)
             if not els:
                 return []
             return [e.text for e in els]
         except Exception:
             return []
+        
+    new_tab = await browser.get(url, new_tab=True)
 
-    # help function to return a single string of scraped data
-    async def text(selector):
-        try:
-            el = await tab.select(selector)
-            if el is None:
-                return None
-            return el.text.strip() if el.text else None
-        except Exception:
-            return None
+    await human_sleep(1, 5)
+    await dismiss_popup(new_tab)
 
-    time_els = await tab.select_all('.preview-job-overview .d-flex.flex-column > div span')
+    # scroll the preview panel to bottom (human-like + loads lazy content)
+    await new_tab.evaluate("window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });")
+    await human_sleep(2, 5)
+    await new_tab.evaluate("window.scrollTo({ top: 0, behavior: 'smooth' });")
+    await human_sleep(0.5, 2)
+    
+    job_domain = None
     try:
-        time_text = time_els[-1].text.strip() if time_els else "0 days ago"
-        amount = int(time_text.split()[0])
-        if "hour" in time_text:
-            posted_date = (current_date - timedelta(hours=amount)).strftime("%d/%m/%Y")
-        else:
-            posted_date = (current_date - timedelta(days=amount)).strftime("%d/%m/%Y")
-    except Exception:
-        posted_date = current_date.strftime("%d/%m/%Y")
-
-    benefits_1 = await texts('.reasons-join-us + ul li')
-    benefits_2 = await texts('section.job-why-love-working div.paragraph li')
-
-    job_url = await tab.evaluate(
-        "document.querySelector('.preview-job-wrapper a[href*=\"/it-jobs/\"]')?.href || window.location.href"
-    )
-
-    job_description = await tab.evaluate("""
-    (() => {
-        const el = document.querySelector('section.job-description div.paragraph');
-        if (!el) return null;
-        return el.innerText.trim();
-    })()
-""")
-
-    job_requirements = await tab.evaluate("""
-        (() => {
-            const el = document.querySelector('section.job-experiences div.paragraph');
-            if (!el) return null;
-            return el.innerText.trim();
-        })()
+        job_domain = await texts('.itag.bg-light-grey.itag-sm.cursor-default')
+    except Exception as e:
+        log.error(f"job category error {e}", exc_info=True)
+    
+    job_jsonld=None
+    try:
+        result = await new_tab.evaluate("""
+        document.querySelector('script[type="application/ld+json"]').textContent
     """)
-
-    return {
-        "url":              job_url,
-        "title":            await text('.preview-job-wrapper h2'),
-        "company_name":     await text('.preview-job-wrapper a[href*="/companies/"]'),
-        "locations":        await texts('.preview-job-overview div:has(a[href*="google.com/maps"]) span'),
-        "posted_date":      posted_date, # fix
-        "due_date":         None,
-        "salary":           await text('.salary span'),
-        "experience":       None,
-        "work_type":        await text('.preview-header-item span.ms-1'),
-        "skill_list":       await texts('.preview-job-wrapper a.itag'),
-        "job_category":     await texts('xpath=//div[text()="Job Domain:"]/..//div[contains(@class,"itag")]'),
-        "benefits":         benefits_1 + benefits_2,
-        "job_description":  job_description, # fix
-        "job_requirements": job_requirements, # fix
-    }
+        
+        job_jsonld = json.loads(result) if result else None
+        job_jsonld['job_url'] = url
+        job_jsonld['job_domain'] = job_domain
+        job_jsonld['platform'] = "ITViec"
+    except Exception as e:
+        log.error(f"LD+JSON extract error error {e}", exc_info=True)
+    
+    await human_sleep(2,4)
+    await new_tab.close()
+    return job_jsonld
 
 
 async def main():
@@ -216,14 +182,17 @@ async def main():
             "--disable-features=PasswordManagerOnboarding,AutofillServerCommunication",
             "--disable-features=PasswordLeakDetection,PasswordManagerOnboarding,AutofillEnableAccountWalletStorage",
             "--disable-features=PasswordManagerOnboarding,AutofillEnableAccountWalletStorage,PasswordImport",
+            "--disable-backgrounding-occluded-windows",  # still render when minimized
+            "--disable-renderer-backgrounding", # still render when on another tab
         ],
         lang="en-US",
     )
 
     await login(browser)
+    log.info(f"Logged in")
     tab = browser.main_tab
     
-    count = init_dedup("itviec")
+    count = await init_dedup("itviec")
     log.info(f"Loaded {count} visited URLS")
 
     page=1
@@ -241,60 +210,56 @@ async def main():
         await human_sleep(2, 4)
 
         while True:
-            num_job_cards = await tab.select_all('.job-card[data-action*="job-selection#select"]')
+            urls = await get_urls(tab)
+            if len(urls) == 0:
+                log.info("No jobs found - stopping pagination for this keyword")
+                break
+            log.info(f"Found {len(urls)} on page {page}")
             page_start_time = time.time()
-            log.info(f"Found {len(num_job_cards)} jobs")
 
-            for idx, card in enumerate(num_job_cards):
-                log.info(f"Scraping job {idx + 1}/{len(num_job_cards)}...")
-
-
-                await card.scroll_into_view()
-                await asyncio.sleep(0.5)
-                # click card — loads detail in right panel
-                await card.click()
-                await human_sleep(1.5, 3.0)
-                await dismiss_popup(tab)
-
-                # wait for preview panel to fully load
-                loaded = await wait_for_preview(tab)
-                if not loaded:
-                    log.info("Preview panel did not load, skipping...")
-                    continue
-
-                # scroll the preview panel to bottom (human-like + loads lazy content)
-                await tab.evaluate("""
-                    const panel = document.querySelector('.preview-job-wrapper');
-                    if (panel) panel.scrollTo({ top: panel.scrollHeight, behavior: 'smooth' });
-                """)
-                await asyncio.sleep(2)
-                await tab.evaluate("""
-                    const panel = document.querySelector('.preview-job-wrapper');
-                    if (panel) panel.scrollTo({ top: 0, behavior: 'smooth' });
-                """)
+            for idx, url in enumerate(urls):
+                log.info(f"Scraping job {idx + 1}/{len(urls)}...")
 
                 try:
-                    job_data = await scrape_job(tab)
-                    with open(OUTPUT_FILE, "a", encoding="utf-8") as f:
-                        f.write(json.dumps(job_data, ensure_ascii=False) + "\n")
-                        f.flush()
-                    log.info(f"Saved: {job_data['title']} @ {job_data['company_name']}")
+                    if await is_visited(url):
+                        log.info(f"Skip: {url}")
+                        continue
+                    else:
+                        job_data = await scrape_job_details(browser, url)
+                        if job_data is not None:
+                            with open(OUTPUT_FILE, "a", encoding="utf-8") as f:
+                                f.write(json.dumps(job_data, ensure_ascii=False) + "\n")
+                                f.flush()
+                            company = job_data.get("hiringOrganization", {}).get("name")
+                            title = job_data.get("title")
+                            log.info(f"Saved: {title} @ {company}")
+                            await mark_visited(url)
+                        else:
+                            log.info(f"job_data is None {url}")
                 except Exception as e:
                     log.info(f"Error scraping job: {e}")
 
                 await human_sleep(1.0, 2.5)
 
-            log.info(f"One page done for keyword: {keyword} in {time.time()-page_start_time:.1f}s")
+            log.info(f"Page {page} done for keyword: {keyword} in {time.time()-page_start_time:.1f}s")
+            
             # check for next page
-            next_btn = await tab.select('a[rel="next"]')
-            if next_btn:
-                log.info("Going to next page...")
-                await next_btn.click()
-                await human_sleep(2, 5)
-                await wait_for_cloudflare(tab)
-            else:
-                log.info("No more pages for this keyword.")
-                break
+            try:
+                next_btn = await tab.select('a[rel="next"]')
+                if next_btn:
+                    log.info("Going to next page...")
+                    await next_btn.scroll_into_view()
+                    await next_btn.click()
+                    await human_sleep(2, 5)
+                    await wait_for_cloudflare(tab)
+                    page+=1
+                else:
+                    log.info("No more pages for this keyword.")
+                    break
+            except Exception as e:
+                log.error(f"Error scraping job: {e}", exc_info=True)
+                log.info(url)
+                
         log.info(f"Keyword '{keyword}' done in {time.time() - keyword_start_time:.1f}s")
         
     log.info(f"Script finished in {time.time() - script_start_time:.1f}s")
