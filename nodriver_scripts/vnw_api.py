@@ -159,7 +159,7 @@ async def save_job(job_data):
 async def main():
     total_saved = 0
     count = await init_dedup('vietnamworks')
-    log.info(f"Loaded {count} visited ID")
+    log.info(f"Loaded {count} visited IDs")
     
     log.info(f"Starting VietnamWorks scraper. Keywords: {len(KEYWORDS)}")
 

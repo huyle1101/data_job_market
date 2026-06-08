@@ -297,7 +297,7 @@ async def main():
     await human_sleep(1.0, 4.0)
     
     count = await init_dedup("linkedin")
-    log.info(f"Loaded {count} visited URLs")
+    log.info(f"Loaded {count} visited IDs")
 
     for i, keyword in enumerate(KEYWORDS): # enumarate -> index + list value
         keyword_start_time = time.time()
