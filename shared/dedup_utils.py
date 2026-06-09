@@ -4,7 +4,7 @@ from pathlib import Path
 
 _dedup_set: set[str] = set()
 _dedup_file: str = ""
-_lock = asyncio.Lock()
+_lock = asyncio.Lock() # lock the file to avoid being written by many processes concurrently
 
 STATE_DIR = Path("state")
 
@@ -15,7 +15,7 @@ async def init_dedup(keyword: str) -> int:
     STATE_DIR.mkdir(exist_ok=True)
     _dedup_file = str(STATE_DIR / f"{keyword}.txt")
 
-    if not Path(_dedup_file).exists():
+    if not Path(_dedup_file).exists(): # if doesn't exist then create a new set, return 0 lines 
         _dedup_set = set()
         return 0
 
@@ -27,7 +27,7 @@ async def init_dedup(keyword: str) -> int:
 
 
 async def is_visited(url: str) -> bool:
-    async with _lock:
+    async with _lock: # for safety
         return url in _dedup_set
 
 
