@@ -259,6 +259,8 @@ async def main():
             "--disable-save-password-bubble",
             "--disable-features=PasswordManagerOnboarding,AutofillServerCommunication",
             "--disable-features=PasswordLeakDetection,PasswordManagerOnboarding,AutofillEnableAccountWalletStorage",
+            "--disable-backgrounding-occluded-windows",  # still render when minimized
+            "--disable-renderer-backgrounding", # still render when on another tab
         ],
         lang="vi-VN",
     )
