@@ -6,7 +6,7 @@ _dedup_set: set[str] = set()
 _dedup_file: str = ""
 _lock = asyncio.Lock() # lock the file to avoid being written by many processes concurrently
 
-STATE_DIR = Path("state")
+STATE_DIR = Path("F:/data_job_market_repo/state")
 
 
 async def init_dedup(keyword: str) -> int:
