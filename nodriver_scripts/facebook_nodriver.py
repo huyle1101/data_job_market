@@ -15,12 +15,15 @@ from dateutil.relativedelta import relativedelta
 from zoneinfo import ZoneInfo
 TZ = ZoneInfo("Asia/Ho_Chi_Minh")
 import numpy as np
+import pyautogui # use keyword and mouse
 import time
 script_start_time = time.time()
 timestamp = datetime.now(tz=TZ).strftime("%Y%m%d_%H%M%S")
 today = datetime.now(tz=TZ).strftime("%Y-%m-%d")
 
 log = setup_crawler_log("facebook")
+
+FACEBOOK_PASSWORD=os.getenv("FACEBOOK_PASSWORD")
 
 OUTPUT_DIR  = f"f:/data_job_market_repo/data/bronze/facebook/date={today}"
 os.makedirs(OUTPUT_DIR, exist_ok=True)
@@ -43,28 +46,122 @@ async def human_sleep(min_s=1.0, max_s=4.0):
     secs = float(np.clip(np.random.normal(mean, std), min_s, max_s))
     await asyncio.sleep(secs)
 
-# wait for clouflare verification to pass and do nothing else since nodriver looks like a real human
-async def wait_for_cloudflare(tab, timeout=30):
-    content = await tab.get_content()
-    if "Just a moment" not in content and "Verify you are human" not in content: # skip if there is no cloudflare
-        return True
+# # wait for clouflare verification to pass and do nothing else since nodriver looks like a real human
+# async def wait_for_cloudflare(tab, timeout=30):
+#     content = await tab.get_content()
+#     if "Just a moment" not in content and "Verify you are human" not in content: # skip if there is no cloudflare
+#         return True
     
-    log.info("Waiting for Cloudflare to clear...")
-    for _ in range(timeout):
-        content = await tab.get_content()
-        if "Just a moment" not in content and "Verify you are human" not in content:
-            await human_sleep(60, 120)
-            log.info("Cloudflare cleared!")
-            return True
-        await asyncio.sleep(1)
+#     log.info("Waiting for Cloudflare to clear...")
+#     for _ in range(timeout):
+#         content = await tab.get_content()
+#         if "Just a moment" not in content and "Verify you are human" not in content:
+#             await human_sleep(60, 120)
+#             log.info("Cloudflare cleared!")
+#             return True
+#         await asyncio.sleep(1)
 
-    log.warning("Cloudflare challenge timed out.")
-    return False
+#     log.warning("Cloudflare challenge timed out.")
+#     return False
+
+
+# only need to login once maybe
+async def login(tab):
+    # continue with this account
+    continue_el = await tab.find("Continue")
+    try:
+        await continue_el.click()
+        await human_sleep(1, 2)
+    except Exception as e:
+        log.error(f"Login failed {e}", exc_info=True)
+        return False
+    
+    # fill password and click on Login
+    try:
+        password_bar = await tab.find("Password")
+        await password_bar.send_keys(FACEBOOK_PASSWORD)
+        await human_sleep(3,4)
+        # all_login_els = await tab.find_all("Log in")
+        # log.info(all_login_els)
+        # await all_login_els[0].click() # click on the second Log in button (the 1st one is at the bottom and cannot go in)
+        spans = await tab.find_all("Log in")
+        # for span in spans:
+        #     if span.tag_name == "span":
+        #         await span.click()
+        #         break
+        await human_sleep(300, 600)
+    except Exception as e:
+        log.error(f"Login failed {e}", exc_info=True)
+        return False
+    
+    return True
+    
+
+# get all group links under Your shortcuts
+async def get_groups_links(tab) -> list:
+    # find and click see more_button
+    try:
+        see_more_button = await tab.evaluate("""
+        (() => {
+            const allSpans = document.querySelectorAll('span');
+            for (const span of allSpans) {
+                if (span.textContent.trim() === 'Your shortcuts') {
+                    let parent = span;
+                    for (let i = 0; i < 15; i++) {
+                        parent = parent.parentElement;
+                        if (!parent) break;
+                        const seeMore = Array.from(parent.querySelectorAll('span'))
+                            .find(s => s.textContent.trim() === 'See more');
+                        if (seeMore) {
+                            seeMore.click();
+                            return true;
+                        }
+                    }
+                }
+            }
+            return false;
+        })()
+    """)
+    except Exception as e:
+        log.error(f"Error click see more button {e}", exc_info=True)
+    
+    # get group links
+    if see_more_button:
+        try:
+            links = await tab.evaluate("""
+            (() => {
+                const allSpans = document.querySelectorAll('span');
+                for (const span of allSpans) {
+                    if (span.textContent.trim() === 'Your shortcuts') {
+                        let parent = span;
+                        for (let i = 0; i < 10; i++) {
+                            parent = parent.parentElement;
+                            if (!parent) break;
+                            const anchors = parent.querySelectorAll('a[href]');
+                            if (anchors.length > 0) {
+                                return Array.from(anchors).map(a => a.href);
+                            }
+                        }
+                    }
+                }
+                return [];
+            })()
+        """)
+        
+        except Exception as e:
+            log.error(f"Error getting links {e}", exc_info=True)
+            return []
+    else:
+        log.info("See more button not found")
+        return []
+
+    return links
+
 
 async def main():
     browser = await uc.start(
         headless=False,
-        user_data_dir="f:/data_job_market_repo/user_profile/linkedin",
+        user_data_dir="f:/data_job_market_repo/user_profile/facebook",
         browser_args=[
             "--lang=en-US",
             "--accept-lang=en,en-US",
@@ -80,10 +177,36 @@ async def main():
 
     tab = browser.main_tab
     await tab.get("https://www.facebook.com/")
-    await human_sleep(1.0, 4.0)
+    await human_sleep(3, 4)
     
+    # if await login(tab) is False:
+    #     log.error("Login failed", exc_info=True)
+    #     return
+       
+    links = await get_groups_links(tab)
+    
+    # click on each link to go into each group
+    if len(links)>0:
+        for link in links:
+            link_el = await tab.query_selector(f'a[href="{link}"]')
+            await link_el.click()
+            await human_sleep(4, 5)
+            print(f"Go to group {link}")
+            # scrape function
+            try:
+                homepage_el = await tab.query_selector('a[href="https://www.facebook.com/"]')
+                await homepage_el.click()
+                log.info("Go to home page using home_page_el")
+            except:
+                await tab.get("https://www.facebook.com/")
+                log.info("Go to home page using link")
+            
+            print("Backed to main page, sleeping")
+            await human_sleep(10, 20)
+    else:
+        log.info("Function get_groups_links returns no links")    
 
 
 if __name__ == '__main__':
-    # uc.loop().run_until_complete(main())
-    pass
+    uc.loop().run_until_complete(main())
+    # pass
