@@ -134,7 +134,7 @@ async def get_groups_links(tab) -> list:
     # get group links
     if see_more_button:
         try:
-            links = await tab.evaluate("""
+            link_dict = await tab.evaluate("""
             (() => {
                 const allSpans = document.querySelectorAll('span');
                 for (const span of allSpans) {
@@ -161,7 +161,7 @@ async def get_groups_links(tab) -> list:
         log.info("See more button not found")
         return []
 
-    return links
+    return [item['value'] for item in link_dict]
 
 
 async def main():
@@ -185,9 +185,9 @@ async def main():
     await tab.get("https://www.facebook.com/")
     await human_sleep(3, 4)
     
-    # if await login(tab) is False:
-    #     log.error("Login failed", exc_info=True)
-    #     return
+    if await login(tab) is False:
+        log.error("Login failed", exc_info=True)
+        return
        
     links = await get_groups_links(tab)
     
