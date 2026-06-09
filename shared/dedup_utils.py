@@ -10,7 +10,7 @@ STATE_DIR = Path("F:/data_job_market_repo/state")
 
 
 async def init_dedup(keyword: str) -> int:
-    global _dedup_set, _dedup_file
+    global _dedup_set, _dedup_file # use global vars
 
     STATE_DIR.mkdir(exist_ok=True)
     _dedup_file = str(STATE_DIR / f"{keyword}.txt")
