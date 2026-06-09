@@ -37,13 +37,6 @@ async def human_sleep(min_s=1.0, max_s=4.0):
     secs = float(np.clip(np.random.normal(mean, std), min_s, max_s))
     await asyncio.sleep(secs)
 
-
-async def human_sleep(min_s=1.0, max_s=4.0):
-    mean = (min_s + max_s) / 2
-    std  = (max_s - min_s) / 6
-    secs = float(np.clip(np.random.normal(mean, std), min_s, max_s))
-    await asyncio.sleep(secs)
-
 # wait for clouflare verification to pass and do nothing else since nodriver looks like a real human
 async def wait_for_cloudflare(tab, timeout=30):
     content = await tab.get_content()
