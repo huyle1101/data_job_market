@@ -67,34 +67,40 @@ async def human_sleep(min_s=1.0, max_s=4.0):
 
 # only need to login once maybe
 async def login(tab):
-    # continue with this account
-    continue_el = await tab.find("Continue")
+    # if already logged in then return True
     try:
-        await continue_el.click()
-        await human_sleep(1, 2)
-    except Exception as e:
-        log.error(f"Login failed {e}", exc_info=True)
-        return False
-    
-    # fill password and click on Login
-    try:
-        password_bar = await tab.find("Password")
-        await password_bar.send_keys(FACEBOOK_PASSWORD)
-        await human_sleep(3,4)
-        # all_login_els = await tab.find_all("Log in")
-        # log.info(all_login_els)
-        # await all_login_els[0].click() # click on the second Log in button (the 1st one is at the bottom and cannot go in)
-        spans = await tab.find_all("Log in")
-        # for span in spans:
-        #     if span.tag_name == "span":
-        #         await span.click()
-        #         break
-        await human_sleep(300, 600)
-    except Exception as e:
-        log.error(f"Login failed {e}", exc_info=True)
-        return False
-    
-    return True
+        # Thử tìm kiếm một phần tử chỉ xuất hiện sau khi đã đăng nhập
+        await tab.find("What's on your mind", timeout=5)
+        return True
+    except:
+        # continue with this account
+        continue_el = await tab.find("Continue")
+        try:
+            await continue_el.click()
+            await human_sleep(1, 2)
+        except Exception as e:
+            log.error(f"Login failed {e}", exc_info=True)
+            return False
+        
+        # fill password and click on Login
+        try:
+            password_bar = await tab.find("Password")
+            await password_bar.send_keys(FACEBOOK_PASSWORD)
+            await human_sleep(3,4)
+            # all_login_els = await tab.find_all("Log in")
+            # log.info(all_login_els)
+            # await all_login_els[0].click() # click on the second Log in button (the 1st one is at the bottom and cannot go in)
+            spans = await tab.find_all("Log in")
+            # for span in spans:
+            #     if span.tag_name == "span":
+            #         await span.click()
+            #         break
+            await human_sleep(300, 600)
+        except Exception as e:
+            log.error(f"Login failed {e}", exc_info=True)
+            return False
+        
+        return True
     
 
 # get all group links under Your shortcuts
