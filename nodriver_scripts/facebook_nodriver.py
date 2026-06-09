@@ -71,6 +71,7 @@ async def login(tab):
     try:
         # Thử tìm kiếm một phần tử chỉ xuất hiện sau khi đã đăng nhập
         await tab.find("What's on your mind", timeout=5)
+        log.info("Already logged in")
         return True
     except:
         # continue with this account
@@ -91,11 +92,12 @@ async def login(tab):
             # log.info(all_login_els)
             # await all_login_els[0].click() # click on the second Log in button (the 1st one is at the bottom and cannot go in)
             spans = await tab.find_all("Log in")
-            # for span in spans:
-            #     if span.tag_name == "span":
-            #         await span.click()
-            #         break
-            await human_sleep(300, 600)
+            for span in spans:
+                if span.tag_name == "span":
+                    await span.click()
+                    break
+            log.info("Waiting to be logged in")
+            await human_sleep(30, 40)
         except Exception as e:
             log.error(f"Login failed {e}", exc_info=True)
             return False
@@ -107,7 +109,7 @@ async def login(tab):
 async def get_groups_links(tab) -> list:
     # find and click see more_button
     try:
-        see_more_button = await tab.evaluate("""
+        await tab.evaluate("""
         (() => {
             const allSpans = document.querySelectorAll('span');
             for (const span of allSpans) {
@@ -119,7 +121,12 @@ async def get_groups_links(tab) -> list:
                         const seeMore = Array.from(parent.querySelectorAll('span'))
                             .find(s => s.textContent.trim() === 'See more');
                         if (seeMore) {
-                            seeMore.click();
+                            const clickEvent = new MouseEvent('click', {
+                                view: window,
+                                bubbles: true,
+                                cancelable: true
+                            });
+                            seeMore.dispatchEvent(clickEvent);
                             return true;
                         }
                     }
@@ -128,40 +135,41 @@ async def get_groups_links(tab) -> list:
             return false;
         })()
     """)
+    
+    
     except Exception as e:
         log.error(f"Error click see more button {e}", exc_info=True)
+        return []
     
     # get group links
-    if see_more_button:
-        try:
-            link_dict = await tab.evaluate("""
-            (() => {
-                const allSpans = document.querySelectorAll('span');
-                for (const span of allSpans) {
-                    if (span.textContent.trim() === 'Your shortcuts') {
-                        let parent = span;
-                        for (let i = 0; i < 10; i++) {
-                            parent = parent.parentElement;
-                            if (!parent) break;
-                            const anchors = parent.querySelectorAll('a[href]');
-                            if (anchors.length > 0) {
-                                return Array.from(anchors).map(a => a.href);
-                            }
+    log.info("See more button clicked, waiting")
+    await human_sleep(3,4)
+    try:
+        link_dict = await tab.evaluate("""
+        (() => {
+            const allSpans = document.querySelectorAll('span');
+            for (const span of allSpans) {
+                if (span.textContent.trim() === 'Your shortcuts') {
+                    let parent = span;
+                    for (let i = 0; i < 10; i++) {
+                        parent = parent.parentElement;
+                        if (!parent) break;
+                        const anchors = parent.querySelectorAll('a[href]');
+                        if (anchors.length > 0) {
+                            return Array.from(anchors).map(a => a.href);
                         }
                     }
                 }
-                return [];
-            })()
-        """)
-        
-        except Exception as e:
-            log.error(f"Error getting links {e}", exc_info=True)
-            return []
-    else:
-        log.info("See more button not found")
-        return []
+            }
+            return [];
+        })()
+    """)
 
-    return [item['value'] for item in link_dict]
+        return [item['value'] for item in link_dict]
+    
+    except Exception as e:
+        log.error(f"Error getting links {e}", exc_info=True)
+        return []
 
 
 async def main():
@@ -190,29 +198,27 @@ async def main():
         return
        
     links = await get_groups_links(tab)
+    log.info(f'Found {len(links)} group links')
     
     # click on each link to go into each group
     if len(links)>0:
         for link in links:
-            link_el = await tab.query_selector(f'a[href="{link}"]')
+            link_el = await tab.select(f'a[href="{link}"]')
             await link_el.click()
             await human_sleep(4, 5)
-            print(f"Go to group {link}")
+            log.info(f"Go to group {link}")
+            await human_sleep(5,8)
             # scrape function
-            try:
-                homepage_el = await tab.query_selector('a[href="https://www.facebook.com/"]')
-                await homepage_el.click()
-                log.info("Go to home page using home_page_el")
-            except:
-                await tab.get("https://www.facebook.com/")
-                log.info("Go to home page using link")
+
+            await tab.back()
+            await human_sleep(3,4)
+            log.info("Backed to feed, sleeping")
             
-            print("Backed to main page, sleeping")
-            await human_sleep(10, 20)
     else:
         log.info("Function get_groups_links returns no links")    
 
 
 if __name__ == '__main__':
     uc.loop().run_until_complete(main())
+    log.info("Script complete")
     # pass
