@@ -69,8 +69,7 @@ async def human_sleep(min_s=1.0, max_s=4.0):
 async def get_dom(tab, folder_name="f:/data_job_market_repo/facebook_dom"):
 
     timestamp = datetime.now(tz=TZ).strftime("%Y%m%d_%H%M%S")
-    await tab.scroll_down(300)  # scroll xuống 150px
-    await tab.scroll_down(150)  # scroll xuống 150px
+    await tab.scroll_down(2000)  # scroll xuống 150px
     
     html_content = await tab.get_content()
     try:
@@ -189,53 +188,63 @@ async def get_groups_links(tab) -> list:
         return []
 
 
-async def scrape_job_postings(tab):
+# collect all post elements
+async def scrape_job_postings(tab) -> list:
+    await tab.scroll_down(150)
+    # init_post_els = await tab.query_selector_all(
+    #     'div[data-pagelet="GroupFeed"] div[role="feed"] > div'
+    # )
+    # posts = init_  # skip first div (filter)
+    # log.info(f"Length of initial post list: {len(posts)}")
     processed = set()
-
-    while True:
-        post_divs = await tab.query_selector(
-            'div[data-pagelet="GroupFeed"] div[role="feed"]'
-        )
-        post_divs.scroll_into_view()
-        
-        posts = await tab.query_selector_all(
+    cnt=0
+    current_post_idx=0
+    while cnt<2:       
+        # log.info(f"Posts: {posts}")
+        post_els = await tab.query_selector_all(
             'div[data-pagelet="GroupFeed"] div[role="feed"] > div'
         )
-        posts = posts[1:]  # skip first div
-
-        for post in posts:
-            pyautogui.press("esc")
+        posts = post_els[1:]
+        log.info(f"Length of initial post list on count {cnt}: {len(posts)}")
+        for post in posts[current_post_idx:]:
             try:
                 await post.scroll_into_view()
                 await human_sleep(1, 2)
-
+                
                 comment_btn = await post.query_selector('[data-ad-rendering-role="comment_button"]')
                 if comment_btn:
                     await comment_btn.click()
+                    await human_sleep(3,4)
                     post_url = tab.url
                     log.info(f"Clicked Comment on post {post_url}")
                     if post_url not in processed:
                         processed.add(post_url)
                         log.info(f"Added {post_url}")
+                        await tab.back() # fix: click on a random spot outside the post
                         await human_sleep(3,4)
                     else:
                         log.info(f"Skipping {post_url}")
                         continue
                 else:
                     log.warning(f"Comment button not found")
+                await tab.scroll_down(150)
+                current_post_idx=len(posts)-1
+                cnt+=1
 
             except Exception as e:
                 log.error(f"Error on post: {e}", exc_info=True)
+                cnt+=1
                 continue
-        
-        prev_scroll = await tab.evaluate("window.scrollY")
-        await tab.evaluate("window.scrollBy(0, window.innerHeight)")
-        await human_sleep(2, 3)
-        new_scroll = await tab.evaluate("window.scrollY")
+        log.info(f"Current cnt: {cnt}")
+                
+        # prev_scroll = await tab.evaluate("window.scrollY")
+        # await tab.evaluate("window.scrollBy(0, window.innerHeight)")
+        # await human_sleep(2, 3)
+        # new_scroll = await tab.evaluate("window.scrollY")
 
-        if new_scroll == prev_scroll:
-            log.info("Reached end of feed, no more posts")
-            break
+        # if new_scroll == prev_scroll:
+        #     log.info("Reached end of feed, no more posts")
+        #     break
 
 
 async def main():
@@ -286,7 +295,6 @@ async def main():
         log.info("Function get_groups_links returns no links")
         
 async def test():
-    # 
     browser = await uc.start(
         headless=False,
         user_data_dir="f:/data_job_market_repo/user_profile/facebook",
@@ -306,13 +314,13 @@ async def test():
     tab = browser.main_tab
     await tab.get("https://www.facebook.com/")
     await human_sleep(3,4)
-    await tab.get("https://www.facebook.com/groups/653788109986328/permalink/1362355955796203/")
-    # await tab.fullscreen()
+    await tab.get("https://www.facebook.com/groups/653788109986328")
     await human_sleep(3, 4)
-    await get_dom(tab)
+    # await get_dom(tab)
+    await scrape_job_postings(tab)
 
 
 if __name__ == '__main__':
-    uc.loop().run_until_complete(main())
+    uc.loop().run_until_complete(test())
     log.info("Script complete")
     # pass
