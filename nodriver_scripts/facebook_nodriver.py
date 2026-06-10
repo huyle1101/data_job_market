@@ -65,6 +65,23 @@ async def human_sleep(min_s=1.0, max_s=4.0):
 #     return False
 
 
+
+async def get_dom(tab, folder_name="f:/data_job_market_repo/facebook_dom"):
+
+    timestamp = datetime.now(tz=TZ).strftime("%Y%m%d_%H%M%S")
+    await tab.scroll_down(300)  # scroll xuống 150px
+    await tab.scroll_down(150)  # scroll xuống 150px
+    
+    html_content = await tab.get_content()
+    try:
+        if html_content:
+            with open(f"{folder_name}/snapshot_{timestamp}.html", "w", encoding="utf-8") as f:
+                f.write(html_content)
+            log.info("Got dom")
+    except Exception as e:
+        log.error(f"Error getting dom {e}", exc_info=True)
+
+
 # only need to login once maybe
 async def login(tab):
     # if already logged in then return True
@@ -176,83 +193,49 @@ async def scrape_job_postings(tab):
     processed = set()
 
     while True:
-        # Đánh dấu tất cả post hiện có bằng attribute tự tạo
-        await tab.evaluate("""
-            document.querySelectorAll('div[data-pagelet="GroupFeed"] div[role="feed"] > div')
-            .forEach((el, i) => {
-                if (!el.getAttribute('data-scraped-id')) {
-                    el.setAttribute('data-scraped-id', Date.now() + '_' + i);
-                }
-            })
-        """)
-
-        # Lấy tất cả post
-        post_divs = await tab.query_selector_all(
-            'div[data-pagelet="GroupFeed"] div[role="feed"] > div[data-scraped-id]'
+        post_divs = await tab.query_selector(
+            'div[data-pagelet="GroupFeed"] div[role="feed"]'
         )
+        post_divs.scroll_into_view()
+        
+        posts = await tab.query_selector_all(
+            'div[data-pagelet="GroupFeed"] div[role="feed"] > div'
+        )
+        posts = posts[1:]  # skip first div
 
-        # Lọc post chưa xử lý
-        new_posts = []
-        for post in post_divs:
-            scraped_id = await post.get_attribute('data-scraped-id')
-            if scraped_id not in processed:
-                new_posts.append((scraped_id, post))
-
-        if not new_posts:
-            log.info("No new posts, scrolling to load more...")
-            await tab.evaluate("window.scrollBy(0, window.innerHeight)")
-            await human_sleep(2, 3)
-            continue
-
-        for scraped_id, post in new_posts:
-            processed.add(scraped_id)
-
+        for post in posts:
+            pyautogui.press("esc")
             try:
                 await post.scroll_into_view()
                 await human_sleep(1, 2)
 
-                # Tìm nút "Comment" trong nội bộ post
-                comment_btn = None
-
-                # Thử aria-label trước
-                comment_btn = await post.query_selector(
-                    '[aria-label="Comment"]'
-                )
-
-                # Fallback: tìm span có text đúng "Comment"
-                if not comment_btn:
-                    spans = await post.query_selector_all('span')
-                    for span in spans:
-                        text = await span.text_content()
-                        if text and text.strip() == "Comment":
-                            comment_btn = span
-                            break
-
+                comment_btn = await post.query_selector('[data-ad-rendering-role="comment_button"]')
                 if comment_btn:
                     await comment_btn.click()
-                    log.info(f"Clicked Comment | post {scraped_id}")
-                    await human_sleep(1, 2)
+                    post_url = tab.url
+                    log.info(f"Clicked Comment on post {post_url}")
+                    if post_url not in processed:
+                        processed.add(post_url)
+                        log.info(f"Added {post_url}")
+                        await human_sleep(3,4)
+                    else:
+                        log.info(f"Skipping {post_url}")
+                        continue
                 else:
-                    log.warning(f"Comment button not found | post {scraped_id}")
+                    log.warning(f"Comment button not found")
 
             except Exception as e:
-                log.error(f"Error on post {scraped_id}: {e}", exc_info=True)
+                log.error(f"Error on post: {e}", exc_info=True)
                 continue
+        
+        prev_scroll = await tab.evaluate("window.scrollY")
+        await tab.evaluate("window.scrollBy(0, window.innerHeight)")
+        await human_sleep(2, 3)
+        new_scroll = await tab.evaluate("window.scrollY")
 
-async def get_dom(tab, folder_name="f:/data_job_market_repo/facebook_dom"):
-
-    timestamp = datetime.now(tz=TZ).strftime("%Y%m%d_%H%M%S")
-    await tab.scroll_down(300)  # scroll xuống 150px
-    await tab.scroll_down(150)  # scroll xuống 150px
-    
-    html_content = await tab.get_content()
-    try:
-        if html_content:
-            with open(f"{folder_name}/snapshot_{timestamp}.html", "w", encoding="utf-8") as f:
-                f.write(html_content)
-            log.info("Got dom")
-    except Exception as e:
-        log.error(f"Error getting dom {e}", exc_info=True)
+        if new_scroll == prev_scroll:
+            log.info("Reached end of feed, no more posts")
+            break
 
 
 async def main():
@@ -274,6 +257,7 @@ async def main():
 
     tab = browser.main_tab
     await tab.get("https://www.facebook.com/")
+    # await tab.fullscreen()
     await human_sleep(3, 4)
     
     if await login(tab) is False:
@@ -291,15 +275,41 @@ async def main():
             await human_sleep(4, 5)
             log.info(f"Go to group {link}")
             await human_sleep(5,8)
-            # scrape function
-            await get_dom(tab)
+            await scrape_job_postings(tab)
+            # await get_dom(tab)
             await human_sleep(10, 20)
             await tab.back()
             await human_sleep(3,4)
             log.info("Backed to feed, sleeping")
             
     else:
-        log.info("Function get_groups_links returns no links")    
+        log.info("Function get_groups_links returns no links")
+        
+async def test():
+    # 
+    browser = await uc.start(
+        headless=False,
+        user_data_dir="f:/data_job_market_repo/user_profile/facebook",
+        browser_args=[
+            "--lang=en-US",
+            "--accept-lang=en,en-US",
+            "--disable-blink-features=AutomationControlled",
+            "--password-store=basic",
+            "--disable-save-password-bubble",
+            "--disable-features=PasswordManagerOnboarding,AutofillServerCommunication",
+            "--disable-backgrounding-occluded-windows",  # still render when minimized
+            "--disable-renderer-backgrounding", # still render when on another tab
+        ],
+        lang="en-US",
+    )
+
+    tab = browser.main_tab
+    await tab.get("https://www.facebook.com/")
+    await human_sleep(3,4)
+    await tab.get("https://www.facebook.com/groups/653788109986328/permalink/1362355955796203/")
+    # await tab.fullscreen()
+    await human_sleep(3, 4)
+    await get_dom(tab)
 
 
 if __name__ == '__main__':
