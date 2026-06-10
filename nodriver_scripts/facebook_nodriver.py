@@ -172,6 +172,89 @@ async def get_groups_links(tab) -> list:
         return []
 
 
+async def scrape_job_postings(tab):
+    processed = set()
+
+    while True:
+        # Đánh dấu tất cả post hiện có bằng attribute tự tạo
+        await tab.evaluate("""
+            document.querySelectorAll('div[data-pagelet="GroupFeed"] div[role="feed"] > div')
+            .forEach((el, i) => {
+                if (!el.getAttribute('data-scraped-id')) {
+                    el.setAttribute('data-scraped-id', Date.now() + '_' + i);
+                }
+            })
+        """)
+
+        # Lấy tất cả post
+        post_divs = await tab.query_selector_all(
+            'div[data-pagelet="GroupFeed"] div[role="feed"] > div[data-scraped-id]'
+        )
+
+        # Lọc post chưa xử lý
+        new_posts = []
+        for post in post_divs:
+            scraped_id = await post.get_attribute('data-scraped-id')
+            if scraped_id not in processed:
+                new_posts.append((scraped_id, post))
+
+        if not new_posts:
+            log.info("No new posts, scrolling to load more...")
+            await tab.evaluate("window.scrollBy(0, window.innerHeight)")
+            await human_sleep(2, 3)
+            continue
+
+        for scraped_id, post in new_posts:
+            processed.add(scraped_id)
+
+            try:
+                await post.scroll_into_view()
+                await human_sleep(1, 2)
+
+                # Tìm nút "Comment" trong nội bộ post
+                comment_btn = None
+
+                # Thử aria-label trước
+                comment_btn = await post.query_selector(
+                    '[aria-label="Comment"]'
+                )
+
+                # Fallback: tìm span có text đúng "Comment"
+                if not comment_btn:
+                    spans = await post.query_selector_all('span')
+                    for span in spans:
+                        text = await span.text_content()
+                        if text and text.strip() == "Comment":
+                            comment_btn = span
+                            break
+
+                if comment_btn:
+                    await comment_btn.click()
+                    log.info(f"Clicked Comment | post {scraped_id}")
+                    await human_sleep(1, 2)
+                else:
+                    log.warning(f"Comment button not found | post {scraped_id}")
+
+            except Exception as e:
+                log.error(f"Error on post {scraped_id}: {e}", exc_info=True)
+                continue
+
+async def get_dom(tab, folder_name="f:/data_job_market_repo/facebook_dom"):
+
+    timestamp = datetime.now(tz=TZ).strftime("%Y%m%d_%H%M%S")
+    await tab.scroll_down(300)  # scroll xuống 150px
+    await tab.scroll_down(150)  # scroll xuống 150px
+    
+    html_content = await tab.get_content()
+    try:
+        if html_content:
+            with open(f"{folder_name}/snapshot_{timestamp}.html", "w", encoding="utf-8") as f:
+                f.write(html_content)
+            log.info("Got dom")
+    except Exception as e:
+        log.error(f"Error getting dom {e}", exc_info=True)
+
+
 async def main():
     browser = await uc.start(
         headless=False,
@@ -209,7 +292,8 @@ async def main():
             log.info(f"Go to group {link}")
             await human_sleep(5,8)
             # scrape function
-
+            await get_dom(tab)
+            await human_sleep(10, 20)
             await tab.back()
             await human_sleep(3,4)
             log.info("Backed to feed, sleeping")
