@@ -1,6 +1,7 @@
 import nodriver as uc
 import asyncio
 import json
+import random
 import os
 import re
 import sys
@@ -191,22 +192,21 @@ async def get_groups_links(tab) -> list:
 # collect all post elements
 async def scrape_job_postings(tab) -> list:
     await tab.scroll_down(150)
-    # init_post_els = await tab.query_selector_all(
-    #     'div[data-pagelet="GroupFeed"] div[role="feed"] > div'
-    # )
-    # posts = init_  # skip first div (filter)
-    # log.info(f"Length of initial post list: {len(posts)}")
+    initial_post_els = await tab.query_selector_all(
+        'div[data-pagelet="GroupFeed"] div[role="feed"] > div'
+    )
+    all_posts = initial_post_els[1:]
     processed = set()
     cnt=0
     current_post_idx=0
     while cnt<2:       
-        # log.info(f"Posts: {posts}")
         post_els = await tab.query_selector_all(
             'div[data-pagelet="GroupFeed"] div[role="feed"] > div'
         )
-        posts = post_els[1:]
-        log.info(f"Length of initial post list on count {cnt}: {len(posts)}")
-        for post in posts[current_post_idx:]:
+        tmp = post_els[1:]
+        all_posts.extend(tmp)
+        log.info(f"Length of initial post list on count {cnt}: {len(all_posts)}")
+        for post in all_posts[current_post_idx:]:
             try:
                 await post.scroll_into_view()
                 await human_sleep(1, 2)
@@ -215,37 +215,31 @@ async def scrape_job_postings(tab) -> list:
                 if comment_btn:
                     await comment_btn.click()
                     await human_sleep(3,4)
-                    post_url = tab.url
+                    post_url = await tab.evaluate("window.location.href")
                     log.info(f"Clicked Comment on post {post_url}")
                     if post_url not in processed:
                         processed.add(post_url)
                         log.info(f"Added {post_url}")
-                        await tab.back() # fix: click on a random spot outside the post
+                      
                         await human_sleep(3,4)
                     else:
                         log.info(f"Skipping {post_url}")
-                        continue
+                        
+                    close_btn = await tab.query_selector('[aria-label="Close"]')
+                    await close_btn.click()
+                    log.info("Close button clicked")  
                 else:
                     log.warning(f"Comment button not found")
-                await tab.scroll_down(150)
-                current_post_idx=len(posts)-1
-                cnt+=1
+                    continue
 
             except Exception as e:
                 log.error(f"Error on post: {e}", exc_info=True)
-                cnt+=1
                 continue
+        log.info("All current posts done, performing lazy loading")
+        await tab.scroll_down(300)
+        current_post_idx=len(all_posts)-1
+        cnt+=1
         log.info(f"Current cnt: {cnt}")
-                
-        # prev_scroll = await tab.evaluate("window.scrollY")
-        # await tab.evaluate("window.scrollBy(0, window.innerHeight)")
-        # await human_sleep(2, 3)
-        # new_scroll = await tab.evaluate("window.scrollY")
-
-        # if new_scroll == prev_scroll:
-        #     log.info("Reached end of feed, no more posts")
-        #     break
-
 
 async def main():
     browser = await uc.start(
