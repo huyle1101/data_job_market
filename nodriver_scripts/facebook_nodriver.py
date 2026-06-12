@@ -190,38 +190,49 @@ async def get_groups_links(tab) -> list:
 
 
 # collect all post elements
-async def scrape_job_postings(tab) -> list:
-    await tab.scroll_down(150)
-    initial_post_els = await tab.query_selector_all(
-        'div[data-pagelet="GroupFeed"] div[role="feed"] > div'
-    )
-    all_posts = initial_post_els[1:]
+async def navigation(tab) -> None:
     processed = set()
-    cnt=0
-    current_post_idx=0
-    while cnt<2:       
-        post_els = await tab.query_selector_all(
-            'div[data-pagelet="GroupFeed"] div[role="feed"] > div'
-        )
-        tmp = post_els[1:]
-        all_posts.extend(tmp)
-        log.info(f"Length of initial post list on count {cnt}: {len(all_posts)}")
-        for post in all_posts[current_post_idx:]:
+    current_aria_posinset=1
+    await tab.evaluate("window.scrollBy({ top: 150, behavior: 'smooth' })")
+    await human_sleep(1, 2)
+    while 1:
+        posts = await tab.query_selector_all('[role="feed"] [role="article"][aria-posinset]')
+        for post in posts:
+            posinset = post.attrs.get('aria-posinset')
+            if int(posinset) < current_aria_posinset:
+                continue
             try:
-                await post.scroll_into_view()
+                await post.apply("el => el.scrollIntoView({ behavior: 'smooth', block: 'center' })") # block=center -> the element is in the center of the viewport
                 await human_sleep(1, 2)
-                
                 comment_btn = await post.query_selector('[data-ad-rendering-role="comment_button"]')
                 if comment_btn:
+                    await comment_btn.apply("el => el.scrollIntoView({ behavior:'smooth', block: 'center'})")
+                    await human_sleep(0.5, 0.75)
                     await comment_btn.click()
-                    await human_sleep(3,4)
+                    await human_sleep(1,3)
                     post_url = await tab.evaluate("window.location.href")
                     log.info(f"Clicked Comment on post {post_url}")
                     if post_url not in processed:
                         processed.add(post_url)
                         log.info(f"Added {post_url}")
-                      
-                        await human_sleep(3,4)
+                        # show all comments dropdown
+                        # all_relevants = await tab.find_all("Most relevant")
+                        dropdown_btn = await tab.query_selector('[style*="--x-marginInlineEnd"]')
+                        if dropdown_btn:
+                            await dropdown_btn.apply("el => el.scrollIntoView({ behavior:'smooth', block: 'center'})")
+                            await dropdown_btn.click()
+                            log.info("Clicked on comment dropdown")
+                            await human_sleep(1,3)
+                            await tab.evaluate(
+                            """
+                                Array.from(document.querySelector('[aria-label="Comment Ordering"][role="menu"]')
+                                    .querySelectorAll('[dir="auto"]'))
+                                    .find(el => el.textContent.includes('All comments'))
+                                    .click()
+                            """
+                            )
+                            log.info("Click on All comments option")
+                            await human_sleep(1,3)
                     else:
                         log.info(f"Skipping {post_url}")
                         
@@ -234,12 +245,7 @@ async def scrape_job_postings(tab) -> list:
 
             except Exception as e:
                 log.error(f"Error on post: {e}", exc_info=True)
-                continue
-        log.info("All current posts done, performing lazy loading")
-        await tab.scroll_down(300)
-        current_post_idx=len(all_posts)-1
-        cnt+=1
-        log.info(f"Current cnt: {cnt}")
+            current_aria_posinset+=1
 
 async def main():
     browser = await uc.start(
@@ -278,7 +284,7 @@ async def main():
             await human_sleep(4, 5)
             log.info(f"Go to group {link}")
             await human_sleep(5,8)
-            await scrape_job_postings(tab)
+            await navigation(tab)
             # await get_dom(tab)
             await human_sleep(10, 20)
             await tab.back()
@@ -311,10 +317,15 @@ async def test():
     await tab.get("https://www.facebook.com/groups/653788109986328")
     await human_sleep(3, 4)
     # await get_dom(tab)
-    await scrape_job_postings(tab)
+    await navigation(tab)
+    # for i in range(80):
+    #     await tab.scroll_down(500)
+    #     log.info(i)
+    #     await human_sleep(1,10)
+    # await get_dom(tab)
 
 
 if __name__ == '__main__':
     uc.loop().run_until_complete(test())
     log.info("Script complete")
-    # pass
+    # passx
