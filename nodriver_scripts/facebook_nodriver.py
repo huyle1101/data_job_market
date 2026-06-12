@@ -189,19 +189,10 @@ async def get_groups_links(tab) -> list:
         return []
 
 
-async def scrape_post_details(tab, post, current_aria_posinset) -> dict:
-    log.info("Starting scrape_post_details")
-    
-    result = await tab.evaluate(f"""
-        (() => {{
-            const el = document.querySelector('[aria-posinset="{current_aria_posinset}"] [data-ad-rendering-role="story_message"]');
-            return el ? el.innerText : null;
-        }})()
-    """)
-    
-    log.info(f"story_text: {result}")
-    return 
-
+async def scrape_post_details(tab, detail_post) -> dict:
+    tmp = await detail_post.query_selector('[data-ad-rendering-role="story_message"]')
+    job_post_detail = await tmp.apply("el => el.innerText")
+    log.info(job_post_detail)
 
 # collect all post elements
 async def navigation(tab) -> None:
@@ -213,7 +204,6 @@ async def navigation(tab) -> None:
         posts = await tab.query_selector_all('[role="feed"] [role="article"][aria-posinset]')
         # await get_dom(tab)
         for post in posts:
-            # log.info(post)
             posinset = post.attrs.get('aria-posinset')
             if int(posinset) < current_aria_posinset:
                 continue
@@ -250,15 +240,10 @@ async def navigation(tab) -> None:
                             )
                             log.info("Click on All comments option")
                             await human_sleep(1,3)
-                            # await scrape_post_details(tab, post, current_aria_posinset)
-                            # await get_dom(tab)
-                            # # scroll to trigger lazy loading in comment section
-                            # await tab.evaluate("""
-                            #     const scrollbar = document.querySelector('[data-thumb="1"]');
-                            #     const scrollable = scrollbar.parentElement;
-                            #     scrollable.scrollTo({ top: scrollable.scrollHeight, behavior: 'smooth' });
-                            # """)
-                            # await scrape_post_details(tab, post, current_aria_posinset)
+                            await tab.query_selector_all('[role="feed"] [role="article"][aria-posinset]')
+                            dialog = await tab.query_selector('[aria-modal="true"][role="dialog"][aria-labelledby]')
+                            detail_post = await dialog.query_selector('[role="article"][aria-posinset]')
+                            log.info(detail_post)
                     else:
                         log.info(f"Skipping {post_url}")
                         
@@ -311,7 +296,6 @@ async def main():
             log.info(f"Go to group {link}")
             await human_sleep(5,8)
             await tab.wait_for('[role="feed"]')
-            await human_sleep(5, 8)
             await navigation(tab)
             # await get_dom(tab)
             await human_sleep(10, 20)
