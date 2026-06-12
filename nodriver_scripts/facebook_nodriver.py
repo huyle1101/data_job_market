@@ -189,6 +189,11 @@ async def get_groups_links(tab) -> list:
         return []
 
 
+async def scrape_post_details(tab) -> dict:
+    pass
+
+
+
 # collect all post elements
 async def navigation(tab) -> None:
     processed = set()
@@ -233,6 +238,12 @@ async def navigation(tab) -> None:
                             )
                             log.info("Click on All comments option")
                             await human_sleep(1,3)
+                            # scroll to trigger lazy loading in comment section
+                            await tab.evaluate("""
+                                const scrollbar = document.querySelector('[data-thumb="1"]');
+                                const scrollable = scrollbar.parentElement;
+                                scrollable.scrollTo({ top: scrollable.scrollHeight, behavior: 'smooth' });
+                            """)
                     else:
                         log.info(f"Skipping {post_url}")
                         
