@@ -70,7 +70,7 @@ async def human_sleep(min_s=1.0, max_s=4.0):
 async def get_dom(tab, folder_name="f:/data_job_market_repo/facebook_dom"):
 
     timestamp = datetime.now(tz=TZ).strftime("%Y%m%d_%H%M%S")
-    await tab.scroll_down(2000)  # scroll xuống 150px
+    # await tab.scroll_down(2000)  # scroll xuống 150px
     
     html_content = await tab.get_content()
     try:
@@ -189,9 +189,18 @@ async def get_groups_links(tab) -> list:
         return []
 
 
-async def scrape_post_details(tab) -> dict:
-    pass
-
+async def scrape_post_details(tab, post, current_aria_posinset) -> dict:
+    log.info("Starting scrape_post_details")
+    
+    result = await tab.evaluate(f"""
+        (() => {{
+            const el = document.querySelector('[aria-posinset="{current_aria_posinset}"] [data-ad-rendering-role="story_message"]');
+            return el ? el.innerText : null;
+        }})()
+    """)
+    
+    log.info(f"story_text: {result}")
+    return 
 
 
 # collect all post elements
@@ -202,7 +211,9 @@ async def navigation(tab) -> None:
     await human_sleep(1, 2)
     while 1:
         posts = await tab.query_selector_all('[role="feed"] [role="article"][aria-posinset]')
+        # await get_dom(tab)
         for post in posts:
+            # log.info(post)
             posinset = post.attrs.get('aria-posinset')
             if int(posinset) < current_aria_posinset:
                 continue
@@ -217,6 +228,7 @@ async def navigation(tab) -> None:
                     await human_sleep(1,3)
                     post_url = await tab.evaluate("window.location.href")
                     log.info(f"Clicked Comment on post {post_url}")
+                    # await get_dom(tab)
                     if post_url not in processed:
                         processed.add(post_url)
                         log.info(f"Added {post_url}")
@@ -238,12 +250,15 @@ async def navigation(tab) -> None:
                             )
                             log.info("Click on All comments option")
                             await human_sleep(1,3)
-                            # scroll to trigger lazy loading in comment section
-                            await tab.evaluate("""
-                                const scrollbar = document.querySelector('[data-thumb="1"]');
-                                const scrollable = scrollbar.parentElement;
-                                scrollable.scrollTo({ top: scrollable.scrollHeight, behavior: 'smooth' });
-                            """)
+                            # await scrape_post_details(tab, post, current_aria_posinset)
+                            # await get_dom(tab)
+                            # # scroll to trigger lazy loading in comment section
+                            # await tab.evaluate("""
+                            #     const scrollbar = document.querySelector('[data-thumb="1"]');
+                            #     const scrollable = scrollbar.parentElement;
+                            #     scrollable.scrollTo({ top: scrollable.scrollHeight, behavior: 'smooth' });
+                            # """)
+                            # await scrape_post_details(tab, post, current_aria_posinset)
                     else:
                         log.info(f"Skipping {post_url}")
                         
@@ -295,6 +310,8 @@ async def main():
             await human_sleep(4, 5)
             log.info(f"Go to group {link}")
             await human_sleep(5,8)
+            await tab.wait_for('[role="feed"]')
+            await human_sleep(5, 8)
             await navigation(tab)
             # await get_dom(tab)
             await human_sleep(10, 20)
@@ -325,9 +342,9 @@ async def test():
     tab = browser.main_tab
     await tab.get("https://www.facebook.com/")
     await human_sleep(3,4)
-    await tab.get("https://www.facebook.com/groups/653788109986328")
+    await tab.get("https://www.facebook.com/groups/datajob")
     await human_sleep(3, 4)
-    # await get_dom(tab)
+    
     await navigation(tab)
     # for i in range(80):
     #     await tab.scroll_down(500)
@@ -337,6 +354,6 @@ async def test():
 
 
 if __name__ == '__main__':
-    uc.loop().run_until_complete(test())
+    uc.loop().run_until_complete(main())
     log.info("Script complete")
     # passx
