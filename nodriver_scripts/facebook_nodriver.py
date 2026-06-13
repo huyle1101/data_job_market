@@ -196,18 +196,50 @@ async def scrape_post_details(tab, detail_post) -> dict:
     try:
         story_message_el = await detail_post.query_selector('[data-ad-rendering-role="story_message"]')
         if story_message_el:
-            story_message_el.scroll_into_view()
+            await story_message_el.scroll_into_view()
             job_post_detail = await story_message_el.apply("el => el.innerText")
             
-            has_no_comments = await detail_post.apply("""
-                el => el.innerText.includes('No comments yet')
-            """)
-            if has_no_comments:
-                log.info("No comments found, returning")
-                return {'job_post_detail': job_post_detail}
+
             log.info(job_post_detail)
     except Exception as e:
         log.error(f"Error getting story message element {e}", exc_info=True)
+    
+    # get posted time
+    time_link = await tab.select('a[role="link"][href*="multi_permalinks"]')
+
+    if time_link:
+        await time_link.scroll_into_view()
+        await human_sleep(0.5, 1)
+
+        await time_link.apply('''el => {
+            el.dispatchEvent(new PointerEvent('pointerover', {bubbles: true}));
+            el.dispatchEvent(new PointerEvent('pointerenter', {bubbles: true}));
+            el.dispatchEvent(new MouseEvent('mouseover', {bubbles: true}));
+            el.dispatchEvent(new MouseEvent('mouseenter', {bubbles: true}));
+        }''')
+
+        await time_link.mouse_move()
+        log.info("Hover found")
+        await human_sleep(1.5, 2) 
+        
+        try:
+            tooltips = await tab.select_all('[role="tooltip"]')
+            if tooltips:
+                posted_at = tooltips[-1].text
+        except Exception as e:
+            log.error(f"Error getting tooltip for post time: {e}", exc_info=True)
+    else:
+        log.info("Time link not found")
+    
+    has_no_comments = await detail_post.apply("""
+        el => el.innerText.includes('No comments yet')
+    """)
+    if has_no_comments:
+        log.info("No comments found, returning")
+        return {
+            'job_post_detail': job_post_detail,
+            'posted_at': posted_at
+        }
     
     # show all comments dropdown
     dropdown_btn = await tab.query_selector('[style*="--x-marginInlineEnd"]')
@@ -228,31 +260,46 @@ async def scrape_post_details(tab, detail_post) -> dict:
         await human_sleep(1,3)
     
     # load all comments by scroll to bottom
-    detail_post.click()
-    is_bottom = await detail_post.apply("""
-    el => el.scrollTop + el.clientHeight >= el.scrollHeight
-""")
-    while is_bottom is False:
+    await detail_post.click()
+    while 1:
+        is_bottom = await detail_post.apply("""
+        el => el.scrollTop + el.clientHeight >= el.scrollHeight
+    """)
+        if is_bottom:
+            log.info("All comments loaded")
+            break
         await detail_post.apply("el => el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })")
         await human_sleep(1,2)
-    log.info("All comments loaded")
+
     
     try:
         comments = await detail_post.apply("""
             el => Array.from(el.querySelectorAll('[role="article"][aria-label]'))
-                .filter(el => /^Comment by .+/.test(el.getAttribute('aria-label')))
-                .map(el => el.querySelector('[dir="auto"]') ? el.querySelector('[dir="auto"]').innerText : '')
+                .filter(el => /^(Comment|Reply) by .+/.test(el.getAttribute('aria-label')))
+                .map(el => {
+                    const commentNode = el.querySelector('div[dir="auto"]');
+                    return commentNode ? commentNode.innerText.trim() : '';
+                })
         """)
         if comments:
             log.info(comments)
-        
     except Exception as e:
         log.error(f"Error getting comments: {e}", exc_info=True)
+        comments=[]
+    
+    return {
+        'job_post_detail': job_post_detail,
+        'comments': comments,
+        'posted_at': posted_at
+    }
+
+    
     
     
 # collect all post elements
-async def navigation(tab) -> None:
-    processed = set()
+async def navigation(tab, group_link) -> None:
+    duplication_count=0
+    scraped_count=0
     current_aria_posinset=1
     await tab.evaluate("window.scrollBy({ top: 200, behavior: 'smooth' })")
     await human_sleep(1, 2)
@@ -272,20 +319,36 @@ async def navigation(tab) -> None:
                     await human_sleep(0.5, 0.75)
                     await comment_btn.click()
                     await human_sleep(1,3)
-                    post_url = await tab.evaluate("window.location.href")
+                    raw_url = await tab.evaluate("window.location.href")
+                    post_url = re.sub(r'^.*\.com/', '', raw_url) # stripe off https://www.facebook.com/
                     log.info(f"Clicked Comment on post {post_url}")
                     # await get_dom(tab)
-                    if post_url not in processed:
-                        processed.add(post_url)
-                        log.info(f"Added {post_url}")
-
-                        #     await tab.query_selector_all('[role="feed"] [role="article"][aria-posinset]')
+                    if await is_visited(post_url):
+                        log.info(f"Skipping {post_url}")
+                        
+                        # go to new group if faced with too many duplicated posts
+                        duplication_count+=1
+                        if duplication_count==50:
+                            log.info(f"Too many duplicated posts in group {group_link}, moving to next group")
+                            return 
+                        continue
+                    
+                    else:
                         dialog = await tab.query_selector('[aria-modal="true"][role="dialog"][aria-labelledby]')
                         detail_post = await dialog.query_selector('[role="article"][aria-posinset]')
                         log.info(detail_post)
-                        await scrape_post_details(tab, detail_post)
-                    else:
-                        log.info(f"Skipping {post_url}")
+                        data = await scrape_post_details(tab, detail_post)
+                        if data is not None:
+                            with open(OUTPUT_FILE, "a", encoding="utf-8") as f:
+                                f.write(json.dumps(data, ensure_ascii=False) + "\n")
+                                f.flush()
+                            log.info(f"Saved data")
+                        await mark_visited(post_url)
+                        
+                        scraped_count+=1
+                        if scraped_count==150:
+                            log.info(f"Scraped 150 posts in group {group_link}, moving to the next group")
+                            return
                         
                     close_btn = await tab.query_selector('[aria-label="Close"]')
                     await close_btn.click()
@@ -314,6 +377,9 @@ async def main():
         ],
         lang="en-US",
     )
+    
+    count = await init_dedup("facebook")
+    log.info(f"Loaded {count} visited links")
 
     tab = browser.main_tab
     await tab.get("https://www.facebook.com/")
@@ -335,7 +401,7 @@ async def main():
             await tab.reload() # reload DOM
             await human_sleep(5, 8)
             log.info(f"Go to group {link}")
-            await navigation(tab)
+            await navigation(tab, group_link=link)
             await tab.back()
             await human_sleep(3,4)
             log.info("Backed to feed, sleeping")
@@ -343,38 +409,31 @@ async def main():
     else:
         log.info("Function get_groups_links returns no links")
         
-async def test():
-    browser = await uc.start(
-        headless=False,
-        user_data_dir="f:/data_job_market_repo/user_profile/facebook",
-        browser_args=[
-            "--lang=en-US",
-            "--accept-lang=en,en-US",
-            "--disable-blink-features=AutomationControlled",
-            "--password-store=basic",
-            "--disable-save-password-bubble",
-            "--disable-features=PasswordManagerOnboarding,AutofillServerCommunication",
-            "--disable-backgrounding-occluded-windows",  # still render when minimized
-            "--disable-renderer-backgrounding", # still render when on another tab
-        ],
-        lang="en-US",
-    )
+# async def test():
+#     browser = await uc.start(
+#         headless=False,
+#         user_data_dir="f:/data_job_market_repo/user_profile/facebook",
+#         browser_args=[
+#             "--lang=en-US",
+#             "--accept-lang=en,en-US",
+#             "--disable-blink-features=AutomationControlled",
+#             "--password-store=basic",
+#             "--disable-save-password-bubble",
+#             "--disable-features=PasswordManagerOnboarding,AutofillServerCommunication",
+#             "--disable-backgrounding-occluded-windows",  # still render when minimized
+#             "--disable-renderer-backgrounding", # still render when on another tab
+#         ],
+#         lang="en-US",
+#     )
 
-    tab = browser.main_tab
-    await tab.get("https://www.facebook.com/")
-    await human_sleep(3,4)
-    await tab.get("https://www.facebook.com/groups/datajob")
-    await human_sleep(3, 4)
+#     tab = browser.main_tab
+#     await tab.get("https://www.facebook.com/")
+#     await human_sleep(3,4)
+#     await tab.get("https://www.facebook.com/groups/datajob")
+#     await human_sleep(3, 4)
     
-    await navigation(tab)
-    # for i in range(80):
-    #     await tab.scroll_down(500)
-    #     log.info(i)
-    #     await human_sleep(1,10)
-    # await get_dom(tab)
-
+#     await navigation(tab)
 
 if __name__ == '__main__':
     uc.loop().run_until_complete(main())
     log.info("Script complete")
-    # passx
