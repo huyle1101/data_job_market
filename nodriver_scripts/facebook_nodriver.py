@@ -202,11 +202,10 @@ async def scrape_post_details(tab, detail_post) -> dict:
         if story_message_el:
             await story_message_el.scroll_into_view()
             job_post_detail = await story_message_el.apply("el => el.innerText")
-            
-
-            # log.info(job_post_detail)
     except Exception as e:
         log.error(f"Error getting story message element {e}", exc_info=True)
+    
+    await human_sleep(2,3)
     
     # get posted time
     posted_at = None
@@ -235,6 +234,7 @@ async def scrape_post_details(tab, detail_post) -> dict:
             log.error(f"Error getting tooltip for post time: {e}", exc_info=True)
     else:
         log.info("Time link not found")
+    await human_sleep(2,3)
     
     has_no_comments = await detail_post.apply("""
         el => el.innerText.includes('No comments yet')
@@ -278,7 +278,7 @@ async def scrape_post_details(tab, detail_post) -> dict:
         await detail_post.apply("el => el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })")
         await human_sleep(1,2)
 
-    
+    await human_sleep(2,3)
     try:
         comments = await detail_post.apply("""
             el => Array.from(el.querySelectorAll('[role="article"][aria-label]'))
@@ -293,7 +293,7 @@ async def scrape_post_details(tab, detail_post) -> dict:
     except Exception as e:
         log.error(f"Error getting comments: {e}", exc_info=True)
         comments=[]
-    
+    await human_sleep(2,3)
     return {
         'job_post_detail': job_post_detail,
         'comments': comments,
@@ -326,7 +326,7 @@ async def navigation(tab, group_link) -> None:
                     await random_scroll(comment_btn)
                     await human_sleep(0.5, 0.75)
                     await comment_btn.click()
-                    await human_sleep(1,3)
+                    await human_sleep(2,3)
                     raw_url = await tab.evaluate("window.location.href")
                     post_url = re.sub(r'^.*\.com/', '', raw_url) # stripe off https://www.facebook.com/
                     log.info(f"Clicked Comment on post {post_url}")
@@ -359,12 +359,12 @@ async def navigation(tab, group_link) -> None:
                         
                     close_btn = await tab.query_selector('[aria-label="Close"]')
                     await close_btn.click()
+                    await human_sleep(2,3)
                     log.info("Close button clicked")
                     continue
                 else:
                     log.warning(f"Comment button not found")
                     continue
-
             except Exception as e:
                 log.error(f"Error on post: {e}", exc_info=True)
 
@@ -405,12 +405,13 @@ async def main():
         for link in links:
             link_el = await tab.select(f'a[href="{link}"]')
             await link_el.click()
+            await human_sleep(2,3)
             await tab.reload() # reload DOM
             await human_sleep(5, 8)
             log.info(f"Go to group {link}")
             await navigation(tab, group_link=link)
             await tab.back()
-            await human_sleep(3,4)
+            await human_sleep(5,8)
             log.info("Backed to feed, sleeping")
         log.info("Long break after 1 group")
         await human_sleep(30, 90)
