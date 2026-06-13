@@ -274,6 +274,7 @@ async def scrape_post_details(tab, detail_post) -> dict:
     """)
         if is_bottom:
             log.info("All comments loaded")
+            await get_dom(tab)
             break
         await detail_post.apply("el => el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })")
         await human_sleep(1,2)
@@ -284,8 +285,11 @@ async def scrape_post_details(tab, detail_post) -> dict:
             el => Array.from(el.querySelectorAll('[role="article"][aria-label]'))
                 .filter(el => /^(Comment|Reply) by .+/.test(el.getAttribute('aria-label')))
                 .map(el => {
-                    const commentNode = el.querySelector('div[dir="auto"]');
-                    return commentNode ? commentNode.innerText.trim() : '';
+                    const commentNodes = el.querySelectorAll('div[dir="auto"]');
+                    return Array.from(commentNodes)
+                        .map(node => node.innerText.trim())
+                        .filter(text => text.length > 0)
+                        .join('\\n');
                 })
         """)
         # if comments:
