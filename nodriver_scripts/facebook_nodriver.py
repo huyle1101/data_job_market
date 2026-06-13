@@ -234,11 +234,12 @@ async def scrape_post_details(tab, detail_post, link) -> dict:
         try:
             tooltips = await tab.select_all('[role="tooltip"]')
             if tooltips:
-                data['posted_at'] = tooltips[-1].text
+                posted_at = tooltips[-1].text
         except Exception as e:
             log.error(f"Error getting tooltip for post time: {e}", exc_info=True)
     else:
         log.info("Time link not found")
+    data['posted_at'] = posted_at
     await human_sleep(2,3)
     
     has_no_comments = await detail_post.apply("""
@@ -270,7 +271,7 @@ async def scrape_post_details(tab, detail_post, link) -> dict:
     # load comments by scrolling
     await detail_post.click()
     for _ in range(5):
-        await tab.scroll_down(300)
+        await tab.evaluate("window.scrollBy({top: 300, behavior: 'smooth'});")
 
     await human_sleep(2,3)
     try:
