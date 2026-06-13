@@ -16,7 +16,6 @@ from dateutil.relativedelta import relativedelta
 from zoneinfo import ZoneInfo
 TZ = ZoneInfo("Asia/Ho_Chi_Minh")
 import numpy as np
-import pyautogui # use keyword and mouse
 import time
 script_start_time = time.time()
 timestamp = datetime.now(tz=TZ).strftime("%Y%m%d_%H%M%S")
@@ -205,6 +204,7 @@ async def scrape_post_details(tab, detail_post) -> dict:
         log.error(f"Error getting story message element {e}", exc_info=True)
     
     # get posted time
+    posted_at = None
     time_link = await tab.select('a[role="link"][href*="multi_permalinks"]')
 
     if time_link:
@@ -238,7 +238,9 @@ async def scrape_post_details(tab, detail_post) -> dict:
         log.info("No comments found, returning")
         return {
             'job_post_detail': job_post_detail,
-            'posted_at': posted_at
+            'posted_at': posted_at,
+            'relative_posted_time': await time_link.apply('el => el.getAttribute("aria-label")'),
+            'scraped_at': datetime.now(tz=TZ)
         }
     
     # show all comments dropdown
@@ -290,7 +292,9 @@ async def scrape_post_details(tab, detail_post) -> dict:
     return {
         'job_post_detail': job_post_detail,
         'comments': comments,
-        'posted_at': posted_at
+        'posted_at': posted_at,
+        'relative_posted_time': await time_link.apply('el => el.getAttribute("aria-label")'),
+        'scraped_at': datetime.now(tz=TZ)
     }
 
     
@@ -308,6 +312,7 @@ async def navigation(tab, group_link) -> None:
             posinset = post.attrs.get('aria-posinset')
             if int(posinset) < current_aria_posinset:
                 continue
+            current_aria_posinset+=1
             try:
                 await post.apply("el => el.scrollIntoView({ behavior: 'smooth', block: 'center' })") # block=center -> the element is in the center of the viewport
                 await human_sleep(1, 2)
@@ -329,8 +334,7 @@ async def navigation(tab, group_link) -> None:
                         if duplication_count==150:
                             log.info(f"Hitted 200 duplicated posts in group {group_link}, moving to next group")
                             return 
-                        continue
-                    
+                        
                     else:
                         dialog = await tab.query_selector('[aria-modal="true"][role="dialog"][aria-labelledby]')
                         detail_post = await dialog.query_selector('[role="article"][aria-posinset]')
@@ -350,14 +354,14 @@ async def navigation(tab, group_link) -> None:
                         
                     close_btn = await tab.query_selector('[aria-label="Close"]')
                     await close_btn.click()
-                    log.info("Close button clicked")  
+                    log.info("Close button clicked")
+                    continue
                 else:
                     log.warning(f"Comment button not found")
                     continue
 
             except Exception as e:
                 log.error(f"Error on post: {e}", exc_info=True)
-            current_aria_posinset+=1
 
 async def main():
     browser = await uc.start(
