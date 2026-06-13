@@ -198,7 +198,8 @@ async def scrape_post_details(tab, detail_post) -> dict:
 async def navigation(tab) -> None:
     processed = set()
     current_aria_posinset=1
-    await tab.evaluate("window.scrollBy({ top: 150, behavior: 'smooth' })")
+    await tab.evaluate("window.scrollTo(0, 0)")
+    await tab.evaluate("window.scrollBy({ top: 250, behavior: 'smooth' })")
     await human_sleep(1, 2)
     while 1:
         posts = await tab.query_selector_all('[role="feed"] [role="article"][aria-posinset]')
@@ -244,6 +245,7 @@ async def navigation(tab) -> None:
                             dialog = await tab.query_selector('[aria-modal="true"][role="dialog"][aria-labelledby]')
                             detail_post = await dialog.query_selector('[role="article"][aria-posinset]')
                             log.info(detail_post)
+                            # scrape_post_details(tab, detail_post)
                     else:
                         log.info(f"Skipping {post_url}")
                         
@@ -292,13 +294,10 @@ async def main():
         for link in links:
             link_el = await tab.select(f'a[href="{link}"]')
             await link_el.click()
-            await human_sleep(4, 5)
+            await tab.reload() # reload DOM
+            await human_sleep(5, 8)
             log.info(f"Go to group {link}")
-            await human_sleep(5,8)
-            await tab.wait_for('[role="feed"]')
             await navigation(tab)
-            # await get_dom(tab)
-            await human_sleep(10, 20)
             await tab.back()
             await human_sleep(3,4)
             log.info("Backed to feed, sleeping")
