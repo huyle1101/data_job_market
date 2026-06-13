@@ -188,7 +188,7 @@ async def get_groups_links(tab) -> list:
         return []
 
 async def random_scroll(element) -> None:
-    block = random.choice(['start', 'center', 'end', 'nearest'])
+    block = random.choice(['center', 'end', 'nearest'])
     await element.apply(f"el => el.scrollIntoView({{ behavior: 'smooth', block: '{block}' }})")
     await human_sleep(0.5, 1)
 
