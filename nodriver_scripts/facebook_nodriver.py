@@ -240,7 +240,7 @@ async def scrape_post_details(tab, detail_post) -> dict:
             'job_post_detail': job_post_detail,
             'posted_at': posted_at,
             'relative_posted_time': await time_link.apply('el => el.getAttribute("aria-label")'),
-            'scraped_at': datetime.now(tz=TZ)
+            'scraped_at': datetime.now(tz=TZ).strftime("%Y-%m-%d %H:%M:%S")
         }
     
     # show all comments dropdown
@@ -294,7 +294,7 @@ async def scrape_post_details(tab, detail_post) -> dict:
         'comments': comments,
         'posted_at': posted_at,
         'relative_posted_time': await time_link.apply('el => el.getAttribute("aria-label")'),
-        'scraped_at': datetime.now(tz=TZ)
+        'scraped_at': datetime.now(tz=TZ).strftime("%Y-%m-%d %H:%M:%S")
     }
 
     
