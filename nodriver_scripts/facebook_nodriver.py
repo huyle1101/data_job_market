@@ -187,6 +187,11 @@ async def get_groups_links(tab) -> list:
         log.error(f"Error getting links {e}", exc_info=True)
         return []
 
+async def random_scroll(element) -> None:
+    block = random.choice(['start', 'center', 'end', 'nearest'])
+    await element.apply(f"el => el.scrollIntoView({{ behavior: 'smooth', block: '{block}' }})")
+    await human_sleep(0.5, 1)
+
 
 # in detail post, get post detail -> check if there are any comments 
 # if no, return
@@ -246,7 +251,7 @@ async def scrape_post_details(tab, detail_post) -> dict:
     # show all comments dropdown
     dropdown_btn = await tab.query_selector('[style*="--x-marginInlineEnd"]')
     if dropdown_btn:
-        await dropdown_btn.apply("el => el.scrollIntoView({ behavior:'smooth', block: 'center'})")
+        await random_scroll(dropdown_btn)
         await dropdown_btn.click()
         log.info("Clicked on comment dropdown")
         await human_sleep(1,3)
@@ -314,11 +319,11 @@ async def navigation(tab, group_link) -> None:
                 continue
             current_aria_posinset+=1
             try:
-                await post.apply("el => el.scrollIntoView({ behavior: 'smooth', block: 'center' })") # block=center -> the element is in the center of the viewport
+                await random_scroll(post)
                 await human_sleep(1, 2)
                 comment_btn = await post.query_selector('[data-ad-rendering-role="comment_button"]')
                 if comment_btn:
-                    await comment_btn.apply("el => el.scrollIntoView({ behavior:'smooth', block: 'center'})")
+                    await random_scroll(comment_btn)
                     await human_sleep(0.5, 0.75)
                     await comment_btn.click()
                     await human_sleep(1,3)
