@@ -189,17 +189,72 @@ async def get_groups_links(tab) -> list:
         return []
 
 
+# in detail post, get post detail -> check if there are any comments 
+# if no, return
+# if yes, click all comments dropdown, scroll to load and get all comments
 async def scrape_post_details(tab, detail_post) -> dict:
-    tmp = await detail_post.query_selector('[data-ad-rendering-role="story_message"]')
-    job_post_detail = await tmp.apply("el => el.innerText")
-    log.info(job_post_detail)
-
+    try:
+        story_message_el = await detail_post.query_selector('[data-ad-rendering-role="story_message"]')
+        if story_message_el:
+            story_message_el.scroll_into_view()
+            job_post_detail = await story_message_el.apply("el => el.innerText")
+            
+            has_no_comments = await detail_post.apply("""
+                el => el.innerText.includes('No comments yet')
+            """)
+            if has_no_comments:
+                log.info("No comments found, returning")
+                return {'job_post_detail': job_post_detail}
+            log.info(job_post_detail)
+    except Exception as e:
+        log.error(f"Error getting story message element {e}", exc_info=True)
+    
+    # show all comments dropdown
+    dropdown_btn = await tab.query_selector('[style*="--x-marginInlineEnd"]')
+    if dropdown_btn:
+        await dropdown_btn.apply("el => el.scrollIntoView({ behavior:'smooth', block: 'center'})")
+        await dropdown_btn.click()
+        log.info("Clicked on comment dropdown")
+        await human_sleep(1,3)
+        await tab.evaluate(
+        """
+            Array.from(document.querySelector('[aria-label="Comment Ordering"][role="menu"]')
+                .querySelectorAll('[dir="auto"]'))
+                .find(el => el.textContent.includes('All comments'))
+                .click()
+        """
+        )
+        log.info("Clicked on All comments option")
+        await human_sleep(1,3)
+    
+    # load all comments by scroll to bottom
+    detail_post.click()
+    is_bottom = await detail_post.apply("""
+    el => el.scrollTop + el.clientHeight >= el.scrollHeight
+""")
+    while is_bottom is False:
+        await detail_post.apply("el => el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })")
+        await human_sleep(1,2)
+    log.info("All comments loaded")
+    
+    try:
+        comments = await detail_post.apply("""
+            el => Array.from(el.querySelectorAll('[role="article"][aria-label]'))
+                .filter(el => /^Comment by .+/.test(el.getAttribute('aria-label')))
+                .map(el => el.querySelector('[dir="auto"]') ? el.querySelector('[dir="auto"]').innerText : '')
+        """)
+        if comments:
+            log.info(comments)
+        
+    except Exception as e:
+        log.error(f"Error getting comments: {e}", exc_info=True)
+    
+    
 # collect all post elements
 async def navigation(tab) -> None:
     processed = set()
     current_aria_posinset=1
-    await tab.evaluate("window.scrollTo(0, 0)")
-    await tab.evaluate("window.scrollBy({ top: 250, behavior: 'smooth' })")
+    await tab.evaluate("window.scrollBy({ top: 200, behavior: 'smooth' })")
     await human_sleep(1, 2)
     while 1:
         posts = await tab.query_selector_all('[role="feed"] [role="article"][aria-posinset]')
@@ -223,29 +278,12 @@ async def navigation(tab) -> None:
                     if post_url not in processed:
                         processed.add(post_url)
                         log.info(f"Added {post_url}")
-                        # show all comments dropdown
-                        # all_relevants = await tab.find_all("Most relevant")
-                        dropdown_btn = await tab.query_selector('[style*="--x-marginInlineEnd"]')
-                        if dropdown_btn:
-                            await dropdown_btn.apply("el => el.scrollIntoView({ behavior:'smooth', block: 'center'})")
-                            await dropdown_btn.click()
-                            log.info("Clicked on comment dropdown")
-                            await human_sleep(1,3)
-                            await tab.evaluate(
-                            """
-                                Array.from(document.querySelector('[aria-label="Comment Ordering"][role="menu"]')
-                                    .querySelectorAll('[dir="auto"]'))
-                                    .find(el => el.textContent.includes('All comments'))
-                                    .click()
-                            """
-                            )
-                            log.info("Click on All comments option")
-                            await human_sleep(1,3)
-                            await tab.query_selector_all('[role="feed"] [role="article"][aria-posinset]')
-                            dialog = await tab.query_selector('[aria-modal="true"][role="dialog"][aria-labelledby]')
-                            detail_post = await dialog.query_selector('[role="article"][aria-posinset]')
-                            log.info(detail_post)
-                            # scrape_post_details(tab, detail_post)
+
+                        #     await tab.query_selector_all('[role="feed"] [role="article"][aria-posinset]')
+                        dialog = await tab.query_selector('[aria-modal="true"][role="dialog"][aria-labelledby]')
+                        detail_post = await dialog.query_selector('[role="article"][aria-posinset]')
+                        log.info(detail_post)
+                        await scrape_post_details(tab, detail_post)
                     else:
                         log.info(f"Skipping {post_url}")
                         
