@@ -266,18 +266,10 @@ async def scrape_post_details(tab, detail_post) -> dict:
         log.info("Clicked on All comments option")
         await human_sleep(2,3)
     
-    # load all comments by scroll to bottom
+    # load comments by scrolling
     await detail_post.click()
-    while 1:
-        is_bottom = await detail_post.apply("""
-        el => el.scrollTop + el.clientHeight >= el.scrollHeight
-    """)
-        if is_bottom:
-            log.info("All comments loaded")
-            await get_dom(tab)
-            break
-        await detail_post.apply("el => el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })")
-        await human_sleep(1,2)
+    for _ in range(5):
+        await tab.scroll_down(300)
 
     await human_sleep(2,3)
     try:
