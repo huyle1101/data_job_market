@@ -294,8 +294,6 @@ async def scrape_post_details(tab, detail_post) -> dict:
     }
 
     
-    
-    
 # collect all post elements
 async def navigation(tab, group_link) -> None:
     duplication_count=0
@@ -328,8 +326,8 @@ async def navigation(tab, group_link) -> None:
                         
                         # go to new group if faced with too many duplicated posts
                         duplication_count+=1
-                        if duplication_count==50:
-                            log.info(f"Too many duplicated posts in group {group_link}, moving to next group")
+                        if duplication_count==150:
+                            log.info(f"Hitted 200 duplicated posts in group {group_link}, moving to next group")
                             return 
                         continue
                     
