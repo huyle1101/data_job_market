@@ -200,7 +200,7 @@ async def scrape_post_details(tab, detail_post) -> dict:
             job_post_detail = await story_message_el.apply("el => el.innerText")
             
 
-            log.info(job_post_detail)
+            # log.info(job_post_detail)
     except Exception as e:
         log.error(f"Error getting story message element {e}", exc_info=True)
     
@@ -281,8 +281,8 @@ async def scrape_post_details(tab, detail_post) -> dict:
                     return commentNode ? commentNode.innerText.trim() : '';
                 })
         """)
-        if comments:
-            log.info(comments)
+        # if comments:
+        #     log.info(comments)
     except Exception as e:
         log.error(f"Error getting comments: {e}", exc_info=True)
         comments=[]
@@ -334,7 +334,7 @@ async def navigation(tab, group_link) -> None:
                     else:
                         dialog = await tab.query_selector('[aria-modal="true"][role="dialog"][aria-labelledby]')
                         detail_post = await dialog.query_selector('[role="article"][aria-posinset]')
-                        log.info(detail_post)
+                        # log.info(detail_post)
                         data = await scrape_post_details(tab, detail_post)
                         if data is not None:
                             with open(OUTPUT_FILE, "a", encoding="utf-8") as f:
@@ -403,7 +403,8 @@ async def main():
             await tab.back()
             await human_sleep(3,4)
             log.info("Backed to feed, sleeping")
-            
+        log.info("Long break after 1 group")
+        await human_sleep(30, 90)
     else:
         log.info("Function get_groups_links returns no links")
         
