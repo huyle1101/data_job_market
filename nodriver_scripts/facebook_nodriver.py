@@ -196,12 +196,17 @@ async def random_scroll(element) -> None:
 # in detail post, get post detail -> check if there are any comments 
 # if no, return
 # if yes, click all comments dropdown, scroll to load and get all comments
-async def scrape_post_details(tab, detail_post) -> dict:
+async def scrape_post_details(tab, detail_post, link) -> dict:
+    data = {}
+    data['post_id'] = link
+    data['platform'] = 'Facebook'
+    data['scraped_at'] =  datetime.now(tz=TZ).strftime("%Y-%m-%d %H:%M:%S")
+    
     try:
         story_message_el = await detail_post.query_selector('[data-ad-rendering-role="story_message"]')
         if story_message_el:
             await story_message_el.scroll_into_view()
-            job_post_detail = await story_message_el.apply("el => el.innerText")
+            data['job_post_detail'] = await story_message_el.apply("el => el.innerText")
     except Exception as e:
         log.error(f"Error getting story message element {e}", exc_info=True)
     
@@ -210,7 +215,7 @@ async def scrape_post_details(tab, detail_post) -> dict:
     # get posted time
     posted_at = None
     time_link = await tab.select('a[role="link"][href*="multi_permalinks"]')
-
+    data['relative_posted_time'] = await time_link.apply('el => el.getAttribute("aria-label")')
     if time_link:
         await time_link.scroll_into_view()
         await human_sleep(0.5, 1)
@@ -229,7 +234,7 @@ async def scrape_post_details(tab, detail_post) -> dict:
         try:
             tooltips = await tab.select_all('[role="tooltip"]')
             if tooltips:
-                posted_at = tooltips[-1].text
+                data['posted_at'] = tooltips[-1].text
         except Exception as e:
             log.error(f"Error getting tooltip for post time: {e}", exc_info=True)
     else:
@@ -241,12 +246,8 @@ async def scrape_post_details(tab, detail_post) -> dict:
     """)
     if has_no_comments:
         log.info("No comments found, returning")
-        return {
-            'job_post_detail': job_post_detail,
-            'posted_at': posted_at,
-            'relative_posted_time': await time_link.apply('el => el.getAttribute("aria-label")'),
-            'scraped_at': datetime.now(tz=TZ).strftime("%Y-%m-%d %H:%M:%S")
-        }
+        return data
+    
     
     # show all comments dropdown
     dropdown_btn = await tab.query_selector('[style*="--x-marginInlineEnd"]')
@@ -289,14 +290,9 @@ async def scrape_post_details(tab, detail_post) -> dict:
     except Exception as e:
         log.error(f"Error getting comments: {e}", exc_info=True)
         comments=[]
+    data['comments'] = comments
     await human_sleep(2,3)
-    return {
-        'job_post_detail': job_post_detail,
-        'comments': comments,
-        'posted_at': posted_at,
-        'relative_posted_time': await time_link.apply('el => el.getAttribute("aria-label")'),
-        'scraped_at': datetime.now(tz=TZ).strftime("%Y-%m-%d %H:%M:%S")
-    }
+    return data
 
     
 # collect all post elements
@@ -324,7 +320,7 @@ async def navigation(tab, group_link) -> None:
                     await comment_btn.click()
                     await human_sleep(2,3)
                     raw_url = await tab.evaluate("window.location.href")
-                    post_url = re.sub(r'^.*\.com/', '', raw_url) # stripe off https://www.facebook.com/
+                    post_url = re.sub(r'^.*\.com/', '', raw_url) # strip off https://www.facebook.com/
                     log.info(f"Clicked Comment on post {post_url}")
                     # await get_dom(tab)
                     if await is_visited(post_url):
@@ -340,7 +336,7 @@ async def navigation(tab, group_link) -> None:
                         dialog = await tab.query_selector('[aria-modal="true"][role="dialog"][aria-labelledby]')
                         detail_post = await dialog.query_selector('[role="article"][aria-posinset]')
                         # log.info(detail_post)
-                        data = await scrape_post_details(tab, detail_post)
+                        data = await scrape_post_details(tab, detail_post, link=post_url)
                         if data is not None:
                             with open(OUTPUT_FILE, "a", encoding="utf-8") as f:
                                 f.write(json.dumps(data, ensure_ascii=False) + "\n")
