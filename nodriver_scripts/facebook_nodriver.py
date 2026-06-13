@@ -264,7 +264,7 @@ async def scrape_post_details(tab, detail_post) -> dict:
         """
         )
         log.info("Clicked on All comments option")
-        await human_sleep(1,3)
+        await human_sleep(2,3)
     
     # load all comments by scroll to bottom
     await detail_post.click()
