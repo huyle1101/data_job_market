@@ -1,8 +1,8 @@
 
 Table job_posting {
-  job_key serial [pk, note: "JP_PLATFORMID_SERIAL - JPLKN000001"]
+  job_posting_key char(11) [pk, note: "JP_PLATFORMID_SERIAL - JPLKN000001"]
+  external_id varchar(100)
   company_key int [note: "FK -> dim_company"]
-  // location_key int [note: "FK -> dim_location"]
   job_info_key int [note: "FK -> dim_job_info"]
   benefit_key int [note: "FK -> dim_benefits"]
   posted_date_key int [note: "FK -> dim_date (YYYYMMDD)"]
@@ -10,21 +10,27 @@ Table job_posting {
   
   min_salary_vnd numeric [note: "Ví dụ: 12000000"]
   max_salary_vnd numeric [note: "Ví dụ: 25000000"]
-  is_salary_negotiable boolean [note: "True nếu 'Cạnh tranh'"]
-  min_experience_years numeric [note: "Ví dụ: 2"]
-  max_experience_years numeric [note: "Ví dụ: 4"]
-  work_type VARCHAR [note: "on-site, hybrid, remote"]
-  source_platform VARCHAR 
+  is_salary_negotiable boolean [note: "True nếu 'Cạnh tranh' hoặc 'Thỏa thuận'"]
+  min_experience_years numeric
+  max_experience_years numeric
+  work_type ENUM("On-site", "Hybrid", "Remote")
+  source_platform ENUM("Linkedin", "Facebook", "CareerViet", "ITViec", "TopCV", "VietnamWorks") 
 }
 
+table platform{
+  platform_id CHAR(3) [pk, note: 'FCB, LKN, TCV, CRV, ITV, VNW']
+  platform_name ENUM("Linkedin", "Facebook", "CareerViet", "ITViec", "TopCV", "VietnamWorks") 
+  job_key char(11) [ref: < job_posting.job_posting_key]
+}
 
 Table company {
   company_key serial [pk]
+  company_external_id varchar(25)
   company_name varchar
 }
 
 Table city {
-  city_id varchar [primary key]
+  city_id char(5) [primary key]
   city_name varchar
 }
 
@@ -89,7 +95,7 @@ Table skill {
 
 
 Table bridge_job_skill {
-  job_key int [note: "FK -> fact_job_posting"]
+  job_posting_key int [note: "FK -> fact_job_posting"]
   skill_key int [note: "FK -> skill"]
   proficiency_level ENUM [note: "Cơ bản,  Trung cấp,Thành thạo, Không đề cập"]
   /*
@@ -99,7 +105,7 @@ Table bridge_job_skill {
   Không đề cập = chỉ liệt kê tên kỹ năng 
   */
   indexes {
-    (job_key, skill_key) [pk] // Composite Primary Key
+    (job_posting_key, skill_key) [pk] // Composite Primary Key
   }
 }
 
@@ -110,7 +116,7 @@ Ref: job_posting.benefit_key > benefits.benefit_key
 Ref: job_posting.posted_date_key > date.date_key
 Ref: job_posting.due_date_key > date.date_key
 
-Ref: bridge_job_skill.job_key > job_posting.job_key
+Ref: bridge_job_skill.job_posting_key > job_posting.job_posting_key
 Ref: bridge_job_skill.skill_key > skill.skill_key
 
 
