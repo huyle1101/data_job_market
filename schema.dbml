@@ -1,10 +1,5 @@
-// ==========================================
-// DATA WAREHOUSE - RECRUITMENT MARKET
-// STAR SCHEMA DESIGN (FULL VERSION)
-// ==========================================
 
-// --- FACT TABLE ---
-Table fact_job_posting {
+Table job_posting {
   job_key serial [pk, note: "Khóa chính tự tăng"]
   company_key int [note: "FK -> dim_company"]
   location_key int [note: "FK -> dim_location"]
@@ -24,19 +19,19 @@ Table fact_job_posting {
 
 // --- DIMENSION TABLES ---
 
-Table dim_company {
+Table company {
   company_key serial [pk]
   company_name varchar [note: "Tên công ty"]
 }
 
-Table dim_location {
+Table location {
   location_key serial [pk]
   raw_address text [note: "Địa chỉ gốc cào về"]
   city varchar [note: "Tỉnh/Thành phố"]
-  district varchar [note: "Quận/Huyện"]
+  // district varchar [note: "Quận/Huyện"]
 }
 
-Table dim_job_info {
+Table job_info {
   job_info_key serial [pk]
   job_url varchar [note: "Link bài đăng gốc"]
   title varchar [note: "Tiêu đề công việc"]
@@ -48,7 +43,7 @@ Table dim_job_info {
   job_requirements text [note: "Yêu cầu công việc"]
 }
 
-Table dim_benefits {
+Table benefits {
   benefit_key serial [pk]
   raw_benefits_list text
   has_insurance boolean [default: false, note: 'BHXH, BHYT bắt buộc']
@@ -60,8 +55,17 @@ Table dim_benefits {
   has_training boolean [default: false, note: 'Đào tạo, cấp ngân sách học tập']
   has_health_check boolean [default: false, note: 'Khám sức khỏe định kỳ']
   has_device_provided boolean [default: false, note: 'Cung cấp laptop/máy tính làm việc']
+  has_extra_benefits_on_OT bool [note: "Extra salary for OT"]
+  has_salary_review ENUM [note: "review lương định kỳ hàng năm, mỗi 6 tháng,...."]
+  /*
+  Định kỳ 
+  Hàng năm
+  Mỗi 6 tháng
+  Mỗi x tháng
+  Không công bố
+  */
 }
-Table dim_date {
+Table date {
   date_key int [pk, note: "Định dạng YYYYMMDD"]
   full_date date
   day int
@@ -71,7 +75,7 @@ Table dim_date {
   day_of_week varchar
 }
 
-Table dim_skill {
+Table skill {
   skill_key serial [pk, note: "Khóa chính"]
   skill_name varchar [note: "Tên kỹ năng (vd: Python, SQL, PyTorch)"]
   skill_type enum [note: "techinical, non-technical"]
@@ -80,10 +84,10 @@ Table dim_skill {
 
 // --- BRIDGE TABLES ---
 
-// Bảng cầu nối (Bridge Table) giữa Fact và Dim_Skill để giải quyết quan hệ N:N
+// Bảng cầu nối (Bridge Table) giữa Fact và Skill để giải quyết quan hệ N:N
 Table bridge_job_skill {
   job_key int [note: "FK -> fact_job_posting"]
-  skill_key int [note: "FK -> dim_skill"]
+  skill_key int [note: "FK -> skill"]
   proficiency_level ENUM [note: "Cơ bản,  Trung cấp,Thành thạo, Không đề cập"]
   /*
   Cơ bản = ko yêu cầu kinh nghiệm hoặc <1 năm 
@@ -98,12 +102,188 @@ Table bridge_job_skill {
 
 // --- RELATIONSHIPS (FOREIGN KEYS) ---
 
-Ref: fact_job_posting.company_key > dim_company.company_key
-Ref: fact_job_posting.location_key > dim_location.location_key
-Ref: fact_job_posting.job_info_key > dim_job_info.job_info_key
-Ref: fact_job_posting.benefit_key > dim_benefits.benefit_key
-Ref: fact_job_posting.posted_date_key > dim_date.date_key
-Ref: fact_job_posting.due_date_key > dim_date.date_key
+Ref: job_posting.company_key > company.company_key
+Ref: job_posting.location_key > location.location_key
+Ref: job_posting.job_info_key > job_info.job_info_key
+Ref: job_posting.benefit_key > benefits.benefit_key
+Ref: job_posting.posted_date_key > date.date_key
+Ref: job_posting.due_date_key > date.date_key
 
-Ref: bridge_job_skill.job_key > fact_job_posting.job_key
-Ref: bridge_job_skill.skill_key > dim_skill.skill_key
+Ref: bridge_job_skill.job_key > job_posting.job_key
+Ref: bridge_job_skill.skill_key > skill.skill_key
+
+
+
+
+
+
+/*
+// ============================================================
+// Job Data Warehouse Schema
+// Generated based on: LinkedIn, ITViec, VietnamWorks,
+//                     CareerViet, TopCV, Facebook data
+// ============================================================
+
+Table company {
+  company_key serial [pk, increment]
+  company_name varchar [not null]
+  company_logo_url text
+  company_url text
+  company_description text
+  company_size_label varchar [note: 'VD: "25-99", "100-499"']
+  industry varchar
+
+  indexes {
+    company_name [name: 'idx_company_name']
+  }
+}
+
+Table location {
+  location_key serial [pk, increment]
+  raw_address text
+  city varchar
+  address_region varchar [note: 'Tỉnh/Thành phố chuẩn hoá']
+  country_code varchar(5) [default: 'VN']
+
+  indexes {
+    city [name: 'idx_location_city']
+  }
+}
+
+Table date {
+  date_key int [pk, note: 'Format: YYYYMMDD']
+  full_date date [not null]
+  day int
+  month int
+  year int
+  quarter int
+  day_of_week varchar
+}
+
+Table job_info {
+  job_info_key serial [pk, increment]
+  job_url text
+  title varchar [not null]
+  job_category varchar
+  employment_type varchar [note: 'FULL_TIME | PART_TIME | CONTRACT | INTERNSHIP | FREELANCE']
+  position_level varchar [note: 'intern | junior | senior | lead | manager | director']
+  education_level varchar [note: 'Text gốc từ platform']
+  education_category varchar [note: 'Chuẩn hoá từ schema.org credentialCategory']
+  industry varchar
+  job_function varchar [note: 'VD: Data & Analytics, Engineering, Marketing']
+  job_description text
+  job_requirements text
+
+  indexes {
+    title [name: 'idx_jobinfo_title']
+    employment_type [name: 'idx_jobinfo_employment_type']
+    position_level [name: 'idx_jobinfo_position_level']
+  }
+}
+
+Table benefits {
+  benefit_key serial [pk, increment]
+  raw_benefits_list text [note: 'Text thô từ platform, dùng để fallback khi parse thiếu']
+  has_insurance boolean [default: false]
+  has_premium_insurance boolean [default: false]
+  has_bonus boolean [default: false]
+  has_allowance boolean [default: false]
+  has_annual_leave boolean [default: false]
+  has_travel boolean [default: false]
+  has_training boolean [default: false]
+  has_health_check boolean [default: false]
+  has_device_provided boolean [default: false]
+  has_extra_benefits_on_ot boolean [default: false]
+  has_shuttle_bus boolean [default: false, note: 'Xe đưa đón – xuất hiện nhiều trong data VN']
+  has_birthday_leave boolean [default: false]
+  has_wfh boolean [default: false]
+  has_salary_review boolean [default: false]
+}
+
+Table job_posting {
+  job_key serial [pk, increment]
+  company_key int [ref: > company.company_key, not null]
+  location_key int [ref: > location.location_key]
+  job_info_key int [ref: > job_info.job_info_key, not null]
+  benefit_key int [ref: > benefits.benefit_key]
+  posted_date_key int [ref: > date.date_key]
+  due_date_key int [ref: > date.date_key, note: 'valid_through từ schema.org']
+  source_job_id varchar [note: 'ID gốc trên platform (VD: VW jobId, LinkedIn job ID)']
+  min_salary_vnd numeric
+  max_salary_vnd numeric
+  min_salary_usd numeric
+  max_salary_usd numeric
+  salary_currency varchar(10) [note: 'VND | USD | LTT | negotiable']
+  salary_negotiable_status varchar [note: 'fixed | negotiable | competitive']
+  min_experience_months int [note: 'Tính theo tháng – ITViec dùng monthsOfExperience']
+  max_experience_months int
+  work_type varchar [note: 'onsite | remote | hybrid']
+  num_of_openings int [default: 1]
+  is_direct_apply boolean [default: false]
+  source_platform varchar [not null, note: 'LinkedIn | ITViec | VietnamWorks | CareerViet | TopCV | Facebook']
+
+  indexes {
+    company_key [name: 'idx_jp_company']
+    location_key [name: 'idx_jp_location']
+    posted_date_key [name: 'idx_jp_posted_date']
+    source_platform [name: 'idx_jp_platform']
+    (min_salary_vnd, max_salary_vnd) [name: 'idx_jp_salary_vnd']
+    source_job_id [name: 'idx_jp_source_job_id']
+  }
+}
+
+Table skill {
+  skill_key serial [pk, increment]
+  source_skill_id varchar [note: 'ID gốc từ platform (VD: VW skillId)']
+  skill_name varchar [not null]
+  skill_type varchar [note: 'technical | soft | language | tool | framework']
+  skill_category varchar [note: 'VD: Database, Visualization, ML, Communication']
+
+  indexes {
+    skill_name [unique, name: 'idx_skill_name']
+  }
+}
+
+Table bridge_job_skill {
+  job_key int [ref: > job_posting.job_key, not null]
+  skill_key int [ref: > skill.skill_key, not null]
+  proficiency_level varchar [note: 'beginner | intermediate | advanced | expert']
+  skill_weight int [note: 'Điểm trọng số từ VietnamWorks (0-100)']
+
+  indexes {
+    (job_key, skill_key) [pk]
+  }
+}
+
+Table raw_source {
+  raw_source_key serial [pk, increment]
+  job_key int [ref: > job_posting.job_key]
+  platform varchar [not null, note: 'LinkedIn | ITViec | VietnamWorks | CareerViet | TopCV | Facebook']
+  source_url text
+  scraped_at timestamp [not null]
+  raw_json jsonb [note: 'Toàn bộ record gốc – dùng để re-ETL khi logic thay đổi']
+
+  indexes {
+    platform [name: 'idx_rawsource_platform']
+    scraped_at [name: 'idx_rawsource_scraped_at']
+    job_key [name: 'idx_rawsource_job_key']
+  }
+}
+
+Table social_post {
+  post_id varchar [pk, note: 'ID gốc từ Facebook/platform mạng xã hội']
+  job_key int [ref: > job_posting.job_key, note: 'Nullable – chỉ set sau khi LLM extract thành công']
+  platform varchar [not null, note: 'Facebook | LinkedIn_post | ...']
+  post_content text
+  posted_at timestamp
+  scraped_at timestamp [not null]
+  comments jsonb [note: 'Mảng comment thô, VD: ["chấm", "vẫn đang tuyển"]']
+  relative_posted_time varchar [note: 'VD: "22h", "2 days ago" – text gốc']
+
+  indexes {
+    platform [name: 'idx_socialpost_platform']
+    posted_at [name: 'idx_socialpost_posted_at']
+  }
+}
+
+*/
