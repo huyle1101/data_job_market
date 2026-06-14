@@ -351,10 +351,21 @@ async def navigation(tab, group_link) -> None:
                     if await is_visited(post_url):
                         log.info(f"Skipping {post_url}")
                         duplication_count += 1
-                        # proactively reload to avoid memory cap
                         if duplication_count%20==0 and duplication_count>0:
-                            await tab.reload()
-                            log.info(f"Reloaded to free memory, by duplication_count {duplication_count}")
+                            visited_list = list(visited_posinset)
+                            await tab.evaluate(f"""
+                                () => {{
+                                    const visited = {visited_list};
+                                    const articles = document.querySelectorAll('[role="feed"] [role="article"]');
+                                    articles.forEach(el => {{
+                                        const posinset = el.getAttribute('aria-posinset');
+                                        if (visited.includes(Number(posinset))) {{
+                                            el.remove();
+                                        }}
+                                    }});
+                                }}
+                            """)
+                            log.info(f"Free memory by deleting visited posts, by duplication_count {duplication_count}")
                             await human_sleep(2,3)
                         if duplication_count == 150:
                             log.info(f"Hitted 150 duplicated posts in group {group_link}, moving to next group")
@@ -375,10 +386,22 @@ async def navigation(tab, group_link) -> None:
 
                         await mark_visited(post_url)
                         scraped_count += 1
-                        # proactively reload to avoid memory cap
+                        
                         if scraped_count%20==0 and scraped_count>0:
-                            await tab.reload()
-                            log.info(f"Reloaded to free memory, by scraped_count: {scraped_count}")
+                            visited_list = list(visited_posinset)
+                            await tab.evaluate(f"""
+                                () => {{
+                                    const visited = {visited_list};
+                                    const articles = document.querySelectorAll('[role="feed"] [role="article"]');
+                                    articles.forEach(el => {{
+                                        const posinset = el.getAttribute('aria-posinset');
+                                        if (visited.includes(Number(posinset))) {{
+                                            el.remove();
+                                        }}
+                                    }});
+                                }}
+                            """)
+                            log.info(f"Free memory by deleting visited posts, by scraped_count: {scraped_count}")
                             await human_sleep(2,3)
                         
                         if scraped_count == 150:
