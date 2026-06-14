@@ -9,32 +9,32 @@
       {
         "name": "job_posting",
         "schemaName": "public",
-        "x": 625.58056640625,
-        "y": 12
+        "x": 625.5805664062501,
+        "y": 402.2983425414365
       },
       {
         "name": "company",
         "schemaName": "public",
-        "x": 12,
-        "y": 12
+        "x": 244.1602209944752,
+        "y": -16.599447513812144
       },
       {
         "name": "job_info",
         "schemaName": "public",
-        "x": 12,
-        "y": 328
+        "x": -31.740331491712695,
+        "y": 158.08563535911617
       },
       {
         "name": "benefits",
         "schemaName": "public",
-        "x": 844.5745856353592,
-        "y": 746.7900552486186
+        "x": 1288.707182320442,
+        "y": 711.4613259668508
       },
       {
         "name": "date",
         "schemaName": "public",
-        "x": 12,
-        "y": 1188
+        "x": 72.56353591160229,
+        "y": 520.1187845303871
       },
       {
         "name": "skill",
@@ -45,20 +45,26 @@
       {
         "name": "bridge_job_skill",
         "schemaName": "public",
-        "x": 1296.9719845260706,
-        "y": 456.9447513812155
+        "x": 1333.9830342498274,
+        "y": 436.75690607734805
       },
       {
         "name": "city",
         "schemaName": "public",
-        "x": 12,
-        "y": 1700
+        "x": 964.1933701657458,
+        "y": 1452.6988950276245
       },
       {
         "name": "ward",
         "schemaName": "public",
-        "x": 243.3759765625,
-        "y": 1700
+        "x": 1304.9201754575276,
+        "y": 1442.6049723756907
+      },
+      {
+        "name": "platform",
+        "schemaName": "public",
+        "x": 669.7872928176796,
+        "y": 20.718232044199027
       }
     ],
     "tableGroupCollapseStates": [],
@@ -197,6 +203,66 @@
         "secondTableName": "ward",
         "secondSchemaName": "public",
         "secondRelation": "*",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "job_key"
+        ],
+        "firstTableName": "job_posting",
+        "firstSchemaName": "public",
+        "firstRelation": "*",
+        "secondFieldNames": [
+          "job_key"
+        ],
+        "secondTableName": "platform",
+        "secondSchemaName": "public",
+        "secondRelation": "1",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "job_posting_key"
+        ],
+        "firstTableName": "job_posting",
+        "firstSchemaName": "public",
+        "firstRelation": "*",
+        "secondFieldNames": [
+          "job_key"
+        ],
+        "secondTableName": "platform",
+        "secondSchemaName": "public",
+        "secondRelation": "1",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "job_key"
+        ],
+        "firstTableName": "bridge_job_skill",
+        "firstSchemaName": "public",
+        "firstRelation": "*",
+        "secondFieldNames": [
+          "job_posting_key"
+        ],
+        "secondTableName": "job_posting",
+        "secondSchemaName": "public",
+        "secondRelation": "1",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "job_posting_key"
+        ],
+        "firstTableName": "bridge_job_skill",
+        "firstSchemaName": "public",
+        "firstRelation": "*",
+        "secondFieldNames": [
+          "job_posting_key"
+        ],
+        "secondTableName": "job_posting",
+        "secondSchemaName": "public",
+        "secondRelation": "1",
         "checkPoints": []
       }
     ]
