@@ -402,7 +402,7 @@ async def navigation(tab, group_link) -> None:
         if not new_posts_found:
             log.info("No new posts found, scrolling down")
             await tab.evaluate("window.scrollBy({ top: 1000, behavior: 'smooth' })")
-            await human_sleep(2, 3)
+            await human_sleep(9, 10)
 
 async def main():
     browser = await uc.start(
