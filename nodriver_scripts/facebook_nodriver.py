@@ -305,6 +305,16 @@ async def navigation(tab, group_link) -> None:
     await human_sleep(1, 2)
 
     while 1:
+        current_url = await tab.evaluate("window.location.href")
+        if group_link not in current_url:
+            log.warning(f"Got kicked out from group, taking a long break after coming back")
+            await human_sleep(120, 150)
+            await tab.get(group_link)
+            log.info("Backed to group, continue scraping")
+            await human_sleep(10, 20)
+            continue
+        
+        
         posts = await tab.query_selector_all('[role="feed"] [role="article"][aria-posinset]')
         new_posts_found = False
         for post in posts:
