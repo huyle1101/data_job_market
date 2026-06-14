@@ -64,7 +64,13 @@ async def human_sleep(min_s=1.0, max_s=4.0):
 #     log.warning("Cloudflare challenge timed out.")
 #     return False
 
-
+async def dismiss_restore_popup(tab):
+    try:
+        await tab.key_press("Escape")
+        await human_sleep(0.5, 1)
+        log.info("Dismissed restore popup")
+    except:
+        pass
 
 async def get_dom(tab, folder_name="f:/data_job_market_repo/facebook_dom"):
 
@@ -262,10 +268,7 @@ async def scrape_post_details(tab, detail_post, link) -> dict:
         log.info("Clicked on All comments option")
         await human_sleep(2,3)
     
-    # load comments by scrolling
-    # await detail_post.click()
-    # for _ in range(5):
-    #     await tab.evaluate("window.scrollBy({top: 300, behavior: 'smooth'});")
+
 
     # await human_sleep(2,3)
     try:
@@ -280,8 +283,6 @@ async def scrape_post_details(tab, detail_post, link) -> dict:
                         .join('\\n');
                 })
         """)
-        # if comments:
-        #     log.info(comments)
     except Exception as e:
         log.error(f"Error getting comments: {e}", exc_info=True)
         comments=[]
@@ -292,6 +293,10 @@ async def scrape_post_details(tab, detail_post, link) -> dict:
     
 # collect all post elements
 async def navigation(tab, group_link) -> None:
+    current_url = await tab.evaluate("window.location.href")
+    if group_link not in current_url:
+        log.warning(f"[NAV] Browser redirected to {current_url}, returning...")
+        return
     duplication_count = 0
     scraped_count = 0
     visited_posinset = set()
@@ -300,17 +305,12 @@ async def navigation(tab, group_link) -> None:
     await human_sleep(1, 2)
 
     while 1:
-        # Re-query mỗi vòng để lấy DOM mới nhất
         posts = await tab.query_selector_all('[role="feed"] [role="article"][aria-posinset]')
-
         new_posts_found = False
-
         for post in posts:
             posinset = post.attrs.get('aria-posinset')
-
             if posinset in visited_posinset:
                 continue
-
             new_posts_found = True
 
             try:
@@ -351,8 +351,13 @@ async def navigation(tab, group_link) -> None:
                     if await is_visited(post_url):
                         log.info(f"Skipping {post_url}")
                         duplication_count += 1
+                        # proactively reload to avoid memory cap
+                        if duplication_count%20==0 and duplication_count>0:
+                            await tab.reload()
+                            log.info(f"Reloaded to free memory, by duplication_count {duplication_count}")
+                            await human_sleep(2,3)
                         if duplication_count == 150:
-                            log.info(f"Hitted 200 duplicated posts in group {group_link}, moving to next group")
+                            log.info(f"Hitted 150 duplicated posts in group {group_link}, moving to next group")
                             return
                     else:
                         dialog = await tab.query_selector(
@@ -370,11 +375,18 @@ async def navigation(tab, group_link) -> None:
 
                         await mark_visited(post_url)
                         scraped_count += 1
+                        # proactively reload to avoid memory cap
+                        if scraped_count%20==0 and scraped_count>0:
+                            await tab.reload()
+                            log.info(f"Reloaded to free memory, by scraped_count: {scraped_count}")
+                            await human_sleep(2,3)
+                        
                         if scraped_count == 150:
                             log.info(f"Scraped 150 posts in group {group_link}, moving to the next group")
                             return
 
-                    close_btn = await tab.query_selector('[aria-label="Close"]')
+                    close_buttons = await tab.query_selector_all('[aria-label="Close"]')
+                    close_btn = close_buttons[1]
                     await close_btn.click()
                     await human_sleep(2, 3)
                     log.info("Close button clicked")
@@ -389,7 +401,7 @@ async def navigation(tab, group_link) -> None:
 
         if not new_posts_found:
             log.info("No new posts found, scrolling down")
-            await tab.evaluate("window.scrollBy({ top: 800, behavior: 'smooth' })")
+            await tab.evaluate("window.scrollBy({ top: 1000, behavior: 'smooth' })")
             await human_sleep(2, 3)
 
 async def main():
@@ -399,7 +411,7 @@ async def main():
         browser_args=[
             "--lang=en-US",
             "--accept-lang=en,en-US",
-            "--disable-blink-features=AutomationControlled",
+            # "--disable-blink-features=AutomationControlled",
             "--password-store=basic",
             "--disable-save-password-bubble",
             "--disable-features=PasswordManagerOnboarding,AutofillServerCommunication",
@@ -414,6 +426,7 @@ async def main():
 
     tab = browser.main_tab
     await tab.get("https://www.facebook.com/")
+    await dismiss_restore_popup(tab)
     # await tab.fullscreen()
     await human_sleep(3, 4)
     
@@ -422,7 +435,8 @@ async def main():
         return
        
     links = await get_groups_links(tab)
-    log.info(f'Found {len(links)} group links')
+    random.shuffle(links)
+    log.info(f'Found {len(links)} group links, shuffled')
     
     # click on each link to go into each group
     if len(links)>0:
@@ -435,9 +449,8 @@ async def main():
             await human_sleep(5, 8)
             log.info(f"Go to group {link}")
             await navigation(tab, group_link=link)
-            # await tab.back()
-            await human_sleep(5,8)
-            log.info("Backed to feed, sleeping")
+            await tab.get("https://www.facebook.com/")
+            log.info("Backed to feed")
         log.info("Long break after 1 group")
         await human_sleep(30, 90)
     else:
