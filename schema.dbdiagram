@@ -1,0 +1,205 @@
+{
+  "version": "2.0.0",
+  "darkMode": true,
+  "gridEnabling": false,
+  "currentViewName": null,
+  "defaultView": {
+    "detailLevel": "All",
+    "tablePositions": [
+      {
+        "name": "job_posting",
+        "schemaName": "public",
+        "x": 625.58056640625,
+        "y": 12
+      },
+      {
+        "name": "company",
+        "schemaName": "public",
+        "x": 12,
+        "y": 12
+      },
+      {
+        "name": "job_info",
+        "schemaName": "public",
+        "x": 12,
+        "y": 328
+      },
+      {
+        "name": "benefits",
+        "schemaName": "public",
+        "x": 844.5745856353592,
+        "y": 746.7900552486186
+      },
+      {
+        "name": "date",
+        "schemaName": "public",
+        "x": 12,
+        "y": 1188
+      },
+      {
+        "name": "skill",
+        "schemaName": "public",
+        "x": 12,
+        "y": 1490
+      },
+      {
+        "name": "bridge_job_skill",
+        "schemaName": "public",
+        "x": 1296.9719845260706,
+        "y": 456.9447513812155
+      },
+      {
+        "name": "city",
+        "schemaName": "public",
+        "x": 12,
+        "y": 1700
+      },
+      {
+        "name": "ward",
+        "schemaName": "public",
+        "x": 243.3759765625,
+        "y": 1700
+      }
+    ],
+    "tableGroupCollapseStates": [],
+    "stickyNoteLayouts": [],
+    "referencePaths": [
+      {
+        "firstFieldNames": [
+          "company_key"
+        ],
+        "firstTableName": "job_posting",
+        "firstSchemaName": "public",
+        "firstRelation": "*",
+        "secondFieldNames": [
+          "company_key"
+        ],
+        "secondTableName": "company",
+        "secondSchemaName": "public",
+        "secondRelation": "1",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "location_key"
+        ],
+        "firstTableName": "job_posting",
+        "firstSchemaName": "public",
+        "firstRelation": "*",
+        "secondFieldNames": [
+          "location_key"
+        ],
+        "secondTableName": "location",
+        "secondSchemaName": "public",
+        "secondRelation": "1",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "job_info_key"
+        ],
+        "firstTableName": "job_posting",
+        "firstSchemaName": "public",
+        "firstRelation": "*",
+        "secondFieldNames": [
+          "job_info_key"
+        ],
+        "secondTableName": "job_info",
+        "secondSchemaName": "public",
+        "secondRelation": "1",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "benefit_key"
+        ],
+        "firstTableName": "job_posting",
+        "firstSchemaName": "public",
+        "firstRelation": "*",
+        "secondFieldNames": [
+          "benefit_key"
+        ],
+        "secondTableName": "benefits",
+        "secondSchemaName": "public",
+        "secondRelation": "1",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "posted_date_key"
+        ],
+        "firstTableName": "job_posting",
+        "firstSchemaName": "public",
+        "firstRelation": "*",
+        "secondFieldNames": [
+          "date_key"
+        ],
+        "secondTableName": "date",
+        "secondSchemaName": "public",
+        "secondRelation": "1",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "due_date_key"
+        ],
+        "firstTableName": "job_posting",
+        "firstSchemaName": "public",
+        "firstRelation": "*",
+        "secondFieldNames": [
+          "date_key"
+        ],
+        "secondTableName": "date",
+        "secondSchemaName": "public",
+        "secondRelation": "1",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "job_key"
+        ],
+        "firstTableName": "bridge_job_skill",
+        "firstSchemaName": "public",
+        "firstRelation": "*",
+        "secondFieldNames": [
+          "job_key"
+        ],
+        "secondTableName": "job_posting",
+        "secondSchemaName": "public",
+        "secondRelation": "1",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "skill_key"
+        ],
+        "firstTableName": "bridge_job_skill",
+        "firstSchemaName": "public",
+        "firstRelation": "*",
+        "secondFieldNames": [
+          "skill_key"
+        ],
+        "secondTableName": "skill",
+        "secondSchemaName": "public",
+        "secondRelation": "1",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "city_name"
+        ],
+        "firstTableName": "city",
+        "firstSchemaName": "public",
+        "firstRelation": "1",
+        "secondFieldNames": [
+          "city_id"
+        ],
+        "secondTableName": "ward",
+        "secondSchemaName": "public",
+        "secondRelation": "*",
+        "checkPoints": []
+      }
+    ]
+  },
+  "views": {}
+}
