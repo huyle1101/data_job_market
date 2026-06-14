@@ -187,12 +187,6 @@ async def get_groups_links(tab) -> list:
         log.error(f"Error getting links {e}", exc_info=True)
         return []
 
-async def random_scroll(element) -> None:
-    block = random.choice(['center', 'end', 'nearest'])
-    await element.apply(f"el => el.scrollIntoView({{ behavior: 'smooth', block: '{block}' }})")
-    await human_sleep(0.5, 1)
-
-
 # in detail post, get post detail -> check if there are any comments 
 # if no, return
 # if yes, click all comments dropdown, scroll to load and get all comments
@@ -253,7 +247,7 @@ async def scrape_post_details(tab, detail_post, link) -> dict:
     # show all comments dropdown
     dropdown_btn = await tab.query_selector('[style*="--x-marginInlineEnd"]')
     if dropdown_btn:
-        await random_scroll(dropdown_btn)
+        await dropdown_btn.apply(f"el => el.scrollIntoView({{ behavior: 'smooth', block: 'center' }})")
         await dropdown_btn.click()
         log.info("Clicked on comment dropdown")
         await human_sleep(1,3)
@@ -269,11 +263,11 @@ async def scrape_post_details(tab, detail_post, link) -> dict:
         await human_sleep(2,3)
     
     # load comments by scrolling
-    await detail_post.click()
-    for _ in range(5):
-        await tab.evaluate("window.scrollBy({top: 300, behavior: 'smooth'});")
+    # await detail_post.click()
+    # for _ in range(5):
+    #     await tab.evaluate("window.scrollBy({top: 300, behavior: 'smooth'});")
 
-    await human_sleep(2,3)
+    # await human_sleep(2,3)
     try:
         comments = await detail_post.apply("""
             el => Array.from(el.querySelectorAll('[role="article"][aria-label]'))
@@ -298,68 +292,105 @@ async def scrape_post_details(tab, detail_post, link) -> dict:
     
 # collect all post elements
 async def navigation(tab, group_link) -> None:
-    duplication_count=0
-    scraped_count=0
-    current_aria_posinset=1
+    duplication_count = 0
+    scraped_count = 0
+    visited_posinset = set()
+
     await tab.evaluate("window.scrollBy({ top: 200, behavior: 'smooth' })")
     await human_sleep(1, 2)
+
     while 1:
+        # Re-query mỗi vòng để lấy DOM mới nhất
         posts = await tab.query_selector_all('[role="feed"] [role="article"][aria-posinset]')
-        # await get_dom(tab)
+
+        new_posts_found = False
+
         for post in posts:
             posinset = post.attrs.get('aria-posinset')
-            if int(posinset) < current_aria_posinset:
+
+            if posinset in visited_posinset:
                 continue
-            current_aria_posinset+=1
+
+            new_posts_found = True
+
             try:
-                await random_scroll(post)
+                # check if this post is still in DOM
+                is_alive = await post.apply("el => document.contains(el)")
+                if not is_alive:
+                    log.warning(f"Dead node posinset={posinset}, skipping")
+                    continue
+
+                await post.apply(
+                    "el => el.scrollIntoView({ behavior: 'smooth', block: 'center' })"
+                )
                 await human_sleep(1, 2)
-                comment_btn = await post.query_selector('[data-ad-rendering-role="comment_button"]')
+
+
+                is_alive = await post.apply("el => document.contains(el)")
+                if not is_alive:
+                    log.warning(f"Node died after scroll posinset={posinset}, skipping")
+                    continue
+
+                visited_posinset.add(posinset)
+
+                comment_btn = await post.query_selector(
+                    '[data-ad-rendering-role="comment_button"]'
+                )
                 if comment_btn:
-                    await random_scroll(comment_btn)
+                    await comment_btn.apply(
+                        "el => el.scrollIntoView({ behavior: 'smooth', block: 'center' })"
+                    )
                     await human_sleep(0.5, 0.75)
                     await comment_btn.click()
-                    await human_sleep(2,3)
+                    await human_sleep(2, 3)
+
                     raw_url = await tab.evaluate("window.location.href")
-                    post_url = re.sub(r'^.*\.com/', '', raw_url) # strip off https://www.facebook.com/
+                    post_url = re.sub(r'^.*\.com/', '', raw_url)
                     log.info(f"Clicked Comment on post {post_url}")
-                    # await get_dom(tab)
+
                     if await is_visited(post_url):
                         log.info(f"Skipping {post_url}")
-                        
-                        # go to new group if faced with too many duplicated posts
-                        duplication_count+=1
-                        if duplication_count==150:
+                        duplication_count += 1
+                        if duplication_count == 150:
                             log.info(f"Hitted 200 duplicated posts in group {group_link}, moving to next group")
-                            return 
-                        
+                            return
                     else:
-                        dialog = await tab.query_selector('[aria-modal="true"][role="dialog"][aria-labelledby]')
-                        detail_post = await dialog.query_selector('[role="article"][aria-posinset]')
-                        # log.info(detail_post)
+                        dialog = await tab.query_selector(
+                            '[aria-modal="true"][role="dialog"][aria-labelledby]'
+                        )
+                        detail_post = await dialog.query_selector(
+                            '[role="article"][aria-posinset]'
+                        )
                         data = await scrape_post_details(tab, detail_post, link=post_url)
                         if data is not None:
                             with open(OUTPUT_FILE, "a", encoding="utf-8") as f:
                                 f.write(json.dumps(data, ensure_ascii=False) + "\n")
                                 f.flush()
                             log.info(f"Saved data")
+
                         await mark_visited(post_url)
-                        
-                        scraped_count+=1
-                        if scraped_count==150:
+                        scraped_count += 1
+                        if scraped_count == 150:
                             log.info(f"Scraped 150 posts in group {group_link}, moving to the next group")
                             return
-                        
+
                     close_btn = await tab.query_selector('[aria-label="Close"]')
                     await close_btn.click()
-                    await human_sleep(2,3)
+                    await human_sleep(2, 3)
                     log.info("Close button clicked")
-                    continue
                 else:
                     log.warning(f"Comment button not found")
-                    continue
+
             except Exception as e:
+                if "-32000" in str(e):
+                    log.warning(f"Stale node posinset={posinset}, will retry next round")
+                    continue
                 log.error(f"Error on post: {e}", exc_info=True)
+
+        if not new_posts_found:
+            log.info("No new posts found, scrolling down")
+            await tab.evaluate("window.scrollBy({ top: 800, behavior: 'smooth' })")
+            await human_sleep(2, 3)
 
 async def main():
     browser = await uc.start(
@@ -396,14 +427,15 @@ async def main():
     # click on each link to go into each group
     if len(links)>0:
         for link in links:
-            link_el = await tab.select(f'a[href="{link}"]')
-            await link_el.click()
-            await human_sleep(2,3)
-            await tab.reload() # reload DOM
+            # link_el = await tab.select(f'a[href="{link}"]')
+            # await link_el.click()
+            await tab.get(link)
+            # await human_sleep(2,3)
+            # await tab.reload() # reload DOM
             await human_sleep(5, 8)
             log.info(f"Go to group {link}")
             await navigation(tab, group_link=link)
-            await tab.back()
+            # await tab.back()
             await human_sleep(5,8)
             log.info("Backed to feed, sleeping")
         log.info("Long break after 1 group")
