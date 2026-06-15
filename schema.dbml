@@ -1,103 +1,88 @@
 
-Table job_posting {
-  job_posting_key char(11) [pk, note: "JP_PLATFORMID_SERIAL - JPLKN000001"]
+Table job {
+  job_id char(11) [pk, note: "JP_PLATFORMID_int - JPLKN000001"]
   external_id varchar(100)
-  company_key int [note: "FK -> dim_company"]
-  job_info_key int [note: "FK -> dim_job_info"]
-  benefit_key int [note: "FK -> dim_benefits"]
+  job_url varchar
+  title text [note: "Tiêu đề công việc"]
+  job_industry varchar(100) [note: "Ngành nghề (CNTT, Tài chính...)"]
+  employment_type enum('Intern', 'Full-time', 'Freelance') [default: 'Full-time']
+  seniority_level enum('Fresher', 'Junior', 'Middle', 'Senior', 'Lead') [default: 'Middle']
+  education_level enum('College', 'Bachelor', 'Master', 'PhD', 'Not mentioned') [default: 'Bachelor']
+  job_description text
+  job_requirements text
   posted_date_key int [note: "FK -> dim_date (YYYYMMDD)"]
   due_date_key int [note: "FK -> dim_date (YYYYMMDD)"]
-  
-  min_salary_vnd numeric [note: "Ví dụ: 12000000"]
-  max_salary_vnd numeric [note: "Ví dụ: 25000000"]
+  min_salary_vnd numeric
+  max_salary_vnd numeric
   is_salary_negotiable boolean [note: "True nếu 'Cạnh tranh' hoặc 'Thỏa thuận'"]
   min_experience_years numeric
   max_experience_years numeric
-  work_type ENUM("On-site", "Hybrid", "Remote")
-  source_platform ENUM("Linkedin", "Facebook", "CareerViet", "ITViec", "TopCV", "VietnamWorks") 
+  work_type enum("On-site", "Hybrid", "Remote")
+  benefit_id int [ref: - benefits.benefit_id ]
+  city_id char(5) [ref: - city.city_id]
+  platform_id char(3) [ref: - platform.platform_id]
+  industry_id int [ref: - industry.industry_id]
+  company_id int [ref: - company.company_id]
 }
 
 table platform{
   platform_id CHAR(3) [pk, note: 'FCB, LKN, TCV, CRV, ITV, VNW']
-  platform_name ENUM("Linkedin", "Facebook", "CareerViet", "ITViec", "TopCV", "VietnamWorks") 
-  job_key char(11) [ref: < job_posting.job_posting_key]
+  platform_name enum("Linkedin", "Facebook", "CareerViet", "ITViec", "TopCV", "VietnamWorks") 
+}
+
+table industry{
+  industry_id int [pk]
+  industry_name varchar(100)
 }
 
 Table company {
-  company_key serial [pk]
+  company_id int [pk]
   company_external_id varchar(25)
   company_name varchar
+  
 }
 
 Table city {
   city_id char(5) [primary key]
-  city_name varchar
+  city_name enum [note: "34 tỉnh thành mới"]
+  region enum('North', 'Central', 'South')
 }
 
-Table ward {
-  ward_id varchar [primary key]
-  ward_name varchar
-  city_id varchar [ref: > city.city_name] // Khóa ngoại liên kết với Thành phố
-}
-
-
-
-Table job_info {
-  job_info_key serial [pk]
-  job_url varchar [note: "Link bài đăng gốc"]
-  title varchar [note: "Tiêu đề công việc"]
-  job_category varchar [note: "Ngành nghề (CNTT, Tài chính...)"]
-  employment_type varchar [note: "Chính thức, Intern"]
-  position_level varchar [note: "Cấp bậc (Nhân viên, Quản lý)"]
-  education_level varchar [note: "Yêu cầu bằng cấp (Đại học, Cao đẳng)"]
-  job_description text [note: "Mô tả công việc"]
-  job_requirements text [note: "Yêu cầu công việc"]
-}
 
 Table benefits {
-  benefit_key serial [pk]
+  benefit_id int [pk]
   raw_benefits_list text
-  has_insurance boolean [default: false, note: 'BHXH, BHYT bắt buộc']
-  has_premium_insurance boolean [default: false, note: 'Bảo hiểm sức khỏe tự nguyện PVI, Bảo Việt...']
-  has_bonus boolean [default: false, note: 'Thưởng 13, KPI, Lễ Tết']
-  has_allowance boolean [default: false, note: 'Phụ cấp cơm trưa, đi lại, điện thoại']
-  has_annual_leave boolean [default: false, note: 'Phép năm']
-  has_travel boolean [default: false, note: 'Du lịch, teambuilding']
-  has_training boolean [default: false, note: 'Đào tạo, cấp ngân sách học tập']
-  has_health_check boolean [default: false, note: 'Khám sức khỏe định kỳ']
-  has_device_provided boolean [default: false, note: 'Cung cấp laptop/máy tính làm việc']
-  has_extra_benefits_on_OT bool [note: "Extra salary for OT"]
-  has_salary_review ENUM [note: "review lương định kỳ hàng năm, mỗi 6 tháng,...."]
-  /*
-  Định kỳ 
-  Hàng năm
-  Mỗi 6 tháng
-  Mỗi x tháng
-  Không công bố
-  */
+  has_insurance boolean [default: false]
+  has_premium_insurance boolean [default: false]
+  has_bonus boolean [default: false]
+  has_allowance boolean [default: false]
+  has_annual_leave boolean [default: false]
+  has_training boolean [default: false]
+  has_health_check boolean [default: false]
+  has_device_provided boolean [default: false]
+  has_extra_benefits_on_OT bool [default: false]
+  has_salary_review bool [default: false]
 }
 Table date {
-  date_key int [pk, note: "Định dạng YYYYMMDD"]
+  date_key int [pk, note: "YYYYMMDD"]
   full_date date
   day int
   month int
   year int
   quarter int
-  day_of_week varchar
 }
 
 Table skill {
-  skill_key serial [pk, note: "Khóa chính"]
-  skill_name varchar [note: "Tên kỹ năng (vd: Python, SQL, PyTorch)"]
-  skill_type enum [note: "techinical, non-technical"]
-  skill_category enum [note: "PROGRAMMING_LANGUAGE, DATABASE_MANAGEMENT, BI_AND_VISUALIZATION, DATA_ENGINEERING, CLOUD_PLATFORM, DEVOPS_AND_TOOLING, MACHINE_LEARNING_AI, FRAMEWORK_AND_LIBRARY, DOMAIN_KNOWLEDGE, METHODOLOGY, SOFT_SKILL, FOREIGN_LANGUAGE, UNCATEGORIZED"]
+  skill_id int [pk]
+  skill_name varchar(100)
+  skill_category enum("Programming Language", "Database Management", "BI and Visualization", "Data Engineering", "Cloud Platform", "Devops and Tooling", "Machine Learning AI", "Framework and Library", "Domain Knowledge", "Methodology", "Soft Skill", "Foreign Language", "Uncategorized")
 }
 
 
 Table bridge_job_skill {
-  job_posting_key int [note: "FK -> fact_job_posting"]
-  skill_key int [note: "FK -> skill"]
-  proficiency_level ENUM [note: "Cơ bản,  Trung cấp,Thành thạo, Không đề cập"]
+  job_id char(11)
+  skill_id int
+  proficiency_level enum("Basic", "Intermediate", "Advanced", "Expert", "Not Mentioned", "Not Required")
   /*
   Cơ bản = ko yêu cầu kinh nghiệm hoặc <1 năm 
   Trung cấp = 1-3 năm, hoặc "có kinh nghiệm, experience with"
@@ -105,19 +90,18 @@ Table bridge_job_skill {
   Không đề cập = chỉ liệt kê tên kỹ năng 
   */
   indexes {
-    (job_posting_key, skill_key) [pk] // Composite Primary Key
+    (job_id, skill_id) [pk] // Composite Primary Key
   }
 }
 
 
-Ref: job_posting.company_key > company.company_key
-Ref: job_posting.job_info_key > job_info.job_info_key
-Ref: job_posting.benefit_key > benefits.benefit_key
-Ref: job_posting.posted_date_key > date.date_key
-Ref: job_posting.due_date_key > date.date_key
 
-Ref: bridge_job_skill.job_posting_key > job_posting.job_posting_key
-Ref: bridge_job_skill.skill_key > skill.skill_key
+
+Ref: job.posted_date_key - date.date_key
+Ref: job.due_date_key - date.date_key
+
+Ref: bridge_job_skill.job_id > job.job_id
+Ref: bridge_job_skill.skill_id > skill.skill_id
 
 
 
