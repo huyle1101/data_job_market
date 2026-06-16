@@ -1,7 +1,7 @@
 import json
+import re
 import pandas as pd
 from pathlib import Path
-from datetime import date, timedelta
 import os
 import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -10,10 +10,10 @@ from shared.log_utils import setup_process_log
 
 log = setup_process_log("itviec")
 
-yesterday   = (date.today() - timedelta(days=1)).strftime("%Y-%m-%d")
-input_dir   = Path(f"f:/data_job_market_repo/data/bronze/careerviet/date={yesterday}")
-output_dir  = Path(f"f:/data_job_market_repo/data/silver/careerviet")
-output_file = output_dir / f"data_{yesterday}.parquet"
+target_date = "2026-06-08"
+input_dir   = Path(f"f:/data_job_market_repo/data/bronze/itviec/date={target_date}")
+output_dir  = Path(f"f:/data_job_market_repo/data/silver/itviec")
+output_file = output_dir / f"data_{target_date}.parquet"
 output_file.parent.mkdir(parents=True, exist_ok=True)
 
 records = []
@@ -29,6 +29,7 @@ df = pd.json_normalize(records)
 keep_rename = {
     "title":                                     "title",
     "industry":                                  "industry",
+    "job_domain":                                "job_domain",
     "description":                               "job_description",
     "datePosted":                                "posted_date_key",
     "validThrough":                              "due_date_key",
@@ -51,6 +52,23 @@ existing_cols = {src: dst for src, dst in keep_rename.items() if src in df.colum
 df = df.rename(columns=existing_cols)
 df = df[list(existing_cols.values())]
 
+# extract job_id as the last 4 digits of the url
+df["job_id"] = df["job_url"].str.extract(r"(\d{4,})$")
+
+
+def merge_domain_into_industry(row):
+    industry = row["industry"] or ""
+    domains  = row.get("job_domain") or []
+    if isinstance(domains, list):
+        domains = [d.strip() for d in domains if d.strip()]
+    cleaned  = ", ".join(domains)
+    if industry and cleaned:
+        return f"{industry}, {cleaned}"
+    return industry or cleaned
+
+df["industry"] = df.apply(merge_domain_into_industry, axis=1)
+df = df.drop(columns=["job_domain"])
+
 df["job_description"] = df["job_description"].apply(remove_html_tags)
 df["benefits"]        = df["benefits"].apply(remove_html_tags)
 df["posted_date_key"] = df["posted_date_key"].apply(parse_date)
@@ -58,4 +76,4 @@ df["due_date_key"]    = df["due_date_key"].apply(parse_date)
 
 df.to_parquet(output_file, index=False)
 
-log.info(f"{yesterday}: Flatten {len(df)} JSONL rows to {output_file}")
+log.info(f"{target_date}: Flatten {len(df)} JSONL rows to {output_file}")
