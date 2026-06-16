@@ -12,10 +12,11 @@ from shared.log_utils import setup_process_log
 log = setup_process_log("itviec")
 
 yesterday   = (date.today() - timedelta(days=1)).strftime("%Y-%m-%d")
-input_dir   = Path(f"f:/data_job_market_repo/data/bronze/careerviet/date={yesterday}")
-output_dir  = Path(f"f:/data_job_market_repo/data/silver/careerviet")
+input_dir   = Path(f"f:/data_job_market_repo/data/bronze/itviec/date={yesterday}")
+output_dir  = Path(f"f:/data_job_market_repo/data/silver/itviec")
 output_file = output_dir / f"data_{yesterday}.parquet"
 output_file.parent.mkdir(parents=True, exist_ok=True)
+
 
 records = []
 for input_file in input_dir.glob("*.jsonl"):
