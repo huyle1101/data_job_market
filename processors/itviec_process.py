@@ -2,6 +2,7 @@ import json
 import re
 import pandas as pd
 from pathlib import Path
+from datetime import date, timedelta
 import os
 import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -10,10 +11,10 @@ from shared.log_utils import setup_process_log
 
 log = setup_process_log("itviec")
 
-target_date = "2026-06-08"
-input_dir   = Path(f"f:/data_job_market_repo/data/bronze/itviec/date={target_date}")
-output_dir  = Path(f"f:/data_job_market_repo/data/silver/itviec")
-output_file = output_dir / f"data_{target_date}.parquet"
+yesterday   = (date.today() - timedelta(days=1)).strftime("%Y-%m-%d")
+input_dir   = Path(f"f:/data_job_market_repo/data/bronze/careerviet/date={yesterday}")
+output_dir  = Path(f"f:/data_job_market_repo/data/silver/careerviet")
+output_file = output_dir / f"data_{yesterday}.parquet"
 output_file.parent.mkdir(parents=True, exist_ok=True)
 
 records = []
@@ -76,4 +77,4 @@ df["due_date_key"]    = df["due_date_key"].apply(parse_date)
 
 df.to_parquet(output_file, index=False)
 
-log.info(f"{target_date}: Flatten {len(df)} JSONL rows to {output_file}")
+log.info(f"{yesterday}: Flatten {len(df)} JSONL rows to {output_file}")
