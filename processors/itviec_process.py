@@ -26,7 +26,17 @@ for input_file in input_dir.glob("*.jsonl"):
             if line:
                 records.append(json.loads(line))
 
+def extract_city(r):
+    loc = r.get("jobLocation")
+    if isinstance(loc, list) and loc:
+        return loc[0].get("address", {}).get("addressRegion")
+    elif isinstance(loc, dict):
+        return loc.get("address", {}).get("addressRegion")
+    return None
+
 df = pd.json_normalize(records)
+
+df["jobLocation.address.addressRegion"] = [extract_city(r) for r in records]
 
 keep_rename = {
     "title":                                     "title",
