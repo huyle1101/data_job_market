@@ -121,13 +121,14 @@ Table bridge_job_skill {
 
 
 Ref: job.job_id - job_details.job_id
-
 Ref: job.posted_date_key > date.date_key
 Ref: job.due_date_key > date.date_key
 Ref: job.city_id > city.city_id
 Ref: job.platform_id > platform.platform_id
 Ref: job.industry_id > industry.industry_id
 Ref: job.company_id > company.company_id
+Ref: bridge_job_skill.job_id > job.job_id
+Ref: bridge_job_skill.skill_id > skills.skill_id
 
 
 
