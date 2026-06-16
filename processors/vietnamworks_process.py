@@ -11,8 +11,8 @@ from shared.log_utils import setup_process_log
 log = setup_process_log("vietnamworks")
 
 yesterday   = (date.today() - timedelta(days=1)).strftime("%Y-%m-%d")
-input_dir   = Path(f"f:/data_job_market_repo/data/bronze/careerviet/date={yesterday}")
-output_dir  = Path(f"f:/data_job_market_repo/data/silver/careerviet")
+input_dir   = Path(f"f:/data_job_market_repo/data/bronze/vietnamworks/date={yesterday}")
+output_dir  = Path(f"f:/data_job_market_repo/data/silver/vietnamworks")
 output_file = output_dir / f"data_{yesterday}.parquet"
 output_file.parent.mkdir(parents=True, exist_ok=True)
 
@@ -35,7 +35,7 @@ for r in records:
         "job_id":           r.get("jobId"),
         "title":            r.get("jobTitle"),
         "job_description":  r.get("jobDescription"),
-        "job_requirement":  r.get("jobRequirement"),
+        "job_requirements":  r.get("jobRequirement"),
         "job_url":          r.get("jobUrl"),
         "posted_date_key":  r.get("approvedOn"),
         "due_date_key":     r.get("expiredOn"),
@@ -45,8 +45,8 @@ for r in records:
         "salary_currency":  r.get("salaryCurrency"),
         "salary_unit_text": r.get("prettySalary"),
         "years_of_experience": r.get("yearsOfExperience"),
-        "min_age":          r.get("ageMin"),
-        "max_age":          r.get("ageMax"),
+        # "min_age":          r.get("ageMin"),
+        # "max_age":          r.get("ageMax"),
         "company_name":     r.get("companyName"),
         "company_logo_url": r.get("companyLogo"),
         "city_name":        extract_array_field(r, "workingLocations", "cityNameVI"),
