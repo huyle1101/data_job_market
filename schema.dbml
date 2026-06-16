@@ -42,8 +42,8 @@ table industry{
 
 Table company {
   company_id int [pk]
-  company_external_id varchar(100)
   company_name varchar(100)
+  company_logo_url varchar(100)
   
 }
 
