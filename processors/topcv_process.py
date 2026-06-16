@@ -1,7 +1,8 @@
 import json
+import re
 import pandas as pd
 from pathlib import Path
-from datetime import date, timedelta
+
 import os
 import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -10,10 +11,10 @@ from shared.log_utils import setup_process_log
 
 log = setup_process_log("topcv")
 
-yesterday   = (date.today() - timedelta(days=1)).strftime("%Y-%m-%d")
-input_dir   = Path(f"f:/data_job_market_repo/data/bronze/careerviet/date={yesterday}")
-output_dir  = Path(f"f:/data_job_market_repo/data/silver/careerviet")
-output_file = output_dir / f"data_{yesterday}.parquet"
+target_date = "2026-06-08"
+input_dir   = Path(f"f:/data_job_market_repo/data/bronze/topcv/date={target_date}")
+output_dir  = Path(f"f:/data_job_market_repo/data/silver/topcv")
+output_file = output_dir / f"data_{target_date}.parquet"
 output_file.parent.mkdir(parents=True, exist_ok=True)
 
 records = []
@@ -26,8 +27,8 @@ for input_file in input_dir.glob("*.jsonl"):
 
 df = pd.json_normalize(records)
 
-
-
+# identifier.name and hiringOrganization.name both map to company_name
+# coalesce: prefer hiringOrganization.name, fall back to identifier.name
 if "hiringOrganization.name" in df.columns and "identifier.name" in df.columns:
     df["company_name"] = df["hiringOrganization.name"].fillna(df["identifier.name"])
 elif "hiringOrganization.name" in df.columns:
@@ -67,6 +68,9 @@ final_cols = [c for c in final_cols if not (c in seen or seen.add(c))]
 
 df = df[final_cols]
 
+# extract job id as characters before .html
+df["job_id"] = df["job_url"].str.extract(r"(\w+)\.html$")
+
 df["job_description"] = df["job_description"].apply(remove_html_tags)
 df["benefits"]        = df["benefits"].apply(remove_html_tags)
 df["posted_date_key"] = df["posted_date_key"].apply(parse_date)
@@ -74,4 +78,4 @@ df["due_date_key"]    = df["due_date_key"].apply(parse_date)
 
 df.to_parquet(output_file, index=False)
 
-log.info(f"{yesterday}: Flatten {len(df)} JSONL rows to {output_file}")
+log.info(f"{target_date}: Flatten {len(df)} JSONL rows to {output_file}")
