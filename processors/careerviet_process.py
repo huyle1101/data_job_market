@@ -70,6 +70,9 @@ df = df.rename(columns={
     "jobLocation.address.addressLocality":       "city_name",
 })
 
+# extract job_id as characters before .html
+df["job_id"] = df["job_url"].str.extract(r"(\w+)\.html$")
+
 df["job_description"] = df["job_description"].apply(remove_html_tags)
 df["posted_date_key"] = df["posted_date_key"].apply(parse_date)
 df["due_date_key"]    = df["due_date_key"].apply(parse_date)
