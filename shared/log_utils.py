@@ -48,8 +48,8 @@ def setup_process_log(source_name: str) -> logging.Logger:
         file_handler.setFormatter(formatter)
         log.addHandler(file_handler)
         
-        stream_handler = logging.StreamHandler()
-        stream_handler.setFormatter(formatter)
-        log.addHandler(stream_handler)
+        # stream_handler = logging.StreamHandler()
+        # stream_handler.setFormatter(formatter)
+        # log.addHandler(stream_handler)
         
     return log
