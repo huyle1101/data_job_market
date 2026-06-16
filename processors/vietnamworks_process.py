@@ -34,8 +34,9 @@ for r in records:
     rows.append({
         "job_id":           r.get("jobId"),
         "title":            r.get("jobTitle"),
-        "job_description":  r.get("jobDescription"),
-        "job_requirements":  r.get("jobRequirement"),
+        "job_description": (
+             (r.get("jobDescription") or "") +
+    ("\n" + r.get("jobRequirement") if r.get("jobRequirement") else "")).strip(),
         "job_url":          r.get("jobUrl"),
         "posted_date_key":  r.get("approvedOn"),
         "due_date_key":     r.get("expiredOn"),
