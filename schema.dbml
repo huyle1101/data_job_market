@@ -18,7 +18,6 @@ Table job {
   work_type enum //("On-site", "Hybrid", "Remote")
   city_id char(5)
   platform_id char(3)
-  industry_id int
   company_id int
 }
 
@@ -117,7 +116,11 @@ Table bridge_job_skill {
   // UniqueConstraint(fields=['job', 'skill']) trong Django
 }
 
-
+Table bridge_job_industry {
+  id int [pk]
+  job_id char(14)
+  industry_id int
+}
 
 
 Ref: job.job_id - job_details.job_id
@@ -125,11 +128,11 @@ Ref: job.posted_date_key > date.date_key
 Ref: job.due_date_key > date.date_key
 Ref: job.city_id > city.city_id
 Ref: job.platform_id > platform.platform_id
-Ref: job.industry_id > industry.industry_id
 Ref: job.company_id > company.company_id
 Ref: bridge_job_skill.job_id > job.job_id
 Ref: bridge_job_skill.skill_id > skills.skill_id
-
+Ref: bridge_job_industry.job_id > job.job_id
+Ref: bridge_job_industry.industry_id > industry.industry_id
 
 
 
