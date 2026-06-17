@@ -1,0 +1,35 @@
+Table stg_job_postings {
+  // metadata
+  staging_id serial [primary key]
+  inserted_at timestamp [default: `now()`, note: 'for incremental load']
+  platform varchar
+
+  external_id varchar
+  job_url varchar
+  title text
+
+  job_description text
+  benefits text
+
+  employment_type varchar
+  seniority_level varchar
+  education_level varchar
+  work_type varchar
+
+  raw_posted_date varchar 
+  raw_due_date varchar 
+
+  raw_min_salary varchar
+  raw_max_salary varchar
+  raw_is_salary_negotiable varchar 
+  raw_min_experience varchar
+  raw_max_experience varchar
+
+  city_name varchar
+  region varchar [note: 'Cột bạn đã bổ sung rất chuẩn để map vào bảng city']
+  company_name varchar
+  company_logo_url varchar
+
+  raw_industries json [note: 'Mảng JSON, VD: ["IT", "Finance"]']
+  raw_skills json [note: 'Mảng JSON object, VD: [{"skill": "Python", "level": "Intermediate"}]']
+}
