@@ -24,7 +24,6 @@ Table job {
 Table job_details {
   job_id char(14)
   job_description text
-  job_requirements text
   benefits text
 }
 
