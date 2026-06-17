@@ -16,7 +16,7 @@ test_playwright.py
 *.html
 text.txt
 text_2.txt
-test.py
+patch.py
 test_topcv.py
 user_profile/
 vnw_extract.py
