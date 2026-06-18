@@ -118,7 +118,7 @@ DEFAULT_RAW_FIELD_MAP: dict[str, str] = {
     "experience":        "experience",
     "location":          "location",
     "benefits":          "benefits",
-    "job_description":   "job_requirements",
+    "job_description":   "job_description",
     "other_information": "other_information",
 }
 
@@ -959,7 +959,8 @@ Rules:
         else:
             print("✅ 100% Complete! Data is ready.")
 
-        return df
+        status = 1 if errors == 0 else 0
+        return df, status
 
 
 # =============================================================================

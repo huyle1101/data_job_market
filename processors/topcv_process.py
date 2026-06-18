@@ -81,10 +81,11 @@ df["benefits"]        = df["benefits"].apply(remove_html_tags)
 df["posted_date_key"] = df["posted_date_key"].apply(parse_date)
 df["due_date_key"]    = df["due_date_key"].apply(parse_date)
 
-df.to_parquet(output_file, index=False)
+# df.to_parquet(output_file, index=False)
 
 # log.info(f"{yesterday}: Flatten {len(df)} JSONL rows to {output_file}")
 
-# extractor = GeminiJobExtractor.from_env(platform="topcv")
-# df_extracted = extractor.run(df=df, output_parquet=str(output_file))
-# log.info(f"{yesterday}: Extracted {len(df_extracted)} rows → {output_file}")
+extractor = GeminiJobExtractor.from_env(platform="topcv")
+df_extracted, status = extractor.run(df=df, output_parquet=str(output_file))
+log.info(f"{yesterday}: Extracted {len(df_extracted)} rows → {output_file}")
+print(status)
