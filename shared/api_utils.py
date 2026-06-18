@@ -1,37 +1,3 @@
-"""
-gemini_job_extractor.py
-========================
-Reusable, importable Gemini-based job-posting extraction pipeline.
-
-Pipeline (unchanged from the original script):
-    Step 1 - Relevance check   (cheap, large batches)  -> is_data_relevant
-    Step 2 - Full extraction   (heavy, smaller batches) -> all warehouse columns
-
-What changed vs. the old `api_gemini_extract.py`:
-    1. Schema rewritten to match the target DWH table (see ALL_OUTPUT_FIELDS).
-    2. skill_category / skill_group now follow the fixed enum taxonomy and are
-       returned as PARALLEL ARRAYS aligned with raw_skills (index i in raw_skills
-       <-> skill_category[i] <-> skill_group[i]) so the table can be unnested later.
-    3. company_name / raw_skills / raw_industries go through an EntityNormalizer
-       that guarantees a single canonical spelling per real-world entity across
-       the WHOLE dataset (not just within one batch).
-    4. Fields that already exist in the raw data are VERIFIED, enriched, and
-       translated to English by Gemini; purely technical/identifier fields
-       (ids, urls, timestamps) are handled by code only and never sent to Gemini.
-    5. Batch / catch-up (resume) / retry / key+model rotation logic preserved as-is.
-    6. Refactored into a class (`GeminiJobExtractor`) so it can be imported and
-       reused across multiple source platforms instead of being a standalone script.
-
-Usage from another file:
-    from gemini_job_extractor import GeminiJobExtractor
-
-    extractor = GeminiJobExtractor.from_env(platform="careerviet")
-    df = extractor.run(
-        input_json="raw_data/careerviet_20260523.json",
-        output_csv="processed_data/careerviet_20260523.csv",
-    )
-"""
-
 import os
 import re
 import json
@@ -107,7 +73,7 @@ EXTRACT_ONLY: list[str] = [
     "education_level", "work_type", "region",
     "raw_min_salary", "raw_max_salary", "raw_is_salary_negotiable",
     "raw_min_experience", "raw_max_experience",
-    "raw_industries", "raw_skills", "skill_category",
+    "raw_industries", "raw_skills", "skill_category", "keyword",
     # NOTE: skill_group is NOT requested from Gemini — it is derived in code
     # from skill_category via SKILL_CATEGORY_TO_GROUP, see process_batch().
 ]
@@ -127,6 +93,7 @@ ALL_OUTPUT_FIELDS: list[str] = [
     "raw_min_experience", "raw_max_experience",
     "city_name", "region", "company_name", "company_logo_url",
     "raw_industries", "raw_skills", "skill_category", "skill_group",
+    "keyword",
     "error_log",
 ]
 
@@ -602,25 +569,28 @@ Rules:
         prompt = f"""You are a Data Engineer populating a job-postings Data Warehouse.
 Below are {len(profiles)} raw job postings separated by "=== PROFILE_N ===".
 
-Some fields are marked "PRE-FILLED (verify, enrich, translate to English)":
-- If the value is correct for that column, KEEP it, but still translate/standardize it
-  into English if it isn't already.
-- If it is wrong, vague, or in Vietnamese, REPLACE it with the corrected, English,
-  standardized value.
-- For all other fields below: extract from the raw text.
+Some fields are marked "PRE-FILLED":
+- title, job_description, benefits: RETURN EXACTLY AS-IS, no changes whatsoever.
+- All other PRE-FILLED fields: verify and translate/standardize to English if needed.
+  If the value is wrong or vague, replace with the corrected English value.
 
 Return EXACTLY ONE JSON array of {len(profiles)} objects. Each object MUST have these keys:
 
-- is_data_relevant (boolean): true only if the role's PRIMARY function is data-focused
-  (Data Engineer, Data Analyst, Data Scientist, BI Developer, ETL Developer, Analytics
-  Engineer, ML Engineer, DBA, Data Architect, Data Warehouse, BI, AI/ML with heavy data
-  work). False for Backend/Frontend/DevOps/QA/Marketing/Sales/PM/HR/Finance, etc.
-  When in doubt, lean FALSE.
+- is_data_relevant (boolean): Read ALL available fields
+  holistically and set to true if the role's PRIMARY function is data-focused.
+  TRUE examples: Data Engineer, Data Analyst, Data Scientist, BI Developer, ETL Developer,
+  Analytics Engineer, ML Engineer, Database Administrator, Data Architect, Data Platform,
+  Data Warehouse, Business Intelligence, AI/ML roles with heavy data work.
+  FALSE examples: Backend Developer, Frontend Developer, DevOps, QA, Marketing, Sales,
+  Product Manager, HR, Finance — even if they occasionally use data tools.
+  When in doubt, lean FALSE: only mark TRUE if data is clearly the core responsibility.
 
-- title (string or null): job title. KEEP the original language — do not translate the
-  title itself, just clean up casing/typos.
-- job_description (string or null): a clean, concise version of the requirements &
-  description text. KEEP the original language — do not translate.
+- title (string or null): RETURN EXACTLY AS-IS from the pre-filled value. Do not clean,
+  translate, or modify in any way.
+
+- job_description (string or null): RETURN EXACTLY AS-IS from the pre-filled value.
+  Do not summarize, clean, or modify in any way.
+  
 - benefits (string or null): a clean version of the benefits text. KEEP the original
   language — do not translate.
 
@@ -682,6 +652,10 @@ Return EXACTLY ONE JSON array of {len(profiles)} objects. Each object MUST have 
 {category_lines}
   Use "Uncategorized / Others" only if nothing else fits.
 
+- keyword (string or null): classify the role into EXACTLY ONE of these values:
+  "DATA_ANALYTICS", "BUSINESS_INTELLIGENCE", "DATA_ENGINEERING", "DATA_ARCHITECT",
+  "DATA_SCIENCE", "MACHINE_LEARNING", "MLOPS", "AI_SPECIALIST".
+
 Rules:
 - If data is missing for a field, use null (or [] for arrays).
 - Do NOT output markdown blocks (no ```json), just the raw JSON array.
@@ -737,6 +711,7 @@ Rules:
                     for key in item:
                         if key in clean:
                             clean[key] = item[key]
+                    clean["error_log"] = None
 
                     # Defensively keep raw_skills / skill_category aligned 1:1, then
                     # DERIVE skill_group from skill_category (never asked from Gemini,
@@ -798,31 +773,23 @@ Rules:
     # Orchestration — resumable end-to-end run
     # -------------------------------------------------------------------
     @staticmethod
-    def _save(df: pd.DataFrame, output_csv: str):
-        out_dir = os.path.dirname(output_csv)
+    def _save(df: pd.DataFrame, output_parquet: str):
+        out_dir = os.path.dirname(output_parquet)
         if out_dir:
             os.makedirs(out_dir, exist_ok=True)
-        df.to_csv(output_csv, index=False, encoding="utf-8-sig")
+        df.to_parquet(output_parquet, index=False)
 
     def run(
         self,
-        output_csv: str,
+        output_parquet: str,
         input_json: Optional[str] = None,
         df: Optional[pd.DataFrame] = None,
     ) -> pd.DataFrame:
-        """
-        Run (or resume) the extraction pipeline end-to-end.
-
-        - If `output_csv` already exists, resumes from it (auto catch-up).
-        - Otherwise loads `input_json`, or uses the given `df`, as a fresh start.
-        - Saves a checkpoint to `output_csv` after every extraction batch.
-
-        Returns the final DataFrame.
-        """
         # 1. Load input
-        if os.path.exists(output_csv):
-            df = pd.read_csv(output_csv)
-            print(f"📂 Found existing {output_csv}. Resuming pipeline...")
+        is_resuming = os.path.exists(output_parquet)
+        if is_resuming:
+            df = pd.read_parquet(output_parquet)
+            print(f"📂 Found existing {output_parquet}. Resuming pipeline...")
         elif df is not None:
             print("📂 Starting fresh from provided DataFrame.")
         elif input_json:
@@ -830,20 +797,20 @@ Rules:
             try:
                 df = pd.read_json(input_json, lines=is_jsonl)
             except ValueError:
-                df = pd.read_json(input_json, lines=not is_jsonl)  # fallback: try the other format
+                df = pd.read_json(input_json, lines=not is_jsonl)
             except Exception as e:
                 print(f"❌ Failed to load JSON file: {e}")
                 return pd.DataFrame()
             print(f"📂 Starting fresh from JSON: {input_json}.")
         else:
-            raise ValueError("Provide either an existing output_csv, an input_json path, or a df.")
+            raise ValueError("Provide either an existing output_parquet, an input_json path, or a df.")
 
         # 2. Ensure all output columns exist
         for f in ALL_OUTPUT_FIELDS:
             if f not in df.columns:
                 df[f] = None
 
-        # 3. Code-only passthrough fields — filled once, no AI call needed
+        # 3. Code-only passthrough fields
         for idx in df.index:
             row = df.loc[idx]
             if not self._has_value(row.get("platform")):
@@ -852,8 +819,6 @@ Rules:
                 df.at[idx, "external_id"] = row.get(self.raw_field_map["external_id"])
             if not self._has_value(row.get("job_url")):
                 df.at[idx, "job_url"] = row.get(self.raw_field_map["job_url"])
-            # Fallback: some sources (e.g. Facebook) only give a relative post_id,
-            # not a full URL — build one from base_url if the caller provided it.
             if not self._has_value(df.at[idx, "job_url"]) and self.base_url:
                 ext_id = df.at[idx, "external_id"]
                 if self._has_value(ext_id):
@@ -861,10 +826,14 @@ Rules:
             if not self._has_value(row.get("company_logo_url")):
                 df.at[idx, "company_logo_url"] = row.get(self.raw_field_map["company_logo_url"])
 
-        # 4. SMART AUTO-RESUME — a row is "fully processed" if every EXTRACT_ONLY
-        #    column has a value AND there's no error_log entry.
-        processed_mask = df[EXTRACT_ONLY].notna().all(axis=1) & df["error_log"].isna()
-        todo_indices = df.index[~processed_mask].tolist()
+        # 4. Xác định rows cần xử lý
+        if is_resuming:
+            # Catchup: chỉ retry rows bị lỗi
+            todo_indices = df.index[df["error_log"].notna()].tolist()
+        else:
+            # Fresh run: process tất cả rows chưa có data
+            processed_mask = df[EXTRACT_ONLY].notna().all(axis=1) & df["error_log"].isna()
+            todo_indices = df.index[~processed_mask].tolist()
 
         if not todo_indices:
             print("✅ All rows are fully processed. Nothing to do!")
@@ -873,52 +842,56 @@ Rules:
         print(f"📋 Need to process: {len(todo_indices)} rows")
         start_time = datetime.now()
 
-        # 5. STEP 1 — Relevance check (large batches, lightweight prompt)
-        print(f"\n🔍 Step 1: Relevance check ({len(todo_indices)} rows, "
-              f"batch_size={self.relevance_batch_size})...")
-        relevance_map: dict = {}        # idx -> combined bool (must pass BOTH filters)
-        job_relevance_map: dict = {}    # idx -> raw is_job_relevant value, for the column
-        rel_batches = list(range(0, len(todo_indices), self.relevance_batch_size))
-        for rb_num, chunk_start in enumerate(rel_batches, 1):
-            chunk_idx = todo_indices[chunk_start: chunk_start + self.relevance_batch_size]
-            profiles_rel = []
-            for idx in chunk_idx:
-                row = df.loc[idx]
-                profiles_rel.append({
-                    "idx":             idx,
-                    "title":           self._pick(row, "title"),
-                    "job_category":    row.get(self.raw_field_map["job_category"], ""),
-                    "seniority_level": self._pick(row, "seniority_level"),
-                    "job_description": self._pick(row, "job_description"),
-                })
-            print(f"  Relevance batch {rb_num}/{len(rel_batches)} "
-                  f"| key #{self._key_idx + 1} | {self._model_label()}")
-            flags = self.check_relevance_batch(profiles_rel)
-            for profile, flag in zip(profiles_rel, flags):
-                idx = profile["idx"]
-                job_relevance_map[idx] = flag["is_job_relevant"]
-                relevance_map[idx] = flag["is_job_relevant"] and flag["is_data_relevant"]
+        # 5. STEP 1 — Relevance check (chỉ khi fresh run)
+        if not is_resuming:
+            print(f"\n🔍 Step 1: Relevance check ({len(todo_indices)} rows, "
+                f"batch_size={self.relevance_batch_size})...")
+            relevance_map: dict = {}
+            job_relevance_map: dict = {}
+            rel_batches = list(range(0, len(todo_indices), self.relevance_batch_size))
+            for rb_num, chunk_start in enumerate(rel_batches, 1):
+                chunk_idx = todo_indices[chunk_start: chunk_start + self.relevance_batch_size]
+                profiles_rel = []
+                for idx in chunk_idx:
+                    row = df.loc[idx]
+                    profiles_rel.append({
+                        "idx":             idx,
+                        "title":           self._pick(row, "title"),
+                        "job_category":    row.get(self.raw_field_map["job_category"], ""),
+                        "seniority_level": self._pick(row, "seniority_level"),
+                        "job_description": self._pick(row, "job_description"),
+                    })
+                print(f"  Relevance batch {rb_num}/{len(rel_batches)} "
+                    f"| key #{self._key_idx + 1} | {self._model_label()}")
+                flags = self.check_relevance_batch(profiles_rel)
+                for profile, flag in zip(profiles_rel, flags):
+                    idx = profile["idx"]
+                    job_relevance_map[idx] = flag["is_job_relevant"]
+                    relevance_map[idx] = flag["is_job_relevant"] and flag["is_data_relevant"]
 
-        relevant_indices = [i for i in todo_indices if relevance_map.get(i, True)]
-        skipped = len(todo_indices) - len(relevant_indices)
-        print(f"  ✅ Relevance done: {len(relevant_indices)} relevant, "
-              f"{skipped} skipped (is_data_relevant=False)")
+            relevant_indices = [i for i in todo_indices if relevance_map.get(i, True)]
+            skipped = len(todo_indices) - len(relevant_indices)
+            print(f"  ✅ Relevance done: {len(relevant_indices)} relevant, "
+                f"{skipped} skipped (is_data_relevant=False)")
 
-        for idx in todo_indices:
-            if self.check_job_relevance:
-                df.at[idx, "is_job_relevant"] = job_relevance_map.get(idx, True)
-            if not relevance_map.get(idx, True):
-                df.at[idx, "is_data_relevant"] = False
+            for idx in todo_indices:
+                if self.check_job_relevance:
+                    df.at[idx, "is_job_relevant"] = job_relevance_map.get(idx, True)
+                if not relevance_map.get(idx, True):
+                    df.at[idx, "is_data_relevant"] = False
 
-        if not relevant_indices:
-            print("\n✅ No relevant rows to extract. Saving and exiting.")
-            self._save(df, output_csv)
-            return df
+            if not relevant_indices:
+                print("\n✅ No relevant rows to extract. Saving and exiting.")
+                self._save(df, output_parquet)
+                return df
+        else:
+            relevant_indices = todo_indices
+            print(f"\n🔁 Catchup mode: skipping relevance check, retrying {len(todo_indices)} failed rows...")
 
-        # 6. STEP 2 — Full extraction (only relevant rows)
+        # 6. STEP 2 — Full extraction
         total_batches = (len(relevant_indices) + self.batch_size - 1) // self.batch_size
         print(f"\n⚙️  Step 2: Full extraction ({len(relevant_indices)} rows, "
-              f"batch_size={self.batch_size})...")
+            f"batch_size={self.batch_size})...")
 
         for batch_num, chunk_start in enumerate(range(0, len(relevant_indices), self.batch_size), 1):
             chunk_idx = relevant_indices[chunk_start: chunk_start + self.batch_size]
@@ -926,8 +899,6 @@ Rules:
 
             for idx in chunk_idx:
                 row = df.loc[idx]
-
-                # Build pre_filled: VERIFY_FROM_RAW cols that already have a value
                 pre_filled = {}
                 for col in VERIFY_FROM_RAW:
                     val = self._pick(row, col, default=None)
@@ -970,13 +941,13 @@ Rules:
                     else:
                         df.at[idx, field] = value
 
-            # 8. Save checkpoint after every extraction batch
-            self._save(df, output_csv)
+            # 8. Save checkpoint
+            self._save(df, output_parquet)
             if self.normalizer:
                 self.normalizer.save()
-            print(f"  ✅ Saved checkpoint to {output_csv}")
+            print(f"  ✅ Saved checkpoint to {output_parquet}")
 
-            time.sleep(self.request_delay)  # avoid hitting RPM limits too aggressively
+            time.sleep(self.request_delay)
 
         elapsed = datetime.now() - start_time
         print(f"\n🎉 Done! Total Time: {elapsed}")
@@ -1010,5 +981,5 @@ if __name__ == "__main__":
     extractor = GeminiJobExtractor.from_env(platform="careerviet")
     extractor.run(
         input_json="test/careerviet/raw_data/careerviet_20260523_143910.json",
-        output_csv="test/careerviet/processed_data/careerviet_20260523_143910.csv",
+        output_parquet="test/careerviet/processed_data/careerviet_20260523_143910.csv",
     )
