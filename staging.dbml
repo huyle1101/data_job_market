@@ -6,7 +6,7 @@ Table stg_job_postings {
 
   extracted_at timestamp
   platform varchar(100)
-  keyword enum // DATA_ANALYTICS, DATA_ENGINEERING, DATA_SCIENCE, MACHINE_LEARNING, AI
+  keyword enum // DATA_ANALYTICS, BUSINESS_INTELLIGENCE, DATA_ENGINEERING, DATA_ARCHITECT, DATA_SCIENCE, MACHINE_LEARNING, MLOPS, AI_SPECIALIST
 
   external_id varchar(100)
   job_url varchar(100)
