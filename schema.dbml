@@ -16,6 +16,7 @@ Table job {
   min_experience_years numeric
   max_experience_years numeric
   work_type enum //("On-site", "Hybrid", "Remote")
+  keyword enum // DATA_ANALYTICS, DATA_ENGINEERING, DATA_SCIENCE, MACHINE_LEARNING, AI
   city_id char(5)
   platform_id char(3)
   company_id int
