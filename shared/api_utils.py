@@ -14,31 +14,24 @@ from dotenv import load_dotenv
 
 
 # =============================================================================
-# 1. SKILL TAXONOMY  (fixed enum, see skill_category / skill_group image)
+# 1. SKILL TAXONOMY
 # =============================================================================
 
-# category -> group  (single source of truth; skill_group is DERIVED from this,
-# never asked from Gemini directly, so category/group can never disagree)
 SKILL_CATEGORY_TO_GROUP: dict[str, str] = {
-    # --- Core Data Technical ---
     "Programming Language":               "Core Data Technical",
     "Database & Storage":                 "Core Data Technical",
     "Data Integration & Orchestration":   "Core Data Technical",
     "BI And Visualization":               "Core Data Technical",
     "Data Storytelling":                  "Core Data Technical",
-    # --- Advanced Analytics & Infrastructure ---
     "Machine Learning, AI & Data Science": "Advanced Analytics & Infrastructure",
     "Mathematics & Statistics":            "Advanced Analytics & Infrastructure",
     "Software Engineering Principles":     "Advanced Analytics & Infrastructure",
     "Cloud Platform":                      "Advanced Analytics & Infrastructure",
     "DevOps & SysAdmin":                   "Advanced Analytics & Infrastructure",
-    # --- Business & Governance ---
     "Data Governance & Management":        "Business & Governance",
     "Domain Knowledge":                    "Business & Governance",
-    # --- Human Skills ---
     "Soft Skill":                          "Human Skills",
     "Foreign Language":                    "Human Skills",
-    # --- Others ---
     "Uncategorized / Others":              "Others",
 }
 SKILL_CATEGORY_ENUM: list[str] = list(SKILL_CATEGORY_TO_GROUP.keys())
@@ -49,44 +42,20 @@ SKILL_GROUP_ENUM: list[str] = [
 
 
 # =============================================================================
-# 2. OUTPUT SCHEMA  (matches the target warehouse table)
+# 2. OUTPUT SCHEMA
 # =============================================================================
 
-# Fields handled ENTIRELY by code — never sent to Gemini.
-# These are identifiers/urls/timestamps; there is nothing for an LLM to
-# "enrich" or "translate" about them, so we don't waste tokens on them.
+# Columns handled entirely by code — never sent to Gemini.
 CODE_ONLY_FIELDS: list[str] = [
-    "extracted_at", "platform", "external_id", "job_url", "company_logo_url",
+    "extracted_at", "platform",
 ]
 
-# Fields that may already exist in raw data -> Gemini VERIFIES them, fixes them
-# if wrong, and standardizes/translates them to English.
-VERIFY_FROM_RAW: list[str] = [
-    "title", "company_name", "employment_type", "seniority_level",
-    "raw_posted_date", "raw_due_date", "city_name",
-]
-
-# Fields Gemini must always extract fresh from the free text.
-EXTRACT_ONLY: list[str] = [
+# All columns Gemini is asked to extract.
+# NOTE: job_description is intentionally excluded — it comes directly from the
+# source row and is NOT asked back from Gemini (avoids truncation issues).
+GEMINI_FIELDS: list[str] = [
     "is_data_relevant",
-    "job_description", "benefits",
-    "education_level", "work_type", "region",
-    "raw_min_salary", "raw_max_salary", "raw_is_salary_negotiable",
-    "raw_min_experience", "raw_max_experience",
-    "raw_industries", "raw_skills", "skill_category", "keyword",
-    # NOTE: skill_group is NOT requested from Gemini — it is derived in code
-    # from skill_category via SKILL_CATEGORY_TO_GROUP, see process_batch().
-]
-
-# Everything that is asked from / returned by Gemini (skill_group included as a
-# placeholder key so the empty/fallback template always has the column).
-GEMINI_FIELDS: list[str] = VERIFY_FROM_RAW + EXTRACT_ONLY + ["skill_group"]
-
-# Final column order for the output CSV / DataFrame.
-ALL_OUTPUT_FIELDS: list[str] = [
-    "is_data_relevant", "is_job_relevant",
-    "extracted_at", "platform", "external_id", "job_url",
-    "title", "job_description", "benefits",
+    "external_id", "job_url", "title", "benefits",
     "employment_type", "seniority_level", "education_level", "work_type",
     "raw_posted_date", "raw_due_date",
     "raw_min_salary", "raw_max_salary", "raw_is_salary_negotiable",
@@ -94,60 +63,32 @@ ALL_OUTPUT_FIELDS: list[str] = [
     "city_name", "region", "company_name", "company_logo_url",
     "raw_industries", "raw_skills", "skill_category", "skill_group",
     "keyword",
+]
+
+# Final column order for the output DataFrame / Parquet.
+ALL_OUTPUT_FIELDS: list[str] = [
+    "is_data_relevant", "is_job_relevant",
+    "extracted_at", "platform", "keyword",
+    "external_id", "job_url",
+    "title", "job_description", "benefits",
+    "employment_type", "seniority_level", "education_level", "work_type",
+    "raw_posted_date", "raw_due_date",
+    "raw_min_salary", "raw_max_salary", "raw_is_salary_negotiable",
+    "raw_min_experience", "raw_max_experience",
+    "city_name", "region", "company_name", "company_logo_url",
+    "raw_industries", "raw_skills", "skill_category", "skill_group",
     "error_log",
 ]
 
-# Default mapping: output_column -> raw_column_name in the source JSON.
-# Override per-platform via `raw_field_map=` if a source uses different names.
-DEFAULT_RAW_FIELD_MAP: dict[str, str] = {
-    # CODE_ONLY fields -> raw column to copy from
-    "external_id":       "id",
-    "job_url":           "url",
-    "company_logo_url":  "company_logo_url",
-    # VERIFY_FROM_RAW fields -> raw column to fall back to if not already filled
-    "title":             "title",
-    "company_name":      "company_name",
-    "employment_type":   "employment_type",
-    "seniority_level":   "position",
-    "raw_posted_date":   "posted_date",
-    "raw_due_date":      "due_date",
-    "city_name":         "location",
-    # raw-only inputs (no matching output column) used just to build the prompt
-    "job_category":      "job_category",
-    "salary":            "salary",
-    "experience":        "experience",
-    "location":          "location",
-    "benefits":          "benefits",
-    "job_description":   "job_description",
-    "other_information": "other_information",
-}
-
-# Ready-made raw_field_map for Facebook group posts (post_id, job_post_detail,
-# posted_at, comments — everything else is embedded as free text inside
-# job_post_detail, so most DEFAULT_RAW_FIELD_MAP columns just won't exist and
-# will harmlessly resolve to empty). Pass this as `raw_field_map=FACEBOOK_RAW_FIELD_MAP`.
-FACEBOOK_RAW_FIELD_MAP: dict[str, str] = {
-    "external_id":       "post_id",        # e.g. "groups/datajob/permalink/.../"
-    "job_description":   "job_post_detail",# the whole free-text post
-    "raw_posted_date":   "posted_at",
-    "other_information": "comments",       # list[str] of comments, extra context
-}
+# Fields that Gemini must extract (skill_group derived in code, not asked from Gemini).
+EXTRACT_ONLY: list[str] = [f for f in GEMINI_FIELDS if f not in CODE_ONLY_FIELDS + ["skill_group"]]
 
 
 # =============================================================================
 # 3. ENTITY NORMALIZER
-#    Guarantees ONE canonical spelling per real-world company / skill / industry
-#    across the ENTIRE dataset (point 3 of the spec), not just within one batch.
 # =============================================================================
 
 class EntityNormalizer:
-    """
-    Maintains a persisted alias map per namespace ("company_name", "skill",
-    "industry"). Every new value is matched (exact, then fuzzy) against values
-    already seen; if it's a near-duplicate of something already canonicalized,
-    the EXISTING canonical string is reused instead of creating a new variant.
-    """
-
     def __init__(self, alias_path: Optional[str] = None):
         self.alias_path = alias_path
         self.canon: dict[str, dict[str, str]] = {"company_name": {}, "skill": {}, "industry": {}}
@@ -159,7 +100,7 @@ class EntityNormalizer:
                 with open(self.alias_path, "r", encoding="utf-8") as f:
                     self.canon = json.load(f)
             except (json.JSONDecodeError, OSError):
-                pass  # start fresh if the file is corrupted/unreadable
+                pass
 
     def save(self):
         if not self.alias_path:
@@ -170,10 +111,9 @@ class EntityNormalizer:
 
     @staticmethod
     def _key(value: str) -> str:
-        """Lowercase, strip accents/punctuation/legal suffixes -> comparable key."""
         if not value:
             return ""
-        s = value.replace("đ", "d").replace("Đ", "D")  # NFKD does NOT decompose đ/Đ
+        s = value.replace("đ", "d").replace("Đ", "D")
         s = unicodedata.normalize("NFKD", s)
         s = "".join(c for c in s if not unicodedata.combining(c))
         s = s.lower().strip()
@@ -186,7 +126,6 @@ class EntityNormalizer:
         return s
 
     def resolve(self, namespace: str, value: str, threshold: float = 0.90) -> str:
-        """Return the canonical display string for `value` within `namespace`."""
         if not value or not str(value).strip():
             return value
         value = str(value).strip()
@@ -198,7 +137,6 @@ class EntityNormalizer:
         if key in bucket:
             return bucket[key]
 
-        # Fuzzy match against everything seen so far in this namespace.
         best_key, best_score = None, 0.0
         for existing_key in bucket:
             score = difflib.SequenceMatcher(None, key, existing_key).ratio()
@@ -207,19 +145,15 @@ class EntityNormalizer:
 
         if best_key and best_score >= threshold:
             canonical = bucket[best_key]
-            bucket[key] = canonical  # remember this spelling too, so next time it's instant
+            bucket[key] = canonical
             return canonical
 
-        # Genuinely new entity — it becomes its own canonical form.
         bucket[key] = value
         return value
 
 
 # =============================================================================
-# 3b. CITY_NAME ENUM
-#     Vietnam's 34 provinces/cities after the 2025 administrative merger
-#     (Resolution 202/2025/QH15, effective 1 July 2025 — replaces the old 63).
-#     city_name is a CLOSED set: it must always be one of these 34 values.
+# 3b. CITY_NAME ENUM (Vietnam's 34 provinces after the 2025 merger)
 # =============================================================================
 
 CITY_NAME_ENUM: list[str] = [
@@ -232,73 +166,10 @@ CITY_NAME_ENUM: list[str] = [
     "Dong Thap", "Ca Mau", "An Giang",
 ]
 
-# Old (pre-2025-merger) province names AND well-known major cities/districts that
-# now fall under a different province -> the correct new province from the enum
-# above. This is a SAFETY NET so city_name always resolves correctly even if the
-# raw text or the model still uses the old name. Keys are matched after the same
-# accent-stripping / lowercasing normalization as EntityNormalizer._key.
-CITY_NAME_ALIASES: dict[str, str] = {
-    # --- old provinces absorbed into a new province (now closed, won't grow) ---
-    "ba ria vung tau": "Ho Chi Minh City", "binh duong": "Ho Chi Minh City",
-    "binh phuoc": "Dong Nai",
-    "long an": "Tay Ninh",
-    "soc trang": "Can Tho", "hau giang": "Can Tho",
-    "ben tre": "Vinh Long", "tra vinh": "Vinh Long",
-    "tien giang": "Dong Thap",
-    "bac lieu": "Ca Mau",
-    "kien giang": "An Giang",
-    "ha giang": "Tuyen Quang",
-    "yen bai": "Lao Cai",
-    "bac kan": "Thai Nguyen",
-    "vinh phuc": "Phu Tho", "hoa binh": "Phu Tho",
-    "bac giang": "Bac Ninh",
-    "thai binh": "Hung Yen",
-    "hai duong": "Hai Phong",
-    "ha nam": "Ninh Binh", "nam dinh": "Ninh Binh",
-    "quang binh": "Quang Tri",
-    "quang nam": "Da Nang",
-    "kon tum": "Quang Ngai",
-    "binh dinh": "Gia Lai",
-    "ninh thuan": "Khanh Hoa",
-    "dak nong": "Lam Dong", "binh thuan": "Lam Dong",
-    "phu yen": "Dak Lak",
-    # --- common major cities/districts often used in raw job postings ---
-    "ho chi minh": "Ho Chi Minh City", "tp hcm": "Ho Chi Minh City",
-    "tphcm": "Ho Chi Minh City", "sai gon": "Ho Chi Minh City",
-    "vung tau": "Ho Chi Minh City", "thu dau mot": "Ho Chi Minh City",
-    "thu duc": "Ho Chi Minh City", "di an": "Ho Chi Minh City",
-    "bien hoa": "Dong Nai",
-    "tan an": "Tay Ninh",
-    "rach gia": "An Giang", "long xuyen": "An Giang", "phu quoc": "An Giang",
-    "my tho": "Dong Thap",
-    "buon ma thuot": "Dak Lak", "tuy hoa": "Dak Lak",
-    "da lat": "Lam Dong", "phan thiet": "Lam Dong", "bao loc": "Lam Dong",
-    "nha trang": "Khanh Hoa", "cam ranh": "Khanh Hoa",
-    "quy nhon": "Gia Lai", "pleiku": "Gia Lai",
-    "tam ky": "Da Nang", "hoi an": "Da Nang",
-    "dong hoi": "Quang Tri", "dong ha": "Quang Tri",
-    "nam dinh city": "Ninh Binh", "phu ly": "Ninh Binh",
-    "ha long": "Quang Ninh", "cam pha": "Quang Ninh", "mong cai": "Quang Ninh",
-    "vinh city": "Nghe An",
-    "sam son": "Thanh Hoa",
-    "moc chau": "Son La",
-    "dien bien phu": "Dien Bien",
-    "viet tri": "Phu Tho",
-    "sa pa": "Lao Cai",
-    "ha noi": "Hanoi",
-}
-
-# Pre-computed lookup tables (built once at import time).
 _CITY_ENUM_LOOKUP: dict[str, str] = {EntityNormalizer._key(c): c for c in CITY_NAME_ENUM}
-_CITY_ALIAS_LOOKUP: dict[str, str] = {EntityNormalizer._key(k): v for k, v in CITY_NAME_ALIASES.items()}
 
 
 def resolve_city_name(raw_value) -> Optional[str]:
-    """
-    Force any city_name value into the closed 34-province enum above.
-    Order: exact enum match -> known alias (old province / major city) ->
-    fuzzy match against the 34 canonical names -> None if nothing is close enough.
-    """
     if not raw_value or not str(raw_value).strip():
         return None
     key = EntityNormalizer._key(str(raw_value))
@@ -306,9 +177,6 @@ def resolve_city_name(raw_value) -> Optional[str]:
         return None
     if key in _CITY_ENUM_LOOKUP:
         return _CITY_ENUM_LOOKUP[key]
-    if key in _CITY_ALIAS_LOOKUP:
-        return _CITY_ALIAS_LOOKUP[key]
-    # Fuzzy fallback against the 34 canonical names only (closed set, safe to fuzzy match).
     best_city, best_score = None, 0.0
     for enum_key, enum_name in _CITY_ENUM_LOOKUP.items():
         score = difflib.SequenceMatcher(None, key, enum_key).ratio()
@@ -327,7 +195,6 @@ class GeminiJobExtractor:
         api_keys: list[str],
         model_list: list[str],
         platform: str,
-        raw_field_map: Optional[dict[str, str]] = None,
         batch_size: int = 10,
         relevance_batch_size: int = 20,
         max_retries: int = 5,
@@ -335,7 +202,6 @@ class GeminiJobExtractor:
         alias_store_path: Optional[str] = None,
         request_delay: float = 2.0,
         check_job_relevance: bool = False,
-        base_url: Optional[str] = None,
     ):
         self.api_keys = [k for k in api_keys if k]
         if not self.api_keys:
@@ -345,7 +211,6 @@ class GeminiJobExtractor:
             raise ValueError("No valid Gemini model provided.")
 
         self.platform = platform
-        self.raw_field_map = {**DEFAULT_RAW_FIELD_MAP, **(raw_field_map or {})}
         self.batch_size = batch_size
         self.relevance_batch_size = relevance_batch_size
         self.max_retries = max_retries
@@ -362,27 +227,17 @@ class GeminiJobExtractor:
 
         self.normalize_entities = normalize_entities
         self.normalizer = EntityNormalizer(alias_store_path) if normalize_entities else None
-
-        # check_job_relevance: for noisy sources like Facebook groups, where many
-        # posts are NOT actual job postings (questions, event ads, discussions).
-        # base_url: optional prefix to build job_url when raw data only has a
-        # relative id/path (e.g. Facebook's post_id), see run()'s passthrough step.
         self.check_job_relevance = check_job_relevance
-        self.base_url = base_url
 
         print(f"🔑 {len(self.api_keys)} API key(s) | 🧠 {len(self.model_list)} model(s): {self.model_list}")
 
-    # -------------------------------------------------------------------
-    # Convenience constructor matching the old .env naming convention
-    # (API_KEY_01..06, MODEL_01..05)
-    # -------------------------------------------------------------------
     @classmethod
     def from_env(cls, platform: str, **kwargs) -> "GeminiJobExtractor":
         api_keys, model_list = load_keys_and_models_from_env()
         return cls(api_keys=api_keys, model_list=model_list, platform=platform, **kwargs)
 
     # -------------------------------------------------------------------
-    # Key / model rotation (unchanged logic)
+    # Key / model rotation
     # -------------------------------------------------------------------
     def _switch_api_key(self):
         self._key_idx = (self._key_idx + 1) % len(self.api_keys)
@@ -390,7 +245,6 @@ class GeminiJobExtractor:
         print(f"    🔄 Rotated to API Key #{self._key_idx + 1}")
 
     def _rotate_model(self) -> bool:
-        """Rotate to next model. Returns False if a full cycle was completed."""
         next_idx = (self._model_idx + 1) % len(self.model_list)
         if next_idx == 0:
             self._model_idx = 0
@@ -402,7 +256,7 @@ class GeminiJobExtractor:
         return f"{self.model_list[self._model_idx]} [{self._model_idx + 1}/{len(self.model_list)}]"
 
     # -------------------------------------------------------------------
-    # Small helpers
+    # Helpers
     # -------------------------------------------------------------------
     @staticmethod
     def _has_value(val) -> bool:
@@ -415,14 +269,26 @@ class GeminiJobExtractor:
             pass
         return str(val).strip() not in ("", "[]")
 
-    def _pick(self, row: pd.Series, output_col: str, default=""):
-        """Prefer an already-populated OUTPUT column; else fall back to its RAW source column."""
-        val = row.get(output_col)
-        if self._has_value(val):
-            return val
-        raw_col = self.raw_field_map.get(output_col, output_col)
-        val = row.get(raw_col, default)
-        return val if self._has_value(val) else default
+    @staticmethod
+    def _row_to_text(row: pd.Series) -> str:
+        """Serialize only source/input columns of a row as a plain-text block for the prompt.
+
+        Excludes already-extracted output fields to prevent Gemini from being
+        confused by partially-filled output data and to keep prompts short.
+        The description column is included as-is so Gemini can read it for
+        extraction, but Gemini is NOT asked to return it in the output JSON.
+        """
+        # Only send raw source columns — skip anything that is an output field
+        skip_cols = set(GEMINI_FIELDS) | set(CODE_ONLY_FIELDS) | {
+            "is_job_relevant", "error_log", "skill_group",
+        }
+        lines = []
+        for col, val in row.items():
+            if col in skip_cols:
+                continue
+            if GeminiJobExtractor._has_value(val):
+                lines.append(f"{col}: {val}")
+        return "\n".join(lines) if lines else "(no data)"
 
     # -------------------------------------------------------------------
     # STEP 1 — Relevance check
@@ -432,10 +298,7 @@ class GeminiJobExtractor:
         for i, p in enumerate(profiles):
             blocks.append(
                 f"=== PROFILE_{i} ===\n"
-                f"Title: {p.get('title', '')}\n"
-                f"Job Category: {p.get('job_category', '')}\n"
-                f"Seniority Level: {p.get('seniority_level', '')}\n"
-                f"Description (first 500 chars): {str(p.get('job_description', ''))[:500]}"
+                f"{p['raw_text']}"
             )
 
         job_relevance_key = ""
@@ -461,8 +324,7 @@ Return EXACTLY ONE JSON array of {len(profiles)} objects, each with these keys:
 {job_relevance_rules}
 is_data_relevant — TRUE: Data Engineer, Data Analyst, Data Scientist, BI Developer,
       ETL Developer, Analytics Engineer, ML Engineer, Database Administrator, Data
-      Architect, Data Warehouse, Business Intelligence, AI/ML roles with heavy data
-      work.
+      Architect, Data Warehouse, Business Intelligence, AI/ML roles with heavy data work.
 is_data_relevant — FALSE: Backend Developer, Frontend Developer, DevOps, QA,
        Marketing, Sales, Product Manager, HR, Finance — even if they occasionally
        use data tools.
@@ -476,8 +338,6 @@ Rules:
 """
 
     def check_relevance_batch(self, profiles: list[dict]) -> list[dict]:
-        """Step 1: ask Gemini for is_data_relevant (and is_job_relevant if enabled).
-        Falls back to all-True on error (same fail-open behavior as before)."""
         fallback = [{"is_data_relevant": True, "is_job_relevant": True} for _ in profiles]
         prompt = self._build_relevance_prompt(profiles)
         attempt = 0
@@ -541,132 +401,86 @@ Rules:
 
         blocks = []
         for i, p in enumerate(profiles):
-            pre_filled_section = ""
-            if p.get("pre_filled"):
-                lines = "\n        ".join(f"{k}: {v}" for k, v in p["pre_filled"].items())
-                pre_filled_section = (
-                    "\n        --- PRE-FILLED (verify, enrich, translate to English) ---\n"
-                    f"        {lines}"
-                )
+            blocks.append(f"=== PROFILE_{i} ===\n{p['raw_text']}")
 
-            raw_text = f"""
-        Title: {p.get('title', '')}
-        Job Category (raw hint): {p.get('job_category', '')}
-        Employment Type: {p.get('employment_type', '')}
-        Seniority Level: {p.get('seniority_level', '')}
-        Salary Text: {p.get('salary', '')}
-        Experience Text: {p.get('experience', '')}
-        Location Text: {p.get('location', '')}
-        Benefits Text: {p.get('benefits', '')}
-        Other Info: {p.get('other_information', '')}
-        Posted Date: {p.get('raw_posted_date', '')}
-        Due Date: {p.get('raw_due_date', '')}
-        Requirements & Description: {p.get('job_description', '')}
-        {pre_filled_section}
-        """
-            blocks.append(f"=== PROFILE_{i} ===\n{raw_text.strip()}")
-
-        prompt = f"""You are a Data Engineer populating a job-postings Data Warehouse.
+        return f"""You are a Data Engineer populating a job-postings Data Warehouse.
 Below are {len(profiles)} raw job postings separated by "=== PROFILE_N ===".
+Each profile contains all available columns from the source data as key: value pairs.
 
-Some fields are marked "PRE-FILLED":
-- title, job_description, benefits: RETURN EXACTLY AS-IS, no changes whatsoever.
-- All other PRE-FILLED fields: verify and translate/standardize to English if needed.
-  If the value is wrong or vague, replace with the corrected English value.
+Extract and return EXACTLY ONE JSON array of {len(profiles)} objects.
+Each object MUST have these keys:
 
-Return EXACTLY ONE JSON array of {len(profiles)} objects. Each object MUST have these keys:
-
-- is_data_relevant (boolean): Read ALL available fields
-  holistically and set to true if the role's PRIMARY function is data-focused.
-  TRUE examples: Data Engineer, Data Analyst, Data Scientist, BI Developer, ETL Developer,
-  Analytics Engineer, ML Engineer, Database Administrator, Data Architect, Data Platform,
-  Data Warehouse, Business Intelligence, AI/ML roles with heavy data work.
-  FALSE examples: Backend Developer, Frontend Developer, DevOps, QA, Marketing, Sales,
+- is_data_relevant (boolean): true if the role's PRIMARY function is data-focused.
+  TRUE: Data Engineer, Data Analyst, Data Scientist, BI Developer, ETL Developer,
+  Analytics Engineer, ML Engineer, DBA, Data Architect, Data Platform, Data Warehouse,
+  Business Intelligence, AI/ML roles with heavy data work.
+  FALSE: Backend Developer, Frontend Developer, DevOps, QA, Marketing, Sales,
   Product Manager, HR, Finance — even if they occasionally use data tools.
-  When in doubt, lean FALSE: only mark TRUE if data is clearly the core responsibility.
+  When in doubt, lean FALSE.
 
-- title (string or null): RETURN EXACTLY AS-IS from the pre-filled value. Do not clean,
-  translate, or modify in any way.
+- external_id (string or null): unique identifier for this job posting.
+- job_url (string or null): direct URL to the job posting.
 
-- job_description (string or null): RETURN EXACTLY AS-IS from the pre-filled value.
-  Do not summarize, clean, or modify in any way.
-  
-- benefits (string or null): a clean version of the benefits text. KEEP the original
-  language — do not translate.
+- title (string or null): job title, in the original language.
+- benefits (string or null): benefits/perks text, in the original language.
 
-- employment_type (string or null): standardized to ENGLISH, one of:
-  "Full-time", "Part-time", "Contract", "Internship", "Freelance".
-- seniority_level (string or null): standardized to ENGLISH, one of:
-  "Intern", "Entry Level", "Junior", "Mid Level", "Senior", "Lead", "Manager",
-  "Director", "Executive".
-- education_level (string or null): standardized to ENGLISH, one of:
-  "High School", "Associate Degree", "Bachelor's Degree", "Master's Degree",
-  "Doctorate", "Not Required".
-- work_type (string or null): standardized to ENGLISH, one of:
-  "On-site", "Remote", "Hybrid". Infer from the text; default to "On-site" if unclear.
+- employment_type (string or null): one of "Full-time", "Part-time", "Contract",
+  "Internship", "Freelance".
+- seniority_level (string or null): one of "Intern", "Entry Level", "Junior",
+  "Mid Level", "Senior", "Lead", "Manager", "Director", "Executive".
+- education_level (string or null): one of "High School", "Associate Degree",
+  "Bachelor's Degree", "Master's Degree", "Doctorate", "Not Required".
+- work_type (string or null): one of "On-site", "Remote", "Hybrid".
+  Default to "On-site" if unclear.
 
-- raw_posted_date (string or null): the posting date as a clean string. Do not invent dates.
-- raw_due_date (string or null): the application deadline as a clean string.
+- raw_posted_date (string or null): posting date as a clean string.
+- raw_due_date (string or null): application deadline as a clean string.
 
-- raw_min_salary (string or null): minimum salary converted to VND, digits only as a
-  string (e.g. "12000000"). Convert shorthand like "12 Tr" / "12tr" -> "12000000".
-  If the figure cannot be meaningfully converted to VND, return the cleaned original text.
+- raw_min_salary (string or null): minimum salary converted to VND, digits only
+  (e.g. "12000000"). Convert shorthand like "12 Tr" / "12tr" -> "12000000".
+  If it cannot be meaningfully converted to VND, return the cleaned original text.
 - raw_max_salary (string or null): maximum salary, same rule as raw_min_salary.
-- raw_is_salary_negotiable (boolean): true if the salary text says "Cạnh tranh" /
+- raw_is_salary_negotiable (boolean): true if salary text says "Cạnh tranh" /
   "Thỏa thuận" / "Negotiable".
 - raw_min_experience (string or null): minimum years of experience required, digits only.
 - raw_max_experience (string or null): maximum years of experience required, digits only.
 
-- city_name (string or null): MUST be EXACTLY ONE of these 34 values (Vietnam's
-  provinces/cities after the 2025 administrative merger — do NOT output anything
-  outside this list, and do NOT invent abbreviations or variants):
+- city_name (string or null): MUST be EXACTLY ONE of these 34 values:
   {city_enum_lines}
-  If the raw text mentions an OLD (pre-2025) province, district, or city that no
-  longer exists on its own (e.g. "Thủ Đức", "Biên Hòa", "Nha Trang", "Bình Dương",
-  "Vũng Tàu"), map it to the new province/city it now belongs to (e.g. "Thủ Đức" /
-  "Biên Hòa" / "Bình Dương" / "Vũng Tàu" -> the new "Ho Chi Minh City" or "Dong Nai"
-  as appropriate; "Nha Trang" -> "Khanh Hoa"). If you truly cannot determine which
-  of the 34 it is, return null.
-- region (string or null): ENGLISH, one of "Northern Vietnam", "Central Vietnam",
+  Map old/merged province names and major cities to the correct new province.
+  Return null if you cannot determine which of the 34 it is.
+- region (string or null): one of "Northern Vietnam", "Central Vietnam",
   "Southern Vietnam", inferred from city_name.
 
-- company_name (string or null): the OFFICIAL company name, cleaned of marketing fluff.
-  CONSISTENCY RULE: if you already used a name for this same company earlier in this
-  batch, reuse the EXACT same string — never invent a second variant (abbreviation,
-  different casing, with/without legal suffix) for the same company.
+- company_name (string or null): official company name, cleaned of marketing fluff.
+  Use ONE consistent spelling for the same company across all profiles in this batch.
+- company_logo_url (string or null): URL of the company logo image.
 
-- raw_industries (array of strings): standardized ENGLISH industry names this job/company
-  belongs to (e.g. "Information Technology", "Banking & Finance", "E-commerce",
-  "Manufacturing", "Retail"). CONSISTENCY RULE: use ONE canonical English term per
-  real-world industry — never output two different strings for the same industry
-  (e.g. never both "IT" and "Information Technology"; always the full standardized form).
-  Return [] if none found.
+- raw_industries (array of strings): standardized English industry names
+  (e.g. "Information Technology", "Banking & Finance", "E-commerce").
+  One canonical English term per industry. Return [] if none found.
 
-- raw_skills (array of strings): ALL skills mentioned (technical tools/languages/
-  frameworks, soft skills, certifications). Use the canonical, standardized English term
-  for each skill (e.g. always "Python", never "python" / "Python Programming" /
-  "Python3"). CONSISTENCY RULE: one canonical spelling per skill, no duplicates within
-  the array. Return [] if none found.
-- skill_category (array of strings, SAME LENGTH and SAME ORDER as raw_skills): for each
-  skill in raw_skills, classify it into EXACTLY ONE of these categories:
+- raw_skills (array of strings): ALL skills mentioned (tools, languages, frameworks,
+  soft skills, certifications). Use the canonical English term for each skill
+  (e.g. always "Python", never "python" / "Python3"). Return [] if none found.
+- skill_category (array of strings, SAME LENGTH and ORDER as raw_skills): classify
+  each skill into EXACTLY ONE of:
 {category_lines}
   Use "Uncategorized / Others" only if nothing else fits.
 
-- keyword (string or null): classify the role into EXACTLY ONE of these values:
+- keyword (string or null): classify the role into EXACTLY ONE of:
   "DATA_ANALYTICS", "BUSINESS_INTELLIGENCE", "DATA_ENGINEERING", "DATA_ARCHITECT",
   "DATA_SCIENCE", "MACHINE_LEARNING", "MLOPS", "AI_SPECIALIST".
 
 Rules:
 - If data is missing for a field, use null (or [] for arrays).
 - Do NOT output markdown blocks (no ```json), just the raw JSON array.
-- The order of objects must match PROFILE_0, PROFILE_1, etc.
+- Order of objects must match PROFILE_0, PROFILE_1, etc.
 
 {''.join(chr(10) + b for b in blocks)}
 """
-        return prompt
 
     def _normalize_result(self, result: dict) -> dict:
-        """Apply the persistent EntityNormalizer to company_name / raw_skills / raw_industries."""
         if not self.normalizer:
             return result
         if result.get("company_name"):
@@ -684,7 +498,6 @@ Rules:
         return result
 
     def process_batch(self, profiles: list[dict]) -> list[dict]:
-        """Calls Gemini with key + model rotation and error handling (unchanged retry logic)."""
         empty_result = lambda: {f: None for f in GEMINI_FIELDS}
         fallback = [empty_result() for _ in profiles]
         prompt = self._build_batch_prompt(profiles)
@@ -713,20 +526,19 @@ Rules:
                             clean[key] = item[key]
                     clean["error_log"] = None
 
-                    # Defensively keep raw_skills / skill_category aligned 1:1, then
-                    # DERIVE skill_group from skill_category (never asked from Gemini,
-                    # so category <-> group can never disagree).
+                    # Keep raw_skills / skill_category aligned 1:1
                     skills = clean.get("raw_skills") or []
                     categories = clean.get("skill_category") or []
                     if len(categories) != len(skills):
                         categories = (categories + ["Uncategorized / Others"] * len(skills))[:len(skills)]
                         clean["skill_category"] = categories
+
+                    # Derive skill_group from skill_category
                     clean["skill_group"] = [
                         SKILL_CATEGORY_TO_GROUP.get(c, "Others") for c in categories
                     ]
 
-                    # Safety net: force city_name into the closed 34-province enum
-                    # regardless of what Gemini actually returned.
+                    # Force city_name into the closed 34-province enum
                     clean["city_name"] = resolve_city_name(clean.get("city_name"))
 
                     results.append(clean)
@@ -745,7 +557,6 @@ Rules:
                     print("    ⚠️ Rate limit (429) — rotating API key...")
                     self._switch_api_key()
                     time.sleep(2)
-                    # Do NOT increment attempt — key rotation is free
 
                 elif is_5xx:
                     rotated = self._rotate_model()
@@ -805,33 +616,22 @@ Rules:
         else:
             raise ValueError("Provide either an existing output_parquet, an input_json path, or a df.")
 
-        # 2. Ensure all output columns exist
+        # 2. Ensure all output columns exist (create missing ones as None).
+        # NOTE: job_description is NOT in GEMINI_FIELDS — it is read from the
+        # source row directly and never overwritten by the AI extraction step.
         for f in ALL_OUTPUT_FIELDS:
             if f not in df.columns:
                 df[f] = None
 
-        # 3. Code-only passthrough fields
+        # 3. Set code-only fields
         for idx in df.index:
-            row = df.loc[idx]
-            if not self._has_value(row.get("platform")):
+            if not self._has_value(df.at[idx, "platform"]):
                 df.at[idx, "platform"] = self.platform
-            if not self._has_value(row.get("external_id")):
-                df.at[idx, "external_id"] = row.get(self.raw_field_map["external_id"])
-            if not self._has_value(row.get("job_url")):
-                df.at[idx, "job_url"] = row.get(self.raw_field_map["job_url"])
-            if not self._has_value(df.at[idx, "job_url"]) and self.base_url:
-                ext_id = df.at[idx, "external_id"]
-                if self._has_value(ext_id):
-                    df.at[idx, "job_url"] = self.base_url.rstrip("/") + "/" + str(ext_id).lstrip("/")
-            if not self._has_value(row.get("company_logo_url")):
-                df.at[idx, "company_logo_url"] = row.get(self.raw_field_map["company_logo_url"])
 
-        # 4. Xác định rows cần xử lý
+        # 4. Determine rows to process
         if is_resuming:
-            # Catchup: chỉ retry rows bị lỗi
             todo_indices = df.index[df["error_log"].notna()].tolist()
         else:
-            # Fresh run: process tất cả rows chưa có data
             processed_mask = df[EXTRACT_ONLY].notna().all(axis=1) & df["error_log"].isna()
             todo_indices = df.index[~processed_mask].tolist()
 
@@ -842,7 +642,7 @@ Rules:
         print(f"📋 Need to process: {len(todo_indices)} rows")
         start_time = datetime.now()
 
-        # 5. STEP 1 — Relevance check (chỉ khi fresh run)
+        # 5. STEP 1 — Relevance check (fresh run only)
         if not is_resuming:
             print(f"\n🔍 Step 1: Relevance check ({len(todo_indices)} rows, "
                 f"batch_size={self.relevance_batch_size})...")
@@ -855,11 +655,8 @@ Rules:
                 for idx in chunk_idx:
                     row = df.loc[idx]
                     profiles_rel.append({
-                        "idx":             idx,
-                        "title":           self._pick(row, "title"),
-                        "job_category":    row.get(self.raw_field_map["job_category"], ""),
-                        "seniority_level": self._pick(row, "seniority_level"),
-                        "job_description": self._pick(row, "job_description"),
+                        "idx": idx,
+                        "raw_text": self._row_to_text(row),
                     })
                 print(f"  Relevance batch {rb_num}/{len(rel_batches)} "
                     f"| key #{self._key_idx + 1} | {self._model_label()}")
@@ -899,27 +696,9 @@ Rules:
 
             for idx in chunk_idx:
                 row = df.loc[idx]
-                pre_filled = {}
-                for col in VERIFY_FROM_RAW:
-                    val = self._pick(row, col, default=None)
-                    if self._has_value(val):
-                        pre_filled[col] = str(val)
-
                 profiles.append({
-                    "idx":               idx,
-                    "title":             row.get(self.raw_field_map["title"], ""),
-                    "job_category":      row.get(self.raw_field_map["job_category"], ""),
-                    "employment_type":   row.get(self.raw_field_map["employment_type"], ""),
-                    "seniority_level":   row.get(self.raw_field_map["seniority_level"], ""),
-                    "salary":            row.get(self.raw_field_map["salary"], ""),
-                    "experience":        str(row.get(self.raw_field_map["experience"], "")),
-                    "location":          str(row.get(self.raw_field_map["location"], "")),
-                    "benefits":          str(row.get(self.raw_field_map["benefits"], "")),
-                    "job_description":   row.get(self.raw_field_map["job_description"], ""),
-                    "other_information": row.get(self.raw_field_map["other_information"], ""),
-                    "raw_posted_date":   row.get(self.raw_field_map["raw_posted_date"], ""),
-                    "raw_due_date":      row.get(self.raw_field_map["raw_due_date"], ""),
-                    "pre_filled":        pre_filled,
+                    "idx": idx,
+                    "raw_text": self._row_to_text(row),
                 })
 
             print(f"⏳ Batch {batch_num}/{total_batches} | key #{self._key_idx + 1} | {self._model_label()}")
@@ -964,7 +743,7 @@ Rules:
 
 
 # =============================================================================
-# 5. ENV CONFIG LOADER  (matches the original API_KEY_01..06 / MODEL_01..05 convention)
+# 5. ENV CONFIG LOADER
 # =============================================================================
 
 def load_keys_and_models_from_env() -> tuple[list[str], list[str]]:
@@ -975,12 +754,12 @@ def load_keys_and_models_from_env() -> tuple[list[str], list[str]]:
 
 
 # =============================================================================
-# 6. STANDALONE EXAMPLE (only runs when executed directly, not on import)
+# 6. STANDALONE EXAMPLE
 # =============================================================================
 
-if __name__ == "__main__":
-    extractor = GeminiJobExtractor.from_env(platform="careerviet")
-    extractor.run(
-        input_json="test/careerviet/raw_data/careerviet_20260523_143910.json",
-        output_parquet="test/careerviet/processed_data/careerviet_20260523_143910.csv",
-    )
+# if __name__ == "__main__":
+#     extractor = GeminiJobExtractor.from_env(platform="careerviet")
+#     extractor.run(
+#         input_json="test/careerviet/raw_data/careerviet_20260523_143910.json",
+#         output_parquet="test/careerviet/processed_data/careerviet_20260523_143910.parquet",
+#     )
