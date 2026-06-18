@@ -1,22 +1,62 @@
-SEARCH_KEYWORDS=[
-    # Data Core
-    "data-analyst", "data-engineer", "data-scientist", "data-analytics", "data-architect", "data-warehouse",
+SEARCH_KEYWORDS = [
+    # 1. DATA CORE
+    # Data Analyst
+    "data-analyst",
+    "data-operations-analyst",
+    "intern-data-analyst",
+    
+    # Data Engineer
+    "data-engineer",
+    "data-pipeline-engineer",
+    "intern-data-engineer",
+    
+    # Data Scientist
+    "data-scientist",
+    "data-science-specialist",
+    "intern-data-scientist",
+    "intern-data-science-specialist",
+    
+    # Data Architect
+    "data-architect",
+    "data-infrastructure-architect",
+    "intern-data-architect",
 
-    # BI
-    "business-intelligence", "analytics-engineer", "power-bi", "tableau",
+    # 2. BUSINESS INTELLIGENCE & ANALYTICS
+    # BI Analyst
+    "bi-analyst",
+    "intern-bi-analyst",
+    
+    # BI Developer / Engineer
+    "bi-developer",
+    "bi-engineer",
+    "intern-bi-developer",
+    "intern-bi-engineer",
+    
+    # Analytics Engineer
+    "analytics-engineer",
+    "intern-analytics-engineer",
 
-    # Engineering / Database
-    "etl", "sql", "dbt",
+    # 3. MACHINE LEARNING / AI CLASSIC
+    # ML / AI Engineer
+    "ml-engineer",
+    "ai-engineer",
+    "intern-ml-engineer",
+    "intern-ai-engineer",
+    
+    # MLOps
+    "mlops-engineer",
+    "intern-mlops-engineer",
+    
+    # Specialized AI Roles
+    "computer-vision-engineer",
+    "nlp-engineer",
+    "ai-researcher",
+    "research-scientist",
+    "intern-computer-vision-engineer",
+    "intern-nlp-engineer",
+    "intern-ai-researcher",
 
-    # ML / AI Classic
-    "machine-learning", "deep-learning", "mlops", "ai-engineer", "computer-vision", "nlp",
-
-    # GenAI
-    "generative-ai", "llm",
-
-    # Tiếng Việt
-    "phan-tich-du-lieu", "khoa-hoc-du-lieu", "ky-su-du-lieu", "tri-tue-nhan-tao", "hoc-may",
-
-    # Intern
-    "intern-data-analyst", "intern-data-engineer", "intern-data-scientist", "intern-ai", "thuc-tap-sinh-du-lieu",
+    # 4. GENERATIVE AI
+    "llm-engineer",
+    "intern-llm-engineer"
 ]
