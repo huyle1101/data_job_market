@@ -20,22 +20,22 @@ Table stg_job_postings {
   education_level varchar(100)
   work_type varchar(100)
 
-  raw_posted_date varchar(100) 
-  raw_due_date varchar(100) 
+  posted_date varchar(100) 
+  due_date varchar(100) 
 
-  raw_min_salary varchar(100)
-  raw_max_salary varchar(100)
-  raw_is_salary_negotiable varchar(100) 
-  raw_min_experience varchar(100)
-  raw_max_experience varchar(100)
+  min_salary varchar(100)
+  max_salary varchar(100)
+  is_salary_negotiable varchar(100) 
+  min_experience varchar(100)
+  max_experience varchar(100)
 
   city_name varchar(100)
   region varchar(100) 
   company_name varchar(100)
   company_logo_url varchar(100)
 
-  raw_industries array 
-  raw_skills array
+  industries array 
+  industry_category array
+  skills array
   skill_category array
-  skill_group array
 }
