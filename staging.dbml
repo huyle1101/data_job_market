@@ -25,7 +25,9 @@ Table stg_job_postings {
 
   min_salary varchar(100)
   max_salary varchar(100)
-  is_salary_negotiable varchar(100) 
+  is_salary_negotiable varchar(100)
+  salary_currency varchar(100)
+  salary_unit_text varchar(100)
   min_experience varchar(100)
   max_experience varchar(100)
 
