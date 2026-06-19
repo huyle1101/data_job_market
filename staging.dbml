@@ -38,4 +38,5 @@ Table stg_job_postings {
   industry_category array
   skills array
   skill_category array
+  proficiency_level array
 }
