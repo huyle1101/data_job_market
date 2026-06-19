@@ -28,17 +28,17 @@ Each object MUST have these keys:
 - work_type (string or null): one of "On-site", "Remote", "Hybrid".
   Default to "On-site" if unclear.
 
-- raw_posted_date (string or null): posting date as a clean string.
-- raw_due_date (string or null): application deadline as a clean string.
+- posted_date (string or null): posting date as a clean string.
+- due_date (string or null): application deadline as a clean string.
 
-- raw_min_salary (string or null): minimum salary converted to VND, digits only
+- min_salary (string or null): minimum salary converted to VND, digits only
   (e.g. "12000000"). Convert shorthand like "12 Tr" / "12tr" -> "12000000".
   If it cannot be meaningfully converted to VND, return the cleaned original text.
-- raw_max_salary (string or null): maximum salary, same rule as raw_min_salary.
-- raw_is_salary_negotiable (boolean): true if salary text says "Cạnh tranh" /
+- max_salary (string or null): maximum salary, same rule as min_salary.
+- is_salary_negotiable (boolean): true if salary text says "Cạnh tranh" /
   "Thỏa thuận" / "Negotiable".
-- raw_min_experience (string or null): minimum years of experience required, digits only.
-- raw_max_experience (string or null): maximum years of experience required, digits only.
+- min_experience (string or null): minimum years of experience required, digits only.
+- max_experience (string or null): maximum years of experience required, digits only.
 
 - city_name (string or null): MUST be EXACTLY ONE of these 34 values:
   {city_enum_lines}
@@ -51,15 +51,52 @@ Each object MUST have these keys:
   Use ONE consistent spelling for the same company across all profiles in this batch.
 - company_logo_url (string or null): URL of the company logo image.
 
-- raw_industries (array of strings): standardized English industry names
-  (e.g. "Information Technology", "Banking & Finance", "E-commerce").
-  One canonical English term per industry. Return [] if none found.
+- industries (array of strings): MUST use ONLY the exact leaf industry names from
+  this canonical list (grouped by parent category for reference):
+  Information Technology & Telecommunications:
+    "Software Development", "IT Services & Consulting", "Hardware & Networking",
+    "Telecommunications", "Cybersecurity", "AI & Machine Learning", "Cloud Computing Services"
+  Finance & Banking:
+    "Banking", "Insurance", "Fintech", "Investment & Asset Management",
+    "Accounting & Auditing", "Consumer Finance"
+  Retail & Consumer Goods:
+    "E-commerce", "Supermarkets & Convenience Stores", "Fashion & Apparel Retail",
+    "Consumer Electronics Retail", "FMCG (Fast-Moving Consumer Goods)", "Wholesale Trade"
+  Healthcare & Life Sciences:
+    "Hospitals & Clinics", "Pharmaceuticals", "Medical Devices", "Biotechnology", "Healthcare Services"
+  Manufacturing & Production:
+    "Automotive", "Electronics Manufacturing", "Food & Beverage Production",
+    "Textiles & Garments", "Heavy Machinery & Equipment", "Chemical Manufacturing"
+  Logistics & Supply Chain:
+    "Transportation & Freight", "Warehousing", "Express Delivery (Last-mile)",
+    "Maritime & Aviation", "Supply Chain Management"
+  Education & Training:
+    "Edtech", "K-12 Education", "Higher Education", "Language Centers", "E-learning & Vocational Training"
+  Real Estate & Construction:
+    "Property Development", "Construction & Engineering", "Real Estate Brokerage",
+    "Facility Management", "Architecture & Planning"
+  Media, Entertainment & Marketing:
+    "Digital Marketing & Advertising", "Media & Broadcasting", "Gaming & Esports",
+    "Event Management", "Public Relations (PR)"
+  Business Services & Consulting:
+    "Management Consulting", "HR & Recruitment Services", "Legal Services",
+    "Outsourcing / BPO (Business Process Outsourcing)", "Market Research"
+  Energy, Resources & Utilities:
+    "Oil & Gas", "Renewable Energy", "Utilities (Water, Electricity, Gas)", "Mining & Metals"
+  Hospitality, Travel & Tourism:
+    "Hotels & Resorts", "Travel Agencies & Tour Operators",
+    "Food & Beverage (Restaurants/Cafes)", "Airlines & Aviation"
+  Pick the most specific matching leaf name. Only invent a new value if the industry
+  is genuinely absent from the entire list above. Return [] if none found.
 
-- raw_skills (array of strings): ALL skills mentioned (tools, languages, frameworks,
-  soft skills, certifications). Use the canonical English term for each skill
-  (e.g. always "Python", never "python" / "Python3"). Return [] if none found.
-- skill_category (array of strings, SAME LENGTH and ORDER as raw_skills): classify
-  each skill into EXACTLY ONE of:
+- skills (array of strings): ALL skills mentioned (tools, languages, frameworks,
+  soft skills, certifications). For each skill, return your best canonical English form,
+  correctly capitalized (e.g. source says "python3" -> return "Python"; source says
+  "powerbi" -> return "Power BI"; source says "k8s" -> return "Kubernetes").
+  Return [] if none found.
+
+- skill_category (array of strings, SAME LENGTH and ORDER as skills):
+  classify each skill into EXACTLY ONE of:
 {category_lines}
   Use "Uncategorized / Others" only if nothing else fits.
 
