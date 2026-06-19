@@ -1,5 +1,12 @@
 import os
-os.chdir("f:/data_job_market_repo/shared")
+import sys
+from pathlib import Path
+
+# shared/ is where config.py lives — add it to sys.path so `from config import ...`
+# works regardless of cwd or how the module is imported.
+_SHARED_DIR = Path(__file__).resolve().parent
+sys.path.insert(0, str(_SHARED_DIR))
+
 import re
 import json
 import time
@@ -7,38 +14,36 @@ import difflib
 import unicodedata
 from datetime import datetime, timezone
 from typing import Optional
-from pathlib import Path
 import pandas as pd
 from google import genai
 from google.genai import types
 from dotenv import load_dotenv
-
+from config import CANONICAL_SKILLS, CANONICAL_INDUSTRIES, INDUSTRY_CATEGORY_MAP
 
 # =============================================================================
 # 1. SKILL TAXONOMY
 # =============================================================================
 
-SKILL_CATEGORY_TO_GROUP: dict[str, str] = {
-    "Programming Language":               "Core Data Technical",
-    "Database & Storage":                 "Core Data Technical",
-    "Data Integration & Orchestration":   "Core Data Technical",
-    "BI And Visualization":               "Core Data Technical",
-    "Data Storytelling":                  "Core Data Technical",
-    "Machine Learning, AI & Data Science": "Advanced Analytics & Infrastructure",
-    "Mathematics & Statistics":            "Advanced Analytics & Infrastructure",
-    "Software Engineering Principles":     "Advanced Analytics & Infrastructure",
-    "Cloud Platform":                      "Advanced Analytics & Infrastructure",
-    "DevOps & SysAdmin":                   "Advanced Analytics & Infrastructure",
-    "Data Governance & Management":        "Business & Governance",
-    "Domain Knowledge":                    "Business & Governance",
-    "Soft Skill":                          "Human Skills",
-    "Foreign Language":                    "Human Skills",
-    "Uncategorized / Others":              "Others",
-}
-SKILL_CATEGORY_ENUM: list[str] = list(SKILL_CATEGORY_TO_GROUP.keys())
-SKILL_GROUP_ENUM: list[str] = [
-    "Core Data Technical", "Advanced Analytics & Infrastructure",
-    "Business & Governance", "Human Skills", "Others",
+# Categories the LLM classifies each extracted skill into (1:1, same order, as
+# skills). NOTE: the higher-level "skill_group" rollup that used to sit
+# on top of this has been retired — skill_category is now the only
+# classification level, and it is no longer mapped to anything else.
+SKILL_CATEGORY_ENUM: list[str] = [
+    "Programming Language",
+    "Database & Storage",
+    "Data Integration & Orchestration",
+    "BI And Visualization",
+    "Data Storytelling",
+    "Machine Learning, AI & Data Science",
+    "Mathematics & Statistics",
+    "Software Engineering Principles",
+    "Cloud Platform",
+    "DevOps & SysAdmin",
+    "Data Governance & Management",
+    "Domain Knowledge",
+    "Soft Skill",
+    "Foreign Language",
+    "Uncategorized / Others",
 ]
 
 
@@ -51,56 +56,68 @@ CODE_ONLY_FIELDS: list[str] = [
     "extracted_at", "platform",
 ]
 
-# All columns Gemini is asked to extract.
+# All columns Gemini is asked to extract — every key here is something the LLM
+# directly produces, hence the "_extracted" suffix on each one.
 # NOTE: job_description is intentionally excluded — it comes directly from the
 # source row and is NOT asked back from Gemini (avoids truncation issues).
 GEMINI_FIELDS: list[str] = [
     "is_data_relevant",
     "external_id", "job_url", "title", "benefits",
-    "employment_type", "seniority_level", "education_level", "work_type",
-    "raw_posted_date", "raw_due_date",
-    "raw_min_salary", "raw_max_salary", "raw_is_salary_negotiable",
-    "raw_min_experience", "raw_max_experience",
+    "employment_type", "seniority_level", "education_level",
+    "work_type",
+    "posted_date", "due_date",
+    "min_salary", "max_salary", "is_salary_negotiable",
+    "min_experience", "max_experience",
     "city_name", "region", "company_name", "company_logo_url",
-    "raw_industries", "raw_skills", "skill_category", "skill_group",
+    "industries", "skills", "skill_category",
     "keyword",
 ]
 
 # Final column order for the output DataFrame / Parquet.
+# industry_category is derived entirely in code from industries (via
+# INDUSTRY_CATEGORY_MAP), so it has no "_extracted" suffix — it isn't itself
+# something the LLM produced, just like skill_group never was.
 ALL_OUTPUT_FIELDS: list[str] = [
     "is_data_relevant", "is_job_relevant",
     "extracted_at", "platform", "keyword",
     "external_id", "job_url",
     "title", "job_description", "benefits",
-    "employment_type", "seniority_level", "education_level", "work_type",
-    "raw_posted_date", "raw_due_date",
-    "raw_min_salary", "raw_max_salary", "raw_is_salary_negotiable",
-    "raw_min_experience", "raw_max_experience",
+    "employment_type", "seniority_level", "education_level",
+    "work_type",
+    "posted_date", "due_date",
+    "min_salary", "max_salary", "is_salary_negotiable",
+    "min_experience", "max_experience",
     "city_name", "region", "company_name", "company_logo_url",
-    "raw_industries", "raw_skills", "skill_category", "skill_group",
+    "industries", "industry_category",
+    "skills", "skill_category",
     "error_log",
 ]
 
-# Fields that Gemini must extract (skill_group derived in code, not asked from Gemini).
-EXTRACT_ONLY: list[str] = [f for f in GEMINI_FIELDS if f not in CODE_ONLY_FIELDS + ["skill_group"]]
+# Fields that Gemini must extract (all of GEMINI_FIELDS minus the pure code-only ones).
+EXTRACT_ONLY: list[str] = [f for f in GEMINI_FIELDS if f not in CODE_ONLY_FIELDS]
 
 
 _PROMPT_CACHE: dict[str, str] = {}
+_PROMPTS_DIR = Path(__file__).resolve().parent  # .md files live directly in shared/
 
 def _load_prompt(name: str) -> str:
     if name not in _PROMPT_CACHE:
-        _PROMPT_CACHE[name] = (Path("prompts") / f"{name}.md").read_text(encoding="utf-8")
+        _PROMPT_CACHE[name] = (_PROMPTS_DIR / f"{name}.md").read_text(encoding="utf-8")
     return _PROMPT_CACHE[name]
 
 
 # =============================================================================
 # 3. ENTITY NORMALIZER
 # =============================================================================
+# Still used for company_name only. Skills and industries are no
+# longer routed through this runtime alias-store — they're matched directly
+# against the canonical set/list loaded from config.py (see section 4 below),
+# which gives a real, curated vocabulary instead of an empirically-grown bucket.
 
 class EntityNormalizer:
     def __init__(self, alias_path: Optional[str] = None):
         self.alias_path = alias_path
-        self.canon: dict[str, dict[str, str]] = {"company_name": {}, "skill": {}, "industry": {}}
+        self.canon: dict[str, dict[str, str]] = {"company_name": {}}
         self._load()
 
     def _load(self):
@@ -211,6 +228,10 @@ class GeminiJobExtractor:
         alias_store_path: Optional[str] = None,
         request_delay: float = 2.0,
         check_job_relevance: bool = False,
+        canonical_skills_path: Optional[str] = None,
+        canonical_industries_path: Optional[str] = None,
+        skill_match_threshold: float = 0.8,
+        industry_match_threshold: float = 0.8,
     ):
         self.api_keys = [k for k in api_keys if k]
         if not self.api_keys:
@@ -235,8 +256,41 @@ class GeminiJobExtractor:
         )
 
         self.normalize_entities = normalize_entities
+        # Company names still go through the runtime alias-store normalizer.
         self.normalizer = EntityNormalizer(alias_store_path) if normalize_entities else None
         self.check_job_relevance = check_job_relevance
+
+        # ---- Canonical SKILLS: a set, growable at runtime ----
+        self.canonical_skills: set[str] = set(CANONICAL_SKILLS)
+        self.canonical_skills_path = canonical_skills_path
+        if canonical_skills_path and os.path.exists(canonical_skills_path):
+            with open(canonical_skills_path, encoding="utf-8") as f:
+                extra = json.load(f)
+            self.canonical_skills |= set(extra)
+        self._skill_key_to_canonical: dict[str, str] = {
+            EntityNormalizer._key(s): s for s in self.canonical_skills
+        }
+        self.skill_match_threshold = skill_match_threshold
+
+        # ---- Canonical INDUSTRIES: a list, growable at runtime ----
+        self.canonical_industries: list[str] = list(CANONICAL_INDUSTRIES)
+        self.canonical_industries_path = canonical_industries_path
+        if canonical_industries_path and os.path.exists(canonical_industries_path):
+            with open(canonical_industries_path, encoding="utf-8") as f:
+                extra = json.load(f)
+            existing = {EntityNormalizer._key(i) for i in self.canonical_industries}
+            self.canonical_industries += [i for i in extra if EntityNormalizer._key(i) not in existing]
+        self._industry_key_to_canonical: dict[str, str] = {
+            EntityNormalizer._key(i): i for i in self.canonical_industries
+        }
+        self.industry_match_threshold = industry_match_threshold
+
+        # Leaf industry -> parent industry_category, derived from config.py's grouping.
+        self._industry_key_to_category: dict[str, str] = {
+            EntityNormalizer._key(leaf): category
+            for category, leaves in INDUSTRY_CATEGORY_MAP.items()
+            for leaf in leaves
+        }
 
         print(f"🔑 {len(self.api_keys)} API key(s) | 🧠 {len(self.model_list)} model(s): {self.model_list}")
 
@@ -289,7 +343,7 @@ class GeminiJobExtractor:
         """
         # Only send raw source columns — skip anything that is an output field
         skip_cols = set(GEMINI_FIELDS) | set(CODE_ONLY_FIELDS) | {
-            "is_job_relevant", "error_log", "skill_group",
+            "is_job_relevant", "error_log", "industry_category",
         }
         lines = []
         for col, val in row.items():
@@ -319,7 +373,7 @@ class GeminiJobExtractor:
     announcement. When in doubt, lean FALSE.
     """
 
-        return _load_prompt("relevance").format(
+        return _load_prompt("relevance_prompt").format(
             n=len(profiles),
             job_relevance_key=job_relevance_key,
             job_relevance_rules=job_relevance_rules,
@@ -327,7 +381,10 @@ class GeminiJobExtractor:
         )
 
     def check_relevance_batch(self, profiles: list[dict]) -> list[dict]:
-        fallback = [{"is_data_relevant": True, "is_job_relevant": True} for _ in profiles]
+        fallback = [
+            {"is_data_relevant": True, "is_job_relevant": True}
+            for _ in profiles
+        ]
         prompt = self._build_relevance_prompt(profiles)
         attempt = 0
         while attempt < self.max_retries:
@@ -380,12 +437,94 @@ class GeminiJobExtractor:
         return fallback
 
     # -------------------------------------------------------------------
+    # Canonical matching — skills & industries
+    # -------------------------------------------------------------------
+    @staticmethod
+    def _best_fuzzy_match(key: str, key_to_canonical: dict[str, str], threshold: float) -> Optional[str]:
+        """Fuzzy-match `key` against an existing canonical key->name map.
+        Returns the canonical name on a high-confidence match, else None."""
+        best_key, best_score = None, 0.0
+        for existing_key in key_to_canonical:
+            score = difflib.SequenceMatcher(None, key, existing_key).ratio()
+            if score > best_score:
+                best_key, best_score = existing_key, score
+        if best_key and best_score >= threshold:
+            return key_to_canonical[best_key]
+        return None
+
+    def _map_skill(self, skill: str) -> str:
+        """Map an LLM-extracted skill string onto the canonical skill set.
+
+        Exact match (after normalization) first, then fuzzy match to catch
+        typos and minor variants ("pyhton" -> "Python"). If nothing matches
+        well enough, the skill is genuinely new: keep the LLM's own wording
+        and grow the canonical set with it so future occurrences match
+        exactly.
+        """
+        if not skill or not str(skill).strip():
+            return skill
+        skill = str(skill).strip()
+        key = EntityNormalizer._key(skill)
+        if not key:
+            return skill
+
+        if key in self._skill_key_to_canonical:
+            return self._skill_key_to_canonical[key]
+
+        match = self._best_fuzzy_match(key, self._skill_key_to_canonical, self.skill_match_threshold)
+        if match:
+            return match
+
+        # Not in the canonical set — extract it fresh and grow the set.
+        self.canonical_skills.add(skill)
+        self._skill_key_to_canonical[key] = skill
+        return skill
+
+    def _map_industry(self, industry: str) -> str:
+        """Same idea as _map_skill, but against the canonical industries list."""
+        if not industry or not str(industry).strip():
+            return industry
+        industry = str(industry).strip()
+        key = EntityNormalizer._key(industry)
+        if not key:
+            return industry
+
+        if key in self._industry_key_to_canonical:
+            return self._industry_key_to_canonical[key]
+
+        match = self._best_fuzzy_match(key, self._industry_key_to_canonical, self.industry_match_threshold)
+        if match:
+            return match
+
+        # Not in the canonical list — extract it fresh and grow the list.
+        self.canonical_industries.append(industry)
+        self._industry_key_to_canonical[key] = industry
+        return industry
+
+    def _industry_category_for(self, industry: Optional[str]) -> Optional[str]:
+        """Look up the parent industry_category for an (already-mapped) industry.
+        Returns None for freshly-extracted industries that aren't in any of the
+        12 known parent categories yet."""
+        if not industry:
+            return None
+        return self._industry_key_to_category.get(EntityNormalizer._key(industry))
+
+    def _save_canonical_lists(self):
+        """Persist newly discovered skills/industries back to disk."""
+        if self.canonical_skills_path:
+            os.makedirs(os.path.dirname(self.canonical_skills_path) or ".", exist_ok=True)
+            with open(self.canonical_skills_path, "w", encoding="utf-8") as f:
+                json.dump(sorted(self.canonical_skills), f, ensure_ascii=False, indent=2)
+        if self.canonical_industries_path:
+            os.makedirs(os.path.dirname(self.canonical_industries_path) or ".", exist_ok=True)
+            with open(self.canonical_industries_path, "w", encoding="utf-8") as f:
+                json.dump(self.canonical_industries, f, ensure_ascii=False, indent=2)
+
+    # -------------------------------------------------------------------
     # STEP 2 — Full extraction
     # -------------------------------------------------------------------
     def _build_batch_prompt(self, profiles: list[dict]) -> str:
-        category_lines = "\n".join(
-            f'  - "{cat}"  -> group: "{grp}"' for cat, grp in SKILL_CATEGORY_TO_GROUP.items()
-        )
+        category_lines = "\n".join(f'  - "{cat}"' for cat in SKILL_CATEGORY_ENUM)
         city_enum_lines = ", ".join(f'"{c}"' for c in CITY_NAME_ENUM)
         blocks = "\n".join(f"=== PROFILE_{i} ===\n{p['raw_text']}" for i, p in enumerate(profiles))
 
@@ -403,14 +542,6 @@ class GeminiJobExtractor:
             result["company_name"] = self.normalizer.resolve(
                 "company_name", result["company_name"], threshold=0.88
             )
-        if result.get("raw_skills"):
-            result["raw_skills"] = [
-                self.normalizer.resolve("skill", s, threshold=0.92) for s in result["raw_skills"]
-            ]
-        if result.get("raw_industries"):
-            result["raw_industries"] = [
-                self.normalizer.resolve("industry", s, threshold=0.90) for s in result["raw_industries"]
-            ]
         return result
 
     def process_batch(self, profiles: list[dict]) -> list[dict]:
@@ -435,6 +566,9 @@ class GeminiJobExtractor:
                     raise ValueError(f"Expected {len(profiles)} items, got {len(parsed)}")
 
                 results = []
+                before_skills = set(self.canonical_skills)
+                before_industries = list(self.canonical_industries)
+
                 for item in parsed:
                     clean = empty_result()
                     for key in item:
@@ -442,16 +576,25 @@ class GeminiJobExtractor:
                             clean[key] = item[key]
                     clean["error_log"] = None
 
-                    # Keep raw_skills / skill_category aligned 1:1
-                    skills = clean.get("raw_skills") or []
+                    # ---- Skills: fuzzy-map each extracted skill onto the canonical set ----
+                    skills = clean.get("skills") or []
+                    mapped_skills = [self._map_skill(s) for s in skills]
+                    clean["skills"] = mapped_skills
+
+                    # Keep skills / skill_category aligned 1:1
                     categories = clean.get("skill_category") or []
-                    if len(categories) != len(skills):
-                        categories = (categories + ["Uncategorized / Others"] * len(skills))[:len(skills)]
+                    if len(categories) != len(mapped_skills):
+                        categories = (
+                            categories + ["Uncategorized / Others"] * len(mapped_skills)
+                        )[:len(mapped_skills)]
                         clean["skill_category"] = categories
 
-                    # Derive skill_group from skill_category
-                    clean["skill_group"] = [
-                        SKILL_CATEGORY_TO_GROUP.get(c, "Others") for c in categories
+                    # ---- Industries: fuzzy-map, then derive industry_category ----
+                    industries = clean.get("industries") or []
+                    mapped_industries = [self._map_industry(i) for i in industries]
+                    clean["industries"] = mapped_industries
+                    clean["industry_category"] = [
+                        self._industry_category_for(i) for i in mapped_industries
                     ]
 
                     # Force city_name into the closed 34-province enum
@@ -461,6 +604,20 @@ class GeminiJobExtractor:
 
                 if self.normalize_entities:
                     results = [self._normalize_result(r) for r in results]
+
+                new_skills_this_batch = sorted(self.canonical_skills - before_skills)
+                new_industries_this_batch = [
+                    i for i in self.canonical_industries if i not in before_industries
+                ]
+
+                if new_skills_this_batch or new_industries_this_batch:
+                    if new_skills_this_batch:
+                        print(f"    📚 {len(new_skills_this_batch)} new skill(s) added to canonical set: "
+                              f"{new_skills_this_batch[:5]}{'...' if len(new_skills_this_batch) > 5 else ''}")
+                    if new_industries_this_batch:
+                        print(f"    📚 {len(new_industries_this_batch)} new industry(ies) added to canonical list: "
+                              f"{new_industries_this_batch[:5]}{'...' if len(new_industries_this_batch) > 5 else ''}")
+                    self._save_canonical_lists()
 
                 return results
 
@@ -580,7 +737,9 @@ class GeminiJobExtractor:
                 for profile, flag in zip(profiles_rel, flags):
                     idx = profile["idx"]
                     job_relevance_map[idx] = flag["is_job_relevant"]
-                    relevance_map[idx] = flag["is_job_relevant"] and flag["is_data_relevant"]
+                    relevance_map[idx] = (
+                        flag["is_job_relevant"] and flag["is_data_relevant"]
+                    )
 
             relevant_indices = [i for i in todo_indices if relevance_map.get(i, True)]
             skipped = len(todo_indices) - len(relevant_indices)
@@ -634,6 +793,10 @@ class GeminiJobExtractor:
                         elif pd.notna(df.at[idx, "error_log"]):
                             df.at[idx, "error_log"] = None
                     else:
+                        # Ensure column dtype can hold the value (e.g. string into
+                        # float64 column, or list into any non-object column).
+                        if df[field].dtype != object:
+                            df[field] = df[field].astype(object)
                         df.at[idx, field] = value
 
             # 8. Save checkpoint
