@@ -67,6 +67,7 @@ Table date {
 Table skills {
   skill_id integer [pk, increment]
   skill_name varchar(100) [unique, not null]
+  // preload canonical skill list
   
   skill_category enum
     // [Core Data Technical]
@@ -93,13 +94,6 @@ Table skills {
 
     // [Others]
     //   - Uncategorized / Others'
-  
-  skill_group enum
-    // - Core Data Technical
-    // - Advanced Analytics & Infrastructure
-    // - Business & Governance
-    // - Human Skills
-    // - Others
   
 }
 
