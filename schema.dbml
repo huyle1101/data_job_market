@@ -108,12 +108,13 @@ Table bridge_job_skill {
   id int [pk]
   job_id char(14)
   skill_id int
-  proficiency_level enum //("Basic", "Intermediate", "Advanced", "Expert", "Not Mentioned", "Not Required")
+  proficiency_level enum //("Basic", "Intermediate", "Advanced", "Expert", "Not Mentioned", "Nice to have")
   // Basic = <1 năm 
   // Intermediate = 1-3 năm
   // Advanced= 3-5 năm
   // Expert = >5 năm
-  // Không đề cập = chỉ liệt kê tên kỹ năng 
+  // Not mentioned = chỉ liệt kê tên kỹ năng 
+  // Nice to have 
   // UniqueConstraint(fields=['job', 'skill']) trong Django
 }
 
