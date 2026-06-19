@@ -36,7 +36,14 @@ table platform{
 
 table industry{
   industry_id int [pk]
-  industry_name varchar(100)
+  industry_name varchar(100) // pre-load using canonical industry
+
+  industry_category varchar(100s)
+  /*
+Information Technology & Telecommunications; Finance & Banking; Retail & Consumer Goods; Healthcare & Life Sciences; Manufacturing & Production; Logistics & Supply Chain; 
+Education & Training; Real Estate & Construction; Media, Entertainment & Marketing; Business Services & Consulting; Energy, Resources & Utilities; Hospitality, Travel & Tourism.
+  */
+
 }
 
 Table company {
