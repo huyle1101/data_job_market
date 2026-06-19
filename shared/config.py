@@ -147,3 +147,54 @@ CANONICAL_SKILLS = [
     "Supply Chain Analytics", "Healthcare Analytics", "Customer Segmentation", 
     "Churn Prediction", "LTV Calculation", "CAC Calculation"
 ]
+
+
+
+CANONICAL_INDUSTRIES = [
+    # Information Technology & Telecommunications
+    "Software Development", "IT Services & Consulting", "Hardware & Networking", 
+    "Telecommunications", "Cybersecurity", "AI & Machine Learning", "Cloud Computing Services",
+    
+    # Finance & Banking
+    "Banking", "Insurance", "Fintech", "Investment & Asset Management", 
+    "Accounting & Auditing", "Consumer Finance",
+    
+    # Retail & Consumer Goods
+    "E-commerce", "Supermarkets & Convenience Stores", "Fashion & Apparel Retail", 
+    "Consumer Electronics Retail", "FMCG (Fast-Moving Consumer Goods)", "Wholesale Trade",
+    
+    # Healthcare & Life Sciences
+    "Hospitals & Clinics", "Pharmaceuticals", "Medical Devices", 
+    "Biotechnology", "Healthcare Services",
+    
+    # Manufacturing & Production
+    "Automotive", "Electronics Manufacturing", "Food & Beverage Production", 
+    "Textiles & Garments", "Heavy Machinery & Equipment", "Chemical Manufacturing",
+    
+    # Logistics & Supply Chain
+    "Transportation & Freight", "Warehousing", "Express Delivery (Last-mile)", 
+    "Maritime & Aviation", "Supply Chain Management",
+    
+    # Education & Training
+    "Edtech", "K-12 Education", "Higher Education", 
+    "Language Centers", "E-learning & Vocational Training",
+    
+    # Real Estate & Construction
+    "Property Development", "Construction & Engineering", "Real Estate Brokerage", 
+    "Facility Management", "Architecture & Planning",
+    
+    # Media, Entertainment & Marketing
+    "Digital Marketing & Advertising", "Media & Broadcasting", "Gaming & Esports", 
+    "Event Management", "Public Relations (PR)",
+    
+    # Business Services & Consulting
+    "Management Consulting", "HR & Recruitment Services", "Legal Services", 
+    "Outsourcing / BPO (Business Process Outsourcing)", "Market Research",
+    
+    # Energy, Resources & Utilities
+    "Oil & Gas", "Renewable Energy", "Utilities (Water, Electricity, Gas)", "Mining & Metals",
+    
+    # Hospitality, Travel & Tourism
+    "Hotels & Resorts", "Travel Agencies & Tour Operators", 
+    "Food & Beverage (Restaurants/Cafes)", "Airlines & Aviation"
+]
