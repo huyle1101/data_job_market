@@ -1,4 +1,5 @@
 import os
+os.chdir("f:/data_job_market_repo/shared")
 import re
 import json
 import time
@@ -6,7 +7,7 @@ import difflib
 import unicodedata
 from datetime import datetime, timezone
 from typing import Optional
-
+from pathlib import Path
 import pandas as pd
 from google import genai
 from google.genai import types
@@ -82,6 +83,14 @@ ALL_OUTPUT_FIELDS: list[str] = [
 
 # Fields that Gemini must extract (skill_group derived in code, not asked from Gemini).
 EXTRACT_ONLY: list[str] = [f for f in GEMINI_FIELDS if f not in CODE_ONLY_FIELDS + ["skill_group"]]
+
+
+_PROMPT_CACHE: dict[str, str] = {}
+
+def _load_prompt(name: str) -> str:
+    if name not in _PROMPT_CACHE:
+        _PROMPT_CACHE[name] = (Path("prompts") / f"{name}.md").read_text(encoding="utf-8")
+    return _PROMPT_CACHE[name]
 
 
 # =============================================================================
@@ -294,48 +303,28 @@ class GeminiJobExtractor:
     # STEP 1 — Relevance check
     # -------------------------------------------------------------------
     def _build_relevance_prompt(self, profiles: list[dict]) -> str:
-        blocks = []
-        for i, p in enumerate(profiles):
-            blocks.append(
-                f"=== PROFILE_{i} ===\n"
-                f"{p['raw_text']}"
-            )
+        blocks = "\n".join(f"=== PROFILE_{i} ===\n{p['raw_text']}" for i, p in enumerate(profiles))
 
         job_relevance_key = ""
         job_relevance_rules = ""
         if self.check_job_relevance:
             job_relevance_key = "- is_job_relevant (boolean)\n"
             job_relevance_rules = """
-is_job_relevant: true ONLY if this post is an ACTUAL recruitment post — a company
-or recruiter directly announcing one or more specific open position(s) they are
-hiring for (job title, requirements, how to apply, etc.).
-FALSE for: questions/discussions about interview experience, asking for advice or
-opinions, course/webinar/scholarship/exchange-program promotions, comment-style
-chit-chat, someone asking to be referred, or anything that is not a direct hiring
-announcement. When in doubt, lean FALSE.
-"""
+    is_job_relevant: true ONLY if this post is an ACTUAL recruitment post — a company
+    or recruiter directly announcing one or more specific open position(s) they are
+    hiring for (job title, requirements, how to apply, etc.).
+    FALSE for: questions/discussions about interview experience, asking for advice or
+    opinions, course/webinar/scholarship/exchange-program promotions, comment-style
+    chit-chat, someone asking to be referred, or anything that is not a direct hiring
+    announcement. When in doubt, lean FALSE.
+    """
 
-        return f"""You are classifying job postings.
-Below are {len(profiles)} job postings separated by "=== PROFILE_N ===".
-
-For EACH profile, decide if the role's PRIMARY function is data-focused.
-Return EXACTLY ONE JSON array of {len(profiles)} objects, each with these keys:
-{job_relevance_key}- is_data_relevant (boolean)
-{job_relevance_rules}
-is_data_relevant — TRUE: Data Engineer, Data Analyst, Data Scientist, BI Developer,
-      ETL Developer, Analytics Engineer, ML Engineer, Database Administrator, Data
-      Architect, Data Warehouse, Business Intelligence, AI/ML roles with heavy data work.
-is_data_relevant — FALSE: Backend Developer, Frontend Developer, DevOps, QA,
-       Marketing, Sales, Product Manager, HR, Finance — even if they occasionally
-       use data tools.
-When in doubt, lean FALSE.
-
-Rules:
-- Return raw JSON array only, no markdown.
-- Order must match PROFILE_0, PROFILE_1, etc.
-
-{''.join(chr(10) + b for b in blocks)}
-"""
+        return _load_prompt("relevance").format(
+            n=len(profiles),
+            job_relevance_key=job_relevance_key,
+            job_relevance_rules=job_relevance_rules,
+            profiles=blocks,
+        )
 
     def check_relevance_batch(self, profiles: list[dict]) -> list[dict]:
         fallback = [{"is_data_relevant": True, "is_job_relevant": True} for _ in profiles]
@@ -398,87 +387,14 @@ Rules:
             f'  - "{cat}"  -> group: "{grp}"' for cat, grp in SKILL_CATEGORY_TO_GROUP.items()
         )
         city_enum_lines = ", ".join(f'"{c}"' for c in CITY_NAME_ENUM)
+        blocks = "\n".join(f"=== PROFILE_{i} ===\n{p['raw_text']}" for i, p in enumerate(profiles))
 
-        blocks = []
-        for i, p in enumerate(profiles):
-            blocks.append(f"=== PROFILE_{i} ===\n{p['raw_text']}")
-
-        return f"""You are a Data Engineer populating a job-postings Data Warehouse.
-Below are {len(profiles)} raw job postings separated by "=== PROFILE_N ===".
-Each profile contains all available columns from the source data as key: value pairs.
-
-Extract and return EXACTLY ONE JSON array of {len(profiles)} objects.
-Each object MUST have these keys:
-
-- is_data_relevant (boolean): true if the role's PRIMARY function is data-focused.
-  TRUE: Data Engineer, Data Analyst, Data Scientist, BI Developer, ETL Developer,
-  Analytics Engineer, ML Engineer, DBA, Data Architect, Data Platform, Data Warehouse,
-  Business Intelligence, AI/ML roles with heavy data work.
-  FALSE: Backend Developer, Frontend Developer, DevOps, QA, Marketing, Sales,
-  Product Manager, HR, Finance — even if they occasionally use data tools.
-  When in doubt, lean FALSE.
-
-- external_id (string or null): unique identifier for this job posting.
-- job_url (string or null): direct URL to the job posting.
-
-- title (string or null): job title, in the original language.
-- benefits (string or null): benefits/perks text, in the original language.
-
-- employment_type (string or null): one of "Full-time", "Part-time", "Contract",
-  "Internship", "Freelance".
-- seniority_level (string or null): one of "Intern", "Entry Level", "Junior",
-  "Mid Level", "Senior", "Lead", "Manager", "Director", "Executive".
-- education_level (string or null): one of "High School", "Associate Degree",
-  "Bachelor's Degree", "Master's Degree", "Doctorate", "Not Required".
-- work_type (string or null): one of "On-site", "Remote", "Hybrid".
-  Default to "On-site" if unclear.
-
-- raw_posted_date (string or null): posting date as a clean string.
-- raw_due_date (string or null): application deadline as a clean string.
-
-- raw_min_salary (string or null): minimum salary converted to VND, digits only
-  (e.g. "12000000"). Convert shorthand like "12 Tr" / "12tr" -> "12000000".
-  If it cannot be meaningfully converted to VND, return the cleaned original text.
-- raw_max_salary (string or null): maximum salary, same rule as raw_min_salary.
-- raw_is_salary_negotiable (boolean): true if salary text says "Cạnh tranh" /
-  "Thỏa thuận" / "Negotiable".
-- raw_min_experience (string or null): minimum years of experience required, digits only.
-- raw_max_experience (string or null): maximum years of experience required, digits only.
-
-- city_name (string or null): MUST be EXACTLY ONE of these 34 values:
-  {city_enum_lines}
-  Map old/merged province names and major cities to the correct new province.
-  Return null if you cannot determine which of the 34 it is.
-- region (string or null): one of "Northern Vietnam", "Central Vietnam",
-  "Southern Vietnam", inferred from city_name.
-
-- company_name (string or null): official company name, cleaned of marketing fluff.
-  Use ONE consistent spelling for the same company across all profiles in this batch.
-- company_logo_url (string or null): URL of the company logo image.
-
-- raw_industries (array of strings): standardized English industry names
-  (e.g. "Information Technology", "Banking & Finance", "E-commerce").
-  One canonical English term per industry. Return [] if none found.
-
-- raw_skills (array of strings): ALL skills mentioned (tools, languages, frameworks,
-  soft skills, certifications). Use the canonical English term for each skill
-  (e.g. always "Python", never "python" / "Python3"). Return [] if none found.
-- skill_category (array of strings, SAME LENGTH and ORDER as raw_skills): classify
-  each skill into EXACTLY ONE of:
-{category_lines}
-  Use "Uncategorized / Others" only if nothing else fits.
-
-- keyword (string or null): classify the role into EXACTLY ONE of:
-  "DATA_ANALYTICS", "BUSINESS_INTELLIGENCE", "DATA_ENGINEERING", "DATA_ARCHITECT",
-  "DATA_SCIENCE", "MACHINE_LEARNING", "MLOPS", "AI_SPECIALIST".
-
-Rules:
-- If data is missing for a field, use null (or [] for arrays).
-- Do NOT output markdown blocks (no ```json), just the raw JSON array.
-- Order of objects must match PROFILE_0, PROFILE_1, etc.
-
-{''.join(chr(10) + b for b in blocks)}
-"""
+        return _load_prompt("batch_extract").format(
+            n=len(profiles),
+            category_lines=category_lines,
+            city_enum_lines=city_enum_lines,
+            profiles=blocks,
+        )
 
     def _normalize_result(self, result: dict) -> dict:
         if not self.normalizer:
