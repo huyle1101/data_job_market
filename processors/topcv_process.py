@@ -44,9 +44,9 @@ elif "identifier.name" in df.columns:
 keep_rename = {
     "title":                                     "title",
     "description":                               "job_description",
-    "datePosted":                                "posted_date_key",
-    "validThrough":                              "due_date_key",
-    "industry":                                  "industry",
+    "datePosted":                                "posted_date",
+    "validThrough":                              "due_date",
+    "industry":                                  "industries",
     "jobBenefits":                               "benefits",
     "job_url":                                   "job_url",
     "employmentType":                            "employment_type",
@@ -78,8 +78,8 @@ df["job_id"] = df["job_url"].str.extract(r"(\w+)\.html$")
 
 df["job_description"] = df["job_description"].apply(remove_html_tags)
 df["benefits"]        = df["benefits"].apply(remove_html_tags)
-df["posted_date_key"] = df["posted_date_key"].apply(parse_date)
-df["due_date_key"]    = df["due_date_key"].apply(parse_date)
+df["posted_date"] = df["posted_date"].apply(parse_date)
+df["due_date"]    = df["due_date"].apply(parse_date)
 
 # df.to_parquet(output_file, index=False)
 
