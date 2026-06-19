@@ -51,54 +51,43 @@ Each object MUST have these keys:
   Use ONE consistent spelling for the same company across all profiles in this batch.
 - company_logo_url (string or null): URL of the company logo image.
 
-- industries (array of strings): MUST use ONLY the exact leaf industry names from
-  this canonical list (grouped by parent category for reference):
-  Information Technology & Telecommunications:
-    "Software Development", "IT Services & Consulting", "Hardware & Networking",
-    "Telecommunications", "Cybersecurity", "AI & Machine Learning", "Cloud Computing Services"
-  Finance & Banking:
-    "Banking", "Insurance", "Fintech", "Investment & Asset Management",
-    "Accounting & Auditing", "Consumer Finance"
-  Retail & Consumer Goods:
-    "E-commerce", "Supermarkets & Convenience Stores", "Fashion & Apparel Retail",
-    "Consumer Electronics Retail", "FMCG (Fast-Moving Consumer Goods)", "Wholesale Trade"
-  Healthcare & Life Sciences:
-    "Hospitals & Clinics", "Pharmaceuticals", "Medical Devices", "Biotechnology", "Healthcare Services"
-  Manufacturing & Production:
-    "Automotive", "Electronics Manufacturing", "Food & Beverage Production",
-    "Textiles & Garments", "Heavy Machinery & Equipment", "Chemical Manufacturing"
-  Logistics & Supply Chain:
-    "Transportation & Freight", "Warehousing", "Express Delivery (Last-mile)",
-    "Maritime & Aviation", "Supply Chain Management"
-  Education & Training:
-    "Edtech", "K-12 Education", "Higher Education", "Language Centers", "E-learning & Vocational Training"
-  Real Estate & Construction:
-    "Property Development", "Construction & Engineering", "Real Estate Brokerage",
-    "Facility Management", "Architecture & Planning"
-  Media, Entertainment & Marketing:
-    "Digital Marketing & Advertising", "Media & Broadcasting", "Gaming & Esports",
-    "Event Management", "Public Relations (PR)"
-  Business Services & Consulting:
-    "Management Consulting", "HR & Recruitment Services", "Legal Services",
-    "Outsourcing / BPO (Business Process Outsourcing)", "Market Research"
-  Energy, Resources & Utilities:
-    "Oil & Gas", "Renewable Energy", "Utilities (Water, Electricity, Gas)", "Mining & Metals"
-  Hospitality, Travel & Tourism:
-    "Hotels & Resorts", "Travel Agencies & Tour Operators",
-    "Food & Beverage (Restaurants/Cafes)", "Airlines & Aviation"
-  Pick the most specific matching leaf name. Only invent a new value if the industry
-  is genuinely absent from the entire list above. Return [] if none found.
+- industries (array of strings): MUST use ONLY values from this canonical list:
+  {canonical_industries_lines}
+  Pick the most specific matching name. Only use a new value if the industry is
+  genuinely absent from the entire list above. Return [] if none found.
 
 - skills (array of strings): ALL skills mentioned (tools, languages, frameworks,
-  soft skills, certifications). For each skill, return your best canonical English form,
-  correctly capitalized (e.g. source says "python3" -> return "Python"; source says
-  "powerbi" -> return "Power BI"; source says "k8s" -> return "Kubernetes").
+  soft skills, certifications).
+  IMPORTANT — canonical skill list (already known skills, use EXACT spelling/casing):
+  {canonical_skills_lines}
+  Rules:
+  - If the skill is a variant/alias of a name in the list above (e.g. "python3", "py",
+    "Python 3" → "Python"; "powerbi" → "Power BI"; "k8s" → "Kubernetes"), return the
+    EXACT canonical name from the list.
+  - If the skill is genuinely not in the list, return your best canonical English form,
+    correctly capitalized.
   Return [] if none found.
 
 - skill_category (array of strings, SAME LENGTH and ORDER as skills):
   classify each skill into EXACTLY ONE of:
 {category_lines}
   Use "Uncategorized / Others" only if nothing else fits.
+
+- proficiency_level (array of strings, SAME LENGTH and ORDER as skills):
+  for each skill, infer the required proficiency level from context clues in the posting.
+  Use EXACTLY ONE of these values per skill:
+    "Basic"        — explicitly stated as basic/beginner, or <1 year of experience required.
+    "Intermediate" — stated as intermediate, or 1–3 years of experience required.
+    "Advanced"     — stated as advanced/proficient/strong, or 3–5 years of experience required.
+    "Expert"       — stated as expert/mastery/deep expertise, or >5 years of experience required.
+    "Nice to have" — explicitly marked as optional, preferred, or a plus (e.g. "nice to have",
+                     "preferred", "là một lợi thế", "ưu tiên").
+    "Not mentioned" — no proficiency clue found; simply list the skill as-is.
+  Rules:
+  - If a skill appears in a "nice to have" / "preferred" section, use "Nice to have"
+    regardless of any other level indicator in that section.
+  - Infer from years-of-experience requirements when explicit level words are absent.
+  - Default to "Not mentioned" when there is genuinely no signal.
 
 - keyword (string or null): classify the role into EXACTLY ONE of:
   "DATA_ANALYTICS", "BUSINESS_INTELLIGENCE", "DATA_ENGINEERING", "DATA_ARCHITECT",
