@@ -32,14 +32,7 @@ for input_file in input_dir.glob("*.jsonl"):
 
 df = pd.json_normalize(records)
 
-# identifier.name and hiringOrganization.name both map to company_name
-# coalesce: prefer hiringOrganization.name, fall back to identifier.name
-if "hiringOrganization.name" in df.columns and "identifier.name" in df.columns:
-    df["company_name"] = df["hiringOrganization.name"].fillna(df["identifier.name"])
-elif "hiringOrganization.name" in df.columns:
-    df["company_name"] = df["hiringOrganization.name"]
-elif "identifier.name" in df.columns:
-    df["company_name"] = df["identifier.name"]
+df["company_name"] = df["identifier.name"]
 
 keep_rename = {
     "title":                                     "title",
