@@ -32,7 +32,7 @@ for input_file in input_dir.glob("*.jsonl"):
 
 df = pd.json_normalize(records)
 
-df["company_name"] = df["identifier.name"]
+df["company_name"] = df["hiringOrganization.name"]
 
 keep_rename = {
     "title":                                     "title",
@@ -55,15 +55,9 @@ keep_rename = {
     "jobLocation.address.addressRegion":         "city_name",
 }
 
-# company_name was already coalesced above — add it to the final column list
 existing_cols   = {src: dst for src, dst in keep_rename.items() if src in df.columns}
 df = df.rename(columns=existing_cols)
-
-final_cols = list(existing_cols.values()) + (["company_name"] if "company_name" in df.columns else [])
-# deduplicate while preserving order
-seen = set()
-final_cols = [c for c in final_cols if not (c in seen or seen.add(c))]
-
+final_cols = [keep_rename[i] for i in keep_rename.keys()]
 df = df[final_cols]
 
 # extract job id as characters before .html
