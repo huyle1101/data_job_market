@@ -68,6 +68,14 @@ df["benefits"]        = df["benefits"].apply(remove_html_tags)
 df["posted_date"] = df["posted_date"].apply(parse_date)
 df["due_date"]    = df["due_date"].apply(parse_date)
 
+
+FINAL_COL_ORDER = ["title","job_description","posted_date","due_date","industries","benefits","job_url","employment_type","skills","other_information","platform","salary_currency","salary_unit_text","min_salary","max_salary","months_of_experience","company_logo_url","city_name"]
+REMAIN_COLS     = ["title","job_description","posted_date","due_date","benefits","job_url","other_information","platform","salary_currency","salary_unit_text","months_of_experience","company_logo_url"]
+EXTRACT_COLS    = ["job_description","platform","industries","employment_type","skills","min_salary","max_salary","city_name"]
+
+df_remain     = df[REMAIN_COLS].copy()
+df_to_extract = df[EXTRACT_COLS].copy()
+
 # df.to_parquet(output_file, index=False)
 
 # log.info(f"{yesterday}: Flatten {len(df)} JSONL rows to {output_file}")
@@ -75,4 +83,10 @@ df["due_date"]    = df["due_date"].apply(parse_date)
 extractor = GeminiJobExtractor.from_env(platform="topcv")
 df_extracted, status = extractor.run(df=df, output_parquet=str(output_file))
 log.info(f"{yesterday}: Extracted {len(df_extracted)} rows → {output_file}")
+
+df_final = df_remain.join(
+    df_extracted.drop(columns=["job_description","platform"]),
+    how="left"
+)[FINAL_COL_ORDER]
+df_final.to_parquet(output_file)
 print(status)
