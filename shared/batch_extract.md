@@ -136,26 +136,22 @@ Return null if you cannot determine which of the 34 it is.
   Try to match the reference list. If the industry is genuinely not in the list, extract it as a concise, correctly capitalized English phrase (e.g., "Carbon Credit Trading"). 
   Do NOT extract hyper-specific job tasks or long descriptive sentences as industries. Return [] if none found.
 
-- skills (array of strings): Extract only data-relevant/data-focused skills 
-  (tools, languages, frameworks, methodologies, soft skills directly tied to 
-  data work).
-  EXCLUDE: general business/marketing terms, domain knowledge phrases, 
-  campaign/product names, vague buzzwords that are not actionable skills.
-  Reference list for standard names: {canonical_skills_lines}
-  Try to match skills with the reference list above. If a skill is new or not in the list, return your best standard, correctly capitalized English form (e.g., return "Python" instead of "python3"). 
-  Return [] if none found.
-  Example:
-  "
+- skills (array of strings): Extract data-relevant/data-focused skills (tools, languages, frameworks, methodologies, soft skills directly tied to data work) AND relevant industry/domain expertise (Macro-Domains).
+EXCLUDE: campaign/product names, vague buzzwords that are not actionable skills, and non-IT/data physical engineering fields (e.g., HVAC, MEP).
+Reference list for standard names: {canonical_skills_lines}
+Try to match skills and domain knowledge with the reference list above. If a skill is new or not in the list, return your best standard, correctly capitalized English form (e.g., return "Python" instead of "python3"). For industry experience, map specific terms to broad English Macro-Domains (e.g., map "ngân hàng" or "banking" to "Finance & Banking", "thương mại điện tử" to "Retail & E-commerce").
+Return [] if none found.
+Example:
+"
 Vị trí: Data Analyst
-"Chúng tôi đang tìm kiếm một Chuyên viên Phân tích Dữ liệu có khả năng làm việc độc lập và tư duy logic tốt. Yêu cầu ứng viên thành thạo python3 và SQL để truy vấn cơ sở dữ liệu. Có kinh nghiệm xây dựng dashboard bằng PowerBI hoặc tableau là một lợi thế lớn.
+"Chúng tôi đang tìm kiếm một Chuyên viên Phân tích Dữ liệu có khả năng làm việc độc lập và tư duy logic tốt. Yêu cầu ứng viên thành thạo python3 và SQL để truy vấn cơ sở dữ liệu. Có kinh nghiệm phân tích dữ liệu trong mảng thương mại điện tử (E-commerce), xây dựng dashboard bằng PowerBI hoặc tableau là một lợi thế lớn. 
 Về kỹ năng mềm, bạn cần có khả năng Data Storytelling (kể chuyện qua dữ liệu) và Problem Solving (giải quyết vấn đề) sắc bén.
 Ngoài ra, ứng viên cần có kỹ năng Event Planning (tổ chức sự kiện) cho các buổi team building, thành thạo Microsoft Word, Adobe Photoshop để hỗ trợ làm banner khi cần, và có kiến thức cơ bản về HTML/CSS."
-  "
-  Skills u need to extract: [Python, SQL, Power BI, Tableau, Data Storytelling, Problem Solving]
-  Skills u should skip: Event Planning, Microsoft Word, Adobe Photoshop, HTML, CSS
-  Example of skills to SKIP even if they sound data-adjacent:
-  "Campaign Planning", "Market Trends", "Data Features", "Business Strategy",
-  "360 Review", "Digital Marketing", "Brand Awareness"
+"
+Skills u need to extract: ["Python", "SQL", "Retail & E-commerce", "Power BI", "Tableau", "Data Storytelling", "Problem Solving"]
+Skills u should skip: ["Event Planning", "Microsoft Word", "Adobe Photoshop", "HTML", "CSS"]
+Example of skills to SKIP even if they sound data-adjacent:
+"Campaign Planning", "Market Trends", "Data Features", "Business Strategy", "360 Review", "Brand Awareness"
 
 - skill_category (array of strings, SAME LENGTH and ORDER as skills):
   classify each skill into EXACTLY ONE of:
