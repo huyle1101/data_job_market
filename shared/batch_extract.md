@@ -5,54 +5,6 @@ Each profile contains all available columns from the source data as key: value p
 Extract and return EXACTLY ONE JSON array of {n} objects.
 Each object MUST have these keys:
 
-- is_data_relevant (boolean): true if the role's PRIMARY function is data-focused by reading the job_description 
-  True example :
-  "[Tuyển dụng] Chuyên viên Phân tích Dữ liệu (Data Analyst) - Lương lên đến 30M
-
-Mô tả công việc:
-
-Thu thập, xử lý và làm sạch dữ liệu từ nhiều nguồn khác nhau (CRM, ERP, Web Analytics).
-
-Thiết kế và duy trì các hệ thống báo cáo quản trị (Dashboard) trên Power BI để theo dõi các chỉ số kinh doanh (KPIs).
-
-Phân tích hành vi khách hàng, tìm ra các insights và đề xuất chiến lược tối ưu hóa doanh thu.
-
-Phối hợp với team Data Engineering để xây dựng Data Warehouse.
-
-Yêu cầu:
-
-Tối thiểu 2 năm kinh nghiệm ở vị trí Data Analyst hoặc BI Analyst.
-
-Thành thạo truy vấn cơ sở dữ liệu bằng SQL.
-
-Sử dụng tốt Python (Pandas, NumPy) để xử lý dữ liệu.
-
-Tư duy logic tốt, có khả năng kể chuyện bằng dữ liệu (Data Storytelling)."
-
-  False example:
-  "[Góc Tuyển Dụng] Nhân viên Kinh Doanh (Sales Executive) - Đi làm ngay
-
-Mô tả công việc:
-
-Tìm kiếm và mở rộng mạng lưới khách hàng tiềm năng cho các sản phẩm phần mềm của công ty.
-
-Gọi điện tư vấn (Telesales), báo giá và chốt hợp đồng với khách hàng.
-
-Chăm sóc khách hàng cũ, giải quyết các khiếu nại và thắc mắc về dịch vụ.
-
-Nhập liệu thông tin khách hàng và cập nhật tiến độ sales hàng ngày lên hệ thống phần mềm KiotViet.
-
-Yêu cầu:
-
-Tốt nghiệp Cao đẳng/Đại học khối ngành Kinh tế, Quản trị Kinh doanh hoặc liên quan.
-
-Kỹ năng giao tiếp, đàm phán và thuyết phục tốt.
-
-Nhanh nhẹn, chịu được áp lực doanh số.
-
-Sử dụng thành thạo tin học văn phòng cơ bản (Word, Excel, PowerPoint)."
-
-
 - employment_type (string or null): one of "Full-time", "Part-time", "Contract",
   "Internship", "Freelance".
 - seniority_level (string or null): one of "Intern", "Entry Level", "Junior",
@@ -194,29 +146,21 @@ Sử dụng thành thạo tin học văn phòng cơ bản (Word, Excel, PowerPoi
       apply Title Case.
 
   Example:
-    Input: cty tnhh mtv đầu tư phát triển vạn thịnh phát
-    Output: Công ty TNHH MTV Đầu Tư Phát Triển Vạn Thịnh Phát
+    Input: cty tnhh mtv đầu tư và phát triển sen việt
+    Output: Công ty TNHH MTV Đầu Tư và Phát Triển Sen Việt
 
   Apply this same standardized format consistently for the same company across
   all profiles in this batch.
-- company_logo_url (string or null): URL of the company logo image.
 
-- industries (array of strings): MUST use ONLY values from this canonical list:
-  {canonical_industries_lines}
-  Pick the most specific matching name. Only use a new value if the industry is
-  genuinely absent from the entire list above. Return [] if none found.
 
-- skills (array of strings): ALL skills mentioned (tools, languages, frameworks,
-  soft skills, certifications).
-  IMPORTANT — canonical skill list (already known skills, use EXACT spelling/casing):
-  {canonical_skills_lines}
-  Rules:
-  - If the skill is a variant/alias of a name in the list above (e.g. "python3", "py",
-    "Python 3" → "Python"; "powerbi" → "Power BI"; "k8s" → "Kubernetes"), return the
-    EXACT canonical name from the list.
-  - If the skill is genuinely not in the list, return your best canonical English form,
-    correctly capitalized.
-  Return [] if none found.
+
+- industries (array of strings): Extract the industries or fields of operation mentioned. 
+  Reference list for standard names: {canonical_industries_lines}
+  Try to match the reference list. If the industry is genuinely not in the list, extract it as a concise, correctly capitalized English phrase. Return [] if none found.
+
+- skills (array of strings): Extract ALL skills mentioned (tools, languages, frameworks, soft skills, certifications).
+  Reference list for standard names: {canonical_skills_lines}
+  Try to match skills with the reference list above. If a skill is new or not in the list, return your best standard, correctly capitalized English form (e.g., return "Python" instead of "python3"). Return [] if none found.
 
 - skill_category (array of strings, SAME LENGTH and ORDER as skills):
   classify each skill into EXACTLY ONE of:
