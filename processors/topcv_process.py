@@ -81,7 +81,7 @@ df_to_extract = df[EXTRACT_COLS].copy()
 # log.info(f"{yesterday}: Flatten {len(df)} JSONL rows to {output_file}")
 
 extractor = GeminiJobExtractor.from_env(platform="topcv")
-df_extracted, status = extractor.run(df=df, output_parquet=str(output_file))
+df_extracted, status = extractor.run(df=df_to_extract, output_parquet=str(output_file))
 log.info(f"{yesterday}: Extracted {len(df_extracted)} rows → {output_file}")
 
 df_final = df_remain.join(
