@@ -615,7 +615,7 @@ class GeminiJobExtractor:
                     return str(v) if not isinstance(v, str) else v
                 df[col] = df[col].apply(_to_str_or_null)
 
-        df.to_parquet(output_parquet, index=False)
+        # df.to_parquet(output_parquet, index=False)
 
     def run(
         self,
