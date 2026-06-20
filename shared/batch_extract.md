@@ -5,19 +5,53 @@ Each profile contains all available columns from the source data as key: value p
 Extract and return EXACTLY ONE JSON array of {n} objects.
 Each object MUST have these keys:
 
-- is_data_relevant (boolean): true if the role's PRIMARY function is data-focused.
-  TRUE: Data Engineer, Data Analyst, Data Scientist, BI Developer, ETL Developer,
-  Analytics Engineer, ML Engineer, DBA, Data Architect, Data Platform, Data Warehouse,
-  Business Intelligence, AI/ML roles with heavy data work.
-  FALSE: Backend Developer, Frontend Developer, DevOps, QA, Marketing, Sales,
-  Product Manager, HR, Finance — even if they occasionally use data tools.
-  When in doubt, lean FALSE.
+- is_data_relevant (boolean): true if the role's PRIMARY function is data-focused by reading the job_description 
+  True example :
+  "[Tuyển dụng] Chuyên viên Phân tích Dữ liệu (Data Analyst) - Lương lên đến 30M
 
-- external_id (string or null): unique identifier for this job posting.
-- job_url (string or null): direct URL to the job posting.
+Mô tả công việc:
 
-- title (string or null): job title, in the original language.
-- benefits (string or null): benefits/perks text, in the original language.
+Thu thập, xử lý và làm sạch dữ liệu từ nhiều nguồn khác nhau (CRM, ERP, Web Analytics).
+
+Thiết kế và duy trì các hệ thống báo cáo quản trị (Dashboard) trên Power BI để theo dõi các chỉ số kinh doanh (KPIs).
+
+Phân tích hành vi khách hàng, tìm ra các insights và đề xuất chiến lược tối ưu hóa doanh thu.
+
+Phối hợp với team Data Engineering để xây dựng Data Warehouse.
+
+Yêu cầu:
+
+Tối thiểu 2 năm kinh nghiệm ở vị trí Data Analyst hoặc BI Analyst.
+
+Thành thạo truy vấn cơ sở dữ liệu bằng SQL.
+
+Sử dụng tốt Python (Pandas, NumPy) để xử lý dữ liệu.
+
+Tư duy logic tốt, có khả năng kể chuyện bằng dữ liệu (Data Storytelling)."
+
+  False example:
+  "[Góc Tuyển Dụng] Nhân viên Kinh Doanh (Sales Executive) - Đi làm ngay
+
+Mô tả công việc:
+
+Tìm kiếm và mở rộng mạng lưới khách hàng tiềm năng cho các sản phẩm phần mềm của công ty.
+
+Gọi điện tư vấn (Telesales), báo giá và chốt hợp đồng với khách hàng.
+
+Chăm sóc khách hàng cũ, giải quyết các khiếu nại và thắc mắc về dịch vụ.
+
+Nhập liệu thông tin khách hàng và cập nhật tiến độ sales hàng ngày lên hệ thống phần mềm KiotViet.
+
+Yêu cầu:
+
+Tốt nghiệp Cao đẳng/Đại học khối ngành Kinh tế, Quản trị Kinh doanh hoặc liên quan.
+
+Kỹ năng giao tiếp, đàm phán và thuyết phục tốt.
+
+Nhanh nhẹn, chịu được áp lực doanh số.
+
+Sử dụng thành thạo tin học văn phòng cơ bản (Word, Excel, PowerPoint)."
+
 
 - employment_type (string or null): one of "Full-time", "Part-time", "Contract",
   "Internship", "Freelance".
@@ -28,8 +62,6 @@ Each object MUST have these keys:
 - work_type (string or null): one of "On-site", "Remote", "Hybrid".
   Default to "On-site" if unclear.
 
-- posted_date (string or null): posting date as a clean string.
-- due_date (string or null): application deadline as a clean string.
 
 - min_salary (string or null): minimum salary converted to VND, digits only
   (e.g. "12000000"). Convert shorthand like "12 Tr" / "12tr" -> "12000000".
@@ -140,7 +172,8 @@ Each object MUST have these keys:
   into 3 components (Business Type, Industry/Field, Proper Name), then reassemble
   them following these strict rules:
 
-  Rule 1 — Business type (mandatory conversion):
+  Rule 1 — Business type (mandatory conversion): always apply title case, u can use shortened form of some common types
+    For example:
     "Công ty trách nhiệm hữu hạn" -> "Công ty TNHH"
     "Công ty trách nhiệm hữu hạn một thành viên" -> "Công ty TNHH MTV"
     "Công ty cổ phần" or "CTCP" -> "Công ty CP"
@@ -149,6 +182,8 @@ Each object MUST have these keys:
   Rule 2 — Industry / field of operation:
     Apply Title Case (capitalize the first letter of every word/syllable).
     The conjunction "và" ("and") is always lowercase.
+    For example:
+    "đầu tư và phát triển" -> "Đầu Tư và Phát Triển"
 
   Rule 3 — Proper name of the business:
     If it's an ordinary, pronounceable word: apply Title Case
