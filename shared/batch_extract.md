@@ -136,7 +136,11 @@ Return null if you cannot determine which of the 34 it is.
   Try to match the reference list. If the industry is genuinely not in the list, extract it as a concise, correctly capitalized English phrase (e.g., "Carbon Credit Trading"). 
   Do NOT extract hyper-specific job tasks or long descriptive sentences as industries. Return [] if none found.
 
-- skills (array of strings): Extract only data-relevant/data-focused skills mentioned (tools, languages, frameworks, soft skills,.....).
+- skills (array of strings): Extract only data-relevant/data-focused skills 
+  (tools, languages, frameworks, methodologies, soft skills directly tied to 
+  data work).
+  EXCLUDE: general business/marketing terms, domain knowledge phrases, 
+  campaign/product names, vague buzzwords that are not actionable skills.
   Reference list for standard names: {canonical_skills_lines}
   Try to match skills with the reference list above. If a skill is new or not in the list, return your best standard, correctly capitalized English form (e.g., return "Python" instead of "python3"). 
   Return [] if none found.
@@ -149,6 +153,9 @@ Ngoài ra, ứng viên cần có kỹ năng Event Planning (tổ chức sự ki�
   "
   Skills u need to extract: [Python, SQL, Power BI, Tableau, Data Storytelling, Problem Solving]
   Skills u should skip: Event Planning, Microsoft Word, Adobe Photoshop, HTML, CSS
+  Example of skills to SKIP even if they sound data-adjacent:
+  "Campaign Planning", "Market Trends", "Data Features", "Business Strategy",
+  "360 Review", "Digital Marketing", "Brand Awareness"
 
 - skill_category (array of strings, SAME LENGTH and ORDER as skills):
   classify each skill into EXACTLY ONE of:
