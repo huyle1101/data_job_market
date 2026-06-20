@@ -47,8 +47,35 @@ Each object MUST have these keys:
 - region (string or null): one of "Northern Vietnam", "Central Vietnam",
   "Southern Vietnam", inferred from city_name.
 
-- company_name (string or null): official company name, cleaned of marketing fluff.
-  Use ONE consistent spelling for the same company across all profiles in this batch.
+- company_name (string or null): the standardized company name. Task: normalize
+  the company name into ONE consistent format. Mentally split the raw input name
+  into 3 components (Business Type, Industry/Field, Proper Name), then reassemble
+  them following these strict rules:
+
+  Rule 1 — Business type (mandatory conversion):
+    "Công ty trách nhiệm hữu hạn" -> "Công ty TNHH"
+    "Công ty trách nhiệm hữu hạn một thành viên" -> "Công ty TNHH MTV"
+    "Công ty cổ phần" or "CTCP" -> "Công ty CP"
+    "Doanh nghiệp tư nhân" -> "DNTN"
+
+  Rule 2 — Industry / field of operation:
+    Apply Title Case (capitalize the first letter of every word/syllable).
+    The conjunction "và" ("and") is always lowercase.
+
+  Rule 3 — Proper name of the business:
+    If it's an ordinary, pronounceable word: apply Title Case
+      (e.g. Bình Minh, Sao Mai, Vingroup).
+    If it's an abbreviation, a consonant cluster (FPT, VNPT), or a major
+      bank/conglomerate (MB, ACB): write it FULLY UPPERCASE.
+    If it includes a foreign-language element such as Group, Holdings, Trading:
+      apply Title Case.
+
+  Example:
+    Input: cty tnhh mtv đầu tư phát triển vạn thịnh phát
+    Output: Công ty TNHH MTV Đầu Tư Phát Triển Vạn Thịnh Phát
+
+  Apply this same standardized format consistently for the same company across
+  all profiles in this batch.
 - company_logo_url (string or null): URL of the company logo image.
 
 - industries (array of strings): MUST use ONLY values from this canonical list:
