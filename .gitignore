@@ -24,3 +24,5 @@ vnw_extract.py
 logs/
 state/
 facebook_dom/
+industries_taxonomy.json
+skills_taxonomy.json
