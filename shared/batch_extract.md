@@ -136,42 +136,31 @@ Return null if you cannot determine which of the 34 it is.
   Try to match the reference list. If the industry is genuinely not in the list, extract it as a concise, correctly capitalized English phrase (e.g., "Carbon Credit Trading"). 
   Do NOT extract hyper-specific job tasks or long descriptive sentences as industries. Return [] if none found.
 
-- skills (array of strings): Extract data-relevant/data-focused skills (tools, languages,
-  frameworks, methodologies, soft skills directly tied to data work) AND relevant
-  industry/domain expertise.
+- skills (array of strings): Extract data-relevant/data-focused skills (tools, languages, frameworks, methodologies), soft skills (general professional/interpersonal skills — not limited to those tied to data work), foreign languages (spoken/written language requirements, e.g., English, Chinese), AND relevant industry/domain expertise.
 
-  For industry/domain expertise: if detected, do NOT return the specific term — return the
-  literal string "Domain Knowledge" instead, once per DISTINCT industry/domain expertise
-  mentioned (so 3 different ones detected = "Domain Knowledge" appears 3 times in the array).
+For industry/domain expertise: if detected, do NOT return the specific term — return the literal string "Domain Knowledge" instead, once per DISTINCT industry/domain expertise mentioned (so 3 different ones detected = "Domain Knowledge" appears 3 times in the array).
 
-  EXCLUDE: campaign/product names, vague buzzwords that are not actionable skills, and
-  non-IT/data physical engineering fields (e.g., HVAC, MEP).
+For soft skills and foreign languages: return the actual skill/language name (matched against the reference list below), NOT a placeholder — unlike Domain Knowledge, these are not generalized.
 
-  Reference list for standard names: {canonical_skills_lines}
-  Try to match skills with the reference list above first. If a skill is new or not in the
-  list, return your best standard, correctly capitalized English form (e.g., return "Python"
-  instead of "python3").
-  Return [] if none found.
+EXCLUDE: campaign/product names, vague buzzwords/personality traits that are not actionable named skills (e.g., "chăm chỉ", "nhiệt huyết", "proactive"), and non-IT/data physical engineering fields (e.g., HVAC, MEP).
+
+Reference list for standard names: {canonical_skills_lines}
+Try to match skills with the reference list above first. If a skill is new or not in the list, return your best standard, correctly capitalized English form (e.g., return "Python" instead of "python3").
+Return [] if none found.
 
 Example:
 "
 Vị trí: Data Analyst
-"Chúng tôi đang tìm kiếm một Chuyên viên Phân tích Dữ liệu có khả năng làm việc độc lập và
-tư duy logic tốt. Yêu cầu ứng viên thành thạo python3 và SQL để truy vấn cơ sở dữ liệu.
-Có kinh nghiệm phân tích dữ liệu trong mảng thương mại điện tử (E-commerce), xây dựng
-dashboard bằng PowerBI hoặc tableau là một lợi thế lớn. Cần có kiến thức về kế toán
-và bảo hiểm để hỗ trợ team Finance khi cần.
-Về kỹ năng mềm, bạn cần có khả năng Data Storytelling (kể chuyện qua dữ liệu) và
-Problem Solving (giải quyết vấn đề) sắc bén.
-Ngoài ra, ứng viên cần có kỹ năng Event Planning (tổ chức sự kiện) cho các buổi team
-building, thành thạo Microsoft Word, Adobe Photoshop để hỗ trợ làm banner khi cần, và
-có kiến thức cơ bản về HTML/CSS."
-"
-Skills u need to extract: ["Python", "SQL", "Power BI", "Tableau", "Data Storytelling",
-"Problem Solving", "Domain Knowledge", "Domain Knowledge", "Domain Knowledge"]
+"Chúng tôi đang tìm kiếm một Chuyên Viên Phân tích Dữ liệu có khả năng làm việc độc lập và tư duy logic tốt. Yêu cầu ứng viên thành thạo python3 và SQL để truy vấn cơ sở dữ liệu, giao tiếp tốt bằng tiếng Anh, biết thêm tiếng Trung là một lợi thế.
+Có kinh nghiệm phân tích dữ liệu trong mảng thương mại điện tử (E-commerce), xây dựng dashboard bằng PowerBI hoặc tableau là một lợi thế. Có kiến thức về kế toán và bảo hiểm để hỗ trợ team Finance khi cần.
+Về kỹ năng mềm, bạn cần có khả năng Data Storytelling (kể chuyện qua dữ liệu), Problem Solving (giải quyết vấn đề tốt), kỹ năng làm việc nhóm (Teamwork) và giao tiếp (Communication) tốt. Ứng viên chăm chỉ, nhiệt huyết sẽ được ưu tiên.
+Ngoài ra, ứng viên có kỹ năng Event Planning (tổ chức sự kiện) cho các buổi team building, thành thạo Microsoft Word, Adobe Photoshop để hỗ trợ làm banner khi cần, và có kiến thức cơ bản về HTML/CSS."
+
+Skills u need to extract: ["Python", "SQL", "English", "Chinese", "Power BI", "Tableau", "Data Storytelling", "Problem Solving", "Teamwork", "Communication", "Domain Knowledge", "Domain Knowledge", "Domain Knowledge"]
 Skills u should skip: ["Event Planning", "Microsoft Word", "Adobe Photoshop", "HTML", "CSS"]
-Example of skills to SKIP even if they sound data-adjacent:
-"Campaign Planning", "Market Trends", "Data Features", "Business Strategy", "360 Review", "Brand Awareness"
+Example of skills to SKIP even if they sound data-adjacent or like soft skills:
+"Campaign Planning", "Market Trends", "Data Features", "Business Strategy", "360 Review", "Brand Awareness", "chăm chỉ", "nhiệt huyết"
+"
 
 - skill_category (array of strings, SAME LENGTH and ORDER as skills):
   classify each skill into EXACTLY ONE of:
