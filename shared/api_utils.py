@@ -1,9 +1,6 @@
 import os
 import sys
 from pathlib import Path
-
-# shared/ is where config.py lives — add it to sys.path so `from config import ...`
-# works regardless of cwd or how the module is imported.
 _SHARED_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(_SHARED_DIR))
 
@@ -31,18 +28,29 @@ from taxonomy import TaxonomyStore, normalize_key
 ALL_OUTPUT_FIELDS: set[str] = {
     "is_data_relevant", "is_job_relevant",
     "extracted_at", "platform", "keyword",
-    "external_id", "job_url",
-    "title", "job_description", "benefits",
+    "job_description",
     "employment_type", "seniority_level", "education_level",
     "work_type",
-    "posted_date", "due_date",
     "min_salary", "max_salary", "is_salary_negotiable",
     "min_experience", "max_experience",
-    "city_name", "region", "company_name", "company_logo_url",
+    "city_name", "region", "company_name",
     "industries", "industry_category",
     "skills", "skill_category", "proficiency_level",
     "error_log",
 }
+
+
+CITY_NAME_ENUM: list[str] = [
+    "Hanoi", "Hue", "Lai Chau", "Dien Bien", "Son La", "Lang Son", "Quang Ninh",
+    "Thanh Hoa", "Nghe An", "Ha Tinh", "Cao Bang",
+    "Tuyen Quang", "Lao Cai", "Thai Nguyen", "Phu Tho", "Bac Ninh", "Hung Yen",
+    "Hai Phong", "Ninh Binh", "Quang Tri", "Da Nang", "Quang Ngai", "Gia Lai",
+    "Khanh Hoa", "Lam Dong", "Dak Lak",
+    "Ho Chi Minh City", "Dong Nai", "Tay Ninh", "Can Tho", "Vinh Long",
+    "Dong Thap", "Ca Mau", "An Giang",
+]
+
+
 
 
 # =============================================================================
@@ -152,22 +160,6 @@ class EntityNormalizer:
         )
         s = re.sub(r"\s+", " ", s).strip()
         return s
-
-
-# =============================================================================
-# 3b. CITY_NAME ENUM (Vietnam's 34 provinces after the 2025 merger)
-# =============================================================================
-
-CITY_NAME_ENUM: list[str] = [
-    "Hanoi", "Hue", "Lai Chau", "Dien Bien", "Son La", "Lang Son", "Quang Ninh",
-    "Thanh Hoa", "Nghe An", "Ha Tinh", "Cao Bang",
-    "Tuyen Quang", "Lao Cai", "Thai Nguyen", "Phu Tho", "Bac Ninh", "Hung Yen",
-    "Hai Phong", "Ninh Binh", "Quang Tri", "Da Nang", "Quang Ngai", "Gia Lai",
-    "Khanh Hoa", "Lam Dong", "Dak Lak",
-    "Ho Chi Minh City", "Dong Nai", "Tay Ninh", "Can Tho", "Vinh Long",
-    "Dong Thap", "Ca Mau", "An Giang",
-]
-
 
 # =============================================================================
 # 4. MAIN EXTRACTOR
@@ -567,10 +559,9 @@ class GeminiJobExtractor:
     _NUMERIC_COLS = ("min_salary", "max_salary", "min_experience", "max_experience")
     # Columns that must be plain strings (nullable).
     _STRING_COLS = (
-        "external_id", "job_url", "title", "benefits",
         "employment_type", "seniority_level", "education_level", "work_type",
-        "posted_date", "due_date", "is_salary_negotiable",
-        "city_name", "region", "company_name", "company_logo_url",
+        "is_salary_negotiable",
+        "city_name", "region", "company_name",
         "keyword", "platform", "extracted_at", "error_log",
         "is_data_relevant", "is_job_relevant",
     )
