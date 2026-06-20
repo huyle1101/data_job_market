@@ -237,7 +237,11 @@ class GeminiJobExtractor:
             response_mime_type="application/json",
             thinking_config=types.ThinkingConfig(thinking_budget=0),
         )
-
+        self.relevance_config = types.GenerateContentConfig(
+                    temperature=0.1,
+                    response_mime_type="application/json",
+                    thinking_config=types.ThinkingConfig(thinking_budget=3000), 
+                )
         self.check_job_relevance = check_job_relevance
 
         # ---- Skill / industry taxonomy: alias-aware, persisted as JSON ----
@@ -362,7 +366,7 @@ class GeminiJobExtractor:
             try:
                 model = self.model_list[self._model_idx]
                 response = self.client.models.generate_content(
-                    model=model, contents=prompt, config=self.config,
+                    model=model, contents=prompt, config=self.relevance_config,
                 )
                 raw = response.text.strip()
                 match = re.search(r"\[.*\]", raw, re.DOTALL)
