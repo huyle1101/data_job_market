@@ -80,6 +80,43 @@ SKILL_CATEGORY_ENUM: list[str] = [
 ]
 
 
+# -----------------------------------------------------------------------------
+# Job-title / generic-business-buzzword denylist.
+# These are not skills (they're role names or vague outcome/department nouns),
+# but the LLM doesn't reliably honor the prompt's EXCLUDE instruction for them
+# on its own — so this is a code-side safety net, checked BEFORE taxonomy
+# resolve(), so a denylisted term never enters skills_taxonomy.json at all.
+# -----------------------------------------------------------------------------
+_SKILL_DENYLIST_EXACT: set[str] = {
+    # job titles / roles — describe a position, not a skill
+    "bi developer", "product analyst", "data analyst", "data engineer",
+    "data scientist", "business analyst", "project manager", "product manager",
+    "qa engineer",
+    # generic business/department buzzwords — not actionable skills
+    "ux", "brand", "batch data", "ml pipeline", "model performance",
+    "image editing", "customer experience", "customer success",
+    "product development", "business insight", "business planning",
+    "competitor benchmarking", "customer trend analysis", "campaign planning",
+    "market trends", "data features", "business strategy", "360 review",
+    "brand awareness",
+}
+
+# Suffix-based catch-all for role/job-title patterns not already in the exact
+# list above (e.g. "<Anything> Developer/Analyst/Engineer/Manager...").
+_SKILL_DENYLIST_ROLE_SUFFIXES: tuple[str, ...] = (
+    " developer", " analyst", " engineer", " manager", " specialist",
+    " officer", " architect", " designer", " consultant", " coordinator",
+    " scientist",
+)
+
+
+def _is_denylisted_skill(name: str) -> bool:
+    n = re.sub(r"\s+", " ", str(name).strip().lower())
+    if n in _SKILL_DENYLIST_EXACT:
+        return True
+    return any(n.endswith(suf) for suf in _SKILL_DENYLIST_ROLE_SUFFIXES)
+
+
 # =============================================================================
 # 2. OUTPUT SCHEMA (LLM-facing subset)
 # =============================================================================
@@ -457,29 +494,50 @@ class GeminiJobExtractor:
                     # then becomes the stored category going forward). ----
                     skills = clean.get("skills") or []
                     categories = clean.get("skill_category") or []
+                    proficiencies_raw = clean.get("proficiency_level") or []
+
+                    # Pad/truncate skill_category & proficiency_level to match
+                    # skills BEFORE filtering, so each index still refers to the
+                    # same original skill while we filter/resolve below.
                     if len(categories) != len(skills):
                         categories = (
                             categories + ["Uncategorized / Others"] * len(skills)
                         )[:len(skills)]
+                    if len(proficiencies_raw) != len(skills):
+                        proficiencies_raw = (
+                            proficiencies_raw + ["Not mentioned"] * len(skills)
+                        )[:len(skills)]
 
-                    resolved_skills, resolved_categories = [], []
-                    for raw_skill, llm_category in zip(skills, categories):
+                    resolved_skills, resolved_categories, resolved_proficiencies = [], [], []
+                    for raw_skill, llm_category, llm_proficiency in zip(skills, categories, proficiencies_raw):
+                        # 1) Job-title / generic-buzzword denylist — drop entirely.
+                        #    Never enters skills/skill_category/proficiency_level,
+                        #    never touches the taxonomy.
+                        if _is_denylisted_skill(raw_skill):
+                            continue
+
+                        # 2) "Domain Knowledge" là sentinel để count, không phải tên skill thật —
+                        # ép cứng cả 2 phía về cùng giá trị, không qua fuzzy-resolve taxonomy,
+                        # để không phụ thuộc việc LLM giữ 2 mảng (skills/skill_category) đồng bộ đúng.
+                        if (
+                            str(raw_skill).strip().lower() == "domain knowledge"
+                            or str(llm_category).strip().lower() == "domain knowledge"
+                        ):
+                            resolved_skills.append("Domain Knowledge")
+                            resolved_categories.append("Domain Knowledge")
+                            resolved_proficiencies.append("Not mentioned")
+                            continue
+
                         canonical, _is_new, _tier = self.skills.resolve(raw_skill, category_hint=llm_category)
                         self.skills.set_category(canonical, llm_category)  # backfill only if missing
                         stored_category = self.skills.category_of(canonical)
                         resolved_skills.append(canonical)
                         resolved_categories.append(stored_category or llm_category or "Uncategorized / Others")
+                        resolved_proficiencies.append(llm_proficiency or "Not mentioned")
 
                     clean["skills"] = resolved_skills
                     clean["skill_category"] = resolved_categories
-
-
-                    proficiencies = clean.get("proficiency_level") or []
-                    if len(proficiencies) != len(resolved_skills):
-                        proficiencies = (
-                            proficiencies + ["Not mentioned"] * len(resolved_skills)
-                        )[:len(resolved_skills)]
-                        clean["proficiency_level"] = proficiencies
+                    clean["proficiency_level"] = resolved_proficiencies
 
                     # ---- Industries: same resolve() pattern. No per-industry
                     # category comes from the LLM (only a flat `industries` list
