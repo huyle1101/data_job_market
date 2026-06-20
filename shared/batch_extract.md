@@ -154,13 +154,24 @@ Each object MUST have these keys:
 
 
 
-- industries (array of strings): Extract the industries or fields of operation mentioned. 
+- industries (array of strings): Extract the industries or fields of operation mentioned.
   Reference list for standard names: {canonical_industries_lines}
-  Try to match the reference list. If the industry is genuinely not in the list, extract it as a concise, correctly capitalized English phrase. Return [] if none found.
+  Try to match the reference list. If the industry is genuinely not in the list, extract it as a concise, correctly capitalized English phrase (e.g., "Carbon Credit Trading"). 
+  Do NOT extract hyper-specific job tasks or long descriptive sentences as industries. Return [] if none found.
 
-- skills (array of strings): Extract ALL skills mentioned (tools, languages, frameworks, soft skills, certifications).
+- skills (array of strings): Extract only data-relevant/data-focused skills mentioned (tools, languages, frameworks, soft skills,.....).
   Reference list for standard names: {canonical_skills_lines}
-  Try to match skills with the reference list above. If a skill is new or not in the list, return your best standard, correctly capitalized English form (e.g., return "Python" instead of "python3"). Return [] if none found.
+  Try to match skills with the reference list above. If a skill is new or not in the list, return your best standard, correctly capitalized English form (e.g., return "Python" instead of "python3"). 
+  Return [] if none found.
+  Example:
+  "
+Vị trí: Data Analyst
+"Chúng tôi đang tìm kiếm một Chuyên viên Phân tích Dữ liệu có khả năng làm việc độc lập và tư duy logic tốt. Yêu cầu ứng viên thành thạo python3 và SQL để truy vấn cơ sở dữ liệu. Có kinh nghiệm xây dựng dashboard bằng PowerBI hoặc tableau là một lợi thế lớn.
+Về kỹ năng mềm, bạn cần có khả năng Data Storytelling (kể chuyện qua dữ liệu) và Problem Solving (giải quyết vấn đề) sắc bén.
+Ngoài ra, ứng viên cần có kỹ năng Event Planning (tổ chức sự kiện) cho các buổi team building, thành thạo Microsoft Word, Adobe Photoshop để hỗ trợ làm banner khi cần, và có kiến thức cơ bản về HTML/CSS."
+  "
+  Skills u need to extract: [Python, SQL, Power BI, Tableau, Data Storytelling, Problem Solving]
+  Skills u should skip: Event Planning, Microsoft Word, Adobe Photoshop, HTML, CSS
 
 - skill_category (array of strings, SAME LENGTH and ORDER as skills):
   classify each skill into EXACTLY ONE of:
