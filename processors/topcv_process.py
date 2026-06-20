@@ -75,6 +75,7 @@ EXTRACT_COLS    = ["job_description","platform","industries","employment_type","
 
 df_remain     = df[REMAIN_COLS].copy()
 df_to_extract = df[EXTRACT_COLS].copy()
+df_to_extract["skills"] = [[] for _ in range(len(df_to_extract))]
 
 # df.to_parquet(output_file, index=False)
 
