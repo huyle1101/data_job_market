@@ -31,7 +31,7 @@ ALL_OUTPUT_FIELDS: set[str] = {
     "job_description",
     "employment_type", "seniority_level", "education_level",
     "work_type",
-    "min_salary", "max_salary", "is_salary_negotiable",
+    "is_salary_negotiable",
     "min_experience", "max_experience",
     "city_name", "region", "company_name",
     "industries", "industry_category",
@@ -618,7 +618,7 @@ class GeminiJobExtractor:
     _ARRAY_COLS = ("skills", "skill_category", "proficiency_level", "industries", "industry_category")
 
     # Columns that must be numeric floats (nullable) — never bytes/mixed types.
-    _NUMERIC_COLS = ("min_salary", "max_salary", "min_experience", "max_experience")
+    _NUMERIC_COLS = ("min_experience", "max_experience")
     # Columns that must be plain strings (nullable).
     _STRING_COLS = (
         "employment_type", "seniority_level", "education_level", "work_type",
