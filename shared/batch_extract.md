@@ -15,10 +15,19 @@ Each object MUST have these keys:
   Default to "On-site" if unclear.
 
 
-- min_salary (string or null): minimum salary converted to VND, digits only
+- min_salary, max_salary — PLATFORM GATE: each profile includes a "platform:"
+  line. Only extract min_salary and max_salary when that profile's platform
+  value (case-insensitive) is exactly "facebook" or "linkedin". For ANY other
+  platform — or if the platform line is missing — set BOTH min_salary and
+  max_salary to null, even if salary text is clearly visible elsewhere in the
+  posting. This gate applies independently per profile within the same batch
+  (a batch may mix platforms).
+- min_salary (string or null): ONLY applies when the platform gate above
+  passes (facebook / linkedin). Minimum salary converted to VND, digits only
   (e.g. "12000000"). Convert shorthand like "12 Tr" / "12tr" -> "12000000".
   If it cannot be meaningfully converted to VND, return the cleaned original text.
-- max_salary (string or null): maximum salary, same rule as min_salary.
+- max_salary (string or null): ONLY applies when the platform gate above
+  passes (facebook / linkedin). Maximum salary, same rule as min_salary.
 - is_salary_negotiable (boolean): true if salary text says "Cạnh tranh" /
   "Thỏa thuận" / "Negotiable".
 - min_experience (string or null): minimum years of experience required, digits only.
