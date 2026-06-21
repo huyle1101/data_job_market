@@ -209,7 +209,7 @@ class GeminiJobExtractor:
         model_list: list[str],
         platform: str,
         batch_size: int = 10,
-        relevance_batch_size: int = 20,
+        relevance_batch_size: int = 5,
         max_retries: int = 5,
         request_delay: float = 2.0,
         check_job_relevance: bool = False,
@@ -240,7 +240,7 @@ class GeminiJobExtractor:
         self.relevance_config = types.GenerateContentConfig(
                     temperature=0.1,
                     response_mime_type="application/json",
-                    thinking_config=types.ThinkingConfig(thinking_budget=3000), 
+                    thinking_config=types.ThinkingConfig(thinking_budget=2048), 
                 )
         self.check_job_relevance = check_job_relevance
 
