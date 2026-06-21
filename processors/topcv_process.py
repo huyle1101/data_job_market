@@ -86,7 +86,7 @@ df_extracted, status = extractor.run(df=df_to_extract, output_parquet=str(output
 log.info(f"{yesterday}: Extracted {len(df_extracted)} rows → {output_file}")
 
 df_final = df_remain.join(
-    df_extracted.drop(columns=["job_description","platform"]),
+    df_extracted.drop(columns=["job_description","platform","min_salary","max_salary"]),
     how="left"
 )[FINAL_COL_ORDER]
 extractor._save(df_final, str(output_file))
