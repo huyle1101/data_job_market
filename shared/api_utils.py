@@ -31,7 +31,7 @@ ALL_OUTPUT_FIELDS: set[str] = {
     "job_description",
     "employment_type", "seniority_level", "education_level",
     "work_type",
-    "is_salary_negotiable",
+    "is_salary_negotiable", "min_salary", "max_salary",
     "min_experience", "max_experience",
     "city_name", "region", "company_name",
     "industries", "industry_category",
@@ -316,8 +316,13 @@ class GeminiJobExtractor:
         The description column is included as-is so Gemini can read it for
         extraction, but Gemini is NOT asked to return it in the output JSON.
         """
-        # Only send raw source columns — skip anything that is an output field
-        skip_cols = set(GEMINI_FIELDS) | set(CODE_ONLY_FIELDS) | {
+        # Only send raw source columns — skip anything that is an output field.
+        # NOTE: "platform" is deliberately kept OUT of this skip set (unlike the
+        # rest of CODE_ONLY_FIELDS) so each profile block includes a
+        # "platform: <value>" line — the batch_extract prompt's salary
+        # platform-gate rule (min_salary/max_salary only for facebook/linkedin)
+        # depends on the model being able to see it per profile.
+        skip_cols = set(GEMINI_FIELDS) | (set(CODE_ONLY_FIELDS) - {"platform"}) | {
             "is_job_relevant", "error_log", "industry_category"
         }
         lines = []
@@ -622,7 +627,7 @@ class GeminiJobExtractor:
     # Columns that must be plain strings (nullable).
     _STRING_COLS = (
         "employment_type", "seniority_level", "education_level", "work_type",
-        "is_salary_negotiable",
+        "is_salary_negotiable", "min_salary", "max_salary",
         "city_name", "region", "company_name",
         "keyword", "platform", "extracted_at", "error_log",
         "is_data_relevant", "is_job_relevant",
