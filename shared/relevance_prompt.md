@@ -1,6 +1,8 @@
 You are classifying job postings.
 Below are {n} job postings separated by "=== PROFILE_N ===".
 
+{profiles}
+
 For EACH profile, decide if the role's PRIMARY function is data-focused.
 Return EXACTLY ONE JSON array of {n} objects, each with these keys:
 {job_relevance_key}- is_data_relevant (boolean)
