@@ -61,7 +61,7 @@ final_cols = [keep_rename[i] for i in keep_rename.keys()]
 df = df[final_cols]
 
 # extract job id as characters before .html
-df["job_id"] = df["job_url"].str.extract(r"(\w+)\.html$")
+df["external_id"] = df["job_url"].str.extract(r"(\w+)\.html$")
 
 df["job_description"] = df["job_description"].apply(remove_html_tags)
 df["benefits"]        = df["benefits"].apply(remove_html_tags)
@@ -69,25 +69,19 @@ df["posted_date"] = df["posted_date"].apply(parse_date)
 df["due_date"]    = df["due_date"].apply(parse_date)
 
 
-FINAL_COL_ORDER = ["title","job_description","posted_date","due_date","industries","benefits","job_url","employment_type","skills","other_information","platform","salary_currency","salary_unit_text","min_salary","max_salary","months_of_experience","company_logo_url","city_name"]
-REMAIN_COLS     = ["title","job_description","posted_date","due_date","benefits","job_url","other_information","platform","salary_currency","salary_unit_text","months_of_experience","company_logo_url", "min_salary","max_salary"]
+REMAIN_COLS     = ["title","job_description","posted_date","due_date","benefits","job_url","other_information","platform","salary_currency","salary_unit_text","months_of_experience","company_logo_url", "min_salary","max_salary", "external_id"]
 EXTRACT_COLS    = ["job_description","platform","industries","employment_type","skills","city_name"]
 
-df_remain     = df[REMAIN_COLS].copy()
-df_to_extract = df[EXTRACT_COLS].copy()
-df_to_extract["skills"] = [[] for _ in range(len(df_to_extract))]
-
-# df.to_parquet(output_file, index=False)
-
-# log.info(f"{yesterday}: Flatten {len(df)} JSONL rows to {output_file}")
+# "skills" here is the raw source field — wipe it before extraction so Gemini
+# fills it from scratch instead of seeing (and being biased by) the topcv-side value.
+df["skills"] = [[] for _ in range(len(df))]
 
 extractor = GeminiJobExtractor.from_env(platform="topcv")
-df_extracted, status = extractor.run(df=df_to_extract, output_parquet=str(output_file))
-log.info(f"{yesterday}: Extracted {len(df_extracted)} rows → {output_file}")
-
-df_final = df_remain.join(
-    df_extracted.drop(columns=["job_description","platform","min_salary","max_salary"]),
-    how="left"
-)[FINAL_COL_ORDER]
-extractor._save(df_final, str(output_file))
-print(status)
+df_final, status = extractor.run(
+    df=df,
+    output_parquet=str(output_file),
+    remain_cols=REMAIN_COLS,
+    extract_cols=EXTRACT_COLS,
+)
+log.info(f"{yesterday}: Extracted {len(df_final)} rows -> {output_file}")
+log.info(status)
