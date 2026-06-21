@@ -6,7 +6,7 @@ from datetime import date, timedelta
 import os
 import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from shared.processor_utils import remove_html_tags, parse_date
+from shared.processor_utils import remove_html_tags, parse_date, normalize_list_col
 from shared.log_utils import setup_process_log
 from shared.api_utils import GeminiJobExtractor, load_keys_and_models_from_env
 
@@ -89,5 +89,8 @@ df_final = df_remain.join(
     df_extracted.drop(columns=["job_description","platform"]),
     how="left"
 )[FINAL_COL_ORDER]
+df_final["industries"] = df_final["industries"].apply(normalize_list_col)
+df_final["industries"].apply(type).value_counts()
+
 df_final.to_parquet(output_file)
 print(status)
