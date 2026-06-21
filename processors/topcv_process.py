@@ -70,8 +70,8 @@ df["due_date"]    = df["due_date"].apply(parse_date)
 
 
 FINAL_COL_ORDER = ["title","job_description","posted_date","due_date","industries","benefits","job_url","employment_type","skills","other_information","platform","salary_currency","salary_unit_text","min_salary","max_salary","months_of_experience","company_logo_url","city_name"]
-REMAIN_COLS     = ["title","job_description","posted_date","due_date","benefits","job_url","other_information","platform","salary_currency","salary_unit_text","months_of_experience","company_logo_url"]
-EXTRACT_COLS    = ["job_description","platform","industries","employment_type","skills","min_salary","max_salary","city_name"]
+REMAIN_COLS     = ["title","job_description","posted_date","due_date","benefits","job_url","other_information","platform","salary_currency","salary_unit_text","months_of_experience","company_logo_url", "min_salary","max_salary"]
+EXTRACT_COLS    = ["job_description","platform","industries","employment_type","skills","city_name"]
 
 df_remain     = df[REMAIN_COLS].copy()
 df_to_extract = df[EXTRACT_COLS].copy()
