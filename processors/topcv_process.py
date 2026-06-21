@@ -75,6 +75,8 @@ EXTRACT_COLS    = ["job_description","platform","industries","employment_type","
 # "skills" here is the raw source field — wipe it before extraction so Gemini
 # fills it from scratch instead of seeing (and being biased by) the topcv-side value.
 df["skills"] = [[] for _ in range(len(df))]
+df["industries"] = [[] for _ in range(len(df))]
+
 
 extractor = GeminiJobExtractor.from_env(platform="topcv")
 df_final, status = extractor.run(
