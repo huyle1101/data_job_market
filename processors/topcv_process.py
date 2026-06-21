@@ -89,8 +89,5 @@ df_final = df_remain.join(
     df_extracted.drop(columns=["job_description","platform"]),
     how="left"
 )[FINAL_COL_ORDER]
-df_final["industries"] = df_final["industries"].apply(normalize_list_col)
-df_final["industries"].apply(type).value_counts()
-
-df_final.to_parquet(output_file)
+extractor._save(df_final, str(output_file))
 print(status)
