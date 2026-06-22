@@ -169,6 +169,46 @@ def _load_prompt(name: str) -> str:
         _PROMPT_CACHE[name] = (_PROMPTS_DIR / f"{name}.md").read_text(encoding="utf-8")
     return _PROMPT_CACHE[name]
 
+_FIELD_BLOCK_RE = re.compile(
+    r"<!--\s*FIELD:\s*(\w+)\s*-->(.*?)<!--\s*/FIELD\s*-->", re.DOTALL
+)
+
+# Fields that are always requested as one inseparable group (parallel
+# arrays) — if ANY member of the group is in self._gemini_fields, the
+# whole group's instruction block is included.
+_FIELD_GROUPS: dict[str, set[str]] = {
+    "skills": {"skills", "skill_category", "proficiency_level"},
+}
+
+_PROMPT_PARTS_CACHE: dict[str, tuple[str, dict[str, str], str]] = {}
+
+def _load_prompt_parts(name: str) -> tuple[str, dict[str, str], str]:
+    """Parse a field-templated .md into (header, {field: block_text}, footer).
+    <!-- FIELD: x --> markers never reach the LLM — they're stripped here,
+    only the text between them does."""
+    if name not in _PROMPT_PARTS_CACHE:
+        raw = _load_prompt(name)
+        matches = list(_FIELD_BLOCK_RE.finditer(raw))
+        if not matches:
+            _PROMPT_PARTS_CACHE[name] = (raw, {}, "")
+        else:
+            blocks = {m.group(1): m.group(2).strip("\n") for m in matches}
+            header = raw[: matches[0].start()].rstrip()
+            footer = raw[matches[-1].end():].lstrip()
+            _PROMPT_PARTS_CACHE[name] = (header, blocks, footer)
+    return _PROMPT_PARTS_CACHE[name]
+
+
+def _select_field_blocks(blocks: dict[str, str], gemini_fields: list[str]) -> list[str]:
+    """Only the field instructions this run actually needs from Gemini —
+    a field sourced from remain_cols for this run never gets its block
+    (and token cost) included, so the prompt grows/shrinks automatically
+    as stg_cols / remain_cols change between pipeline calls."""
+    wanted = set(gemini_fields)
+    return [
+        block for key, block in blocks.items()
+        if wanted & _FIELD_GROUPS.get(key, {key})
+    ]
 
 # =============================================================================
 # 3. ENTITY NORMALIZER
@@ -457,17 +497,17 @@ class GeminiJobExtractor:
         category_lines = "\n".join(f'  - "{cat}"' for cat in SKILL_CATEGORY_ENUM)
         city_enum_lines = ", ".join(f'"{c}"' for c in CITY_NAME_ENUM)
         blocks = "\n".join(f"=== PROFILE_{i} ===\n{p['raw_text']}" for i, p in enumerate(profiles))
-
-        # Inject canonical names so the LLM is *biased* toward already-known
-        # spellings — but unlike before, this is no longer the only thing
-        # standing between us and duplicate sprawl: resolve() (exact-alias ->
-        # fuzzy -> new) is the real safety net now, so the LLM doesn't have to
-        # perfectly recall a 500+ item list every batch.
         canonical_skills_lines = ", ".join(f'"{s}"' for s in self.skills.canonical_names)
         canonical_industries_lines = ", ".join(f'"{i}"' for i in self.industries.canonical_names)
+        keys_list = ", ".join(f'"{f}"' for f in self._gemini_fields)
 
-        return _load_prompt("batch_extract").format(
+        header, field_blocks, footer = _load_prompt_parts("batch_extract")
+        body = "\n\n".join(_select_field_blocks(field_blocks, self._gemini_fields))
+        template = "\n\n".join([header, body, footer])
+
+        return template.format(
             n=len(profiles),
+            keys_list=keys_list,
             category_lines=category_lines,
             city_enum_lines=city_enum_lines,
             canonical_skills_lines=canonical_skills_lines,
