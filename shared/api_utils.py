@@ -439,11 +439,15 @@ class GeminiJobExtractor:
                 response = self.client.models.generate_content(
                     model=model, contents=prompt, config=self.relevance_config,
                 )
-                raw = response.text.strip()
-                match = re.search(r"\[.*\]", raw, re.DOTALL)
-                if not match:
-                    raise ValueError("No JSON array in relevance response.")
-                parsed = json.loads(match.group())
+                raw = (response.text or "").strip()
+                if not raw:
+                    raise ValueError("Empty response from model (hết thinking budget hoặc bị chặn nội dung).")
+
+                start = raw.find("[")
+                if start == -1:
+                    raise ValueError("JSON array not found in response.")
+
+                parsed, _end = json.JSONDecoder().raw_decode(raw, start)
                 if len(parsed) != len(profiles):
                     raise ValueError(f"Expected {len(profiles)} items, got {len(parsed)}")
                 return [
@@ -542,12 +546,15 @@ class GeminiJobExtractor:
                 response = self.client.models.generate_content(
                     model=model, contents=prompt, config=self.config,
                 )
-                raw = response.text.strip()
-                match = re.search(r"\[.*\]", raw, re.DOTALL)
-                if not match:
+                raw = (response.text or "").strip()
+                if not raw:
+                    raise ValueError("Empty response from model (hết thinking budget hoặc bị chặn nội dung).")
+
+                start = raw.find("[")
+                if start == -1:
                     raise ValueError("JSON array not found in response.")
 
-                parsed = json.loads(match.group())
+                parsed, _end = json.JSONDecoder().raw_decode(raw, start)
                 if len(parsed) != len(profiles):
                     raise ValueError(f"Expected {len(profiles)} items, got {len(parsed)}")
 
