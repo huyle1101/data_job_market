@@ -16,9 +16,7 @@ from google.genai import types
 from dotenv import load_dotenv
 from config import INDUSTRY_CATEGORY_MAP
 from taxonomy import TaxonomyStore, normalize_key
-from shared.log_utils import setup_process_log
-log = setup_process_log("topcv") 
-
+from log_utils import setup_process_log
 
 # =============================================================================
 # 0. FINAL OUTPUT SCHEMA (single source of truth for the warehouse table)
@@ -652,7 +650,6 @@ class GeminiJobExtractor:
         "is_salary_negotiable", "min_salary", "max_salary",
         "city_name", "region", "company_name",
         "keyword", "platform", "extracted_at", "error_log",
-        "is_data_relevant", "is_job_relevant",
     )
 
     @staticmethod
@@ -744,6 +741,17 @@ class GeminiJobExtractor:
         if is_resuming:
             df = pd.read_parquet(output_parquet)
             self.log.info(f"Found existing checkpoint at {output_parquet}. Resuming pipeline...")
+            # Self-heal checkpoints written before is_data_relevant/is_job_relevant
+            # were excluded from _STRING_COLS: force them back to plain object
+            # dtype so direct df.at[idx, col] = True/False assignments below
+            # don't hit a strict pandas/pyarrow string-dtype TypeError.
+            for col in ("is_data_relevant", "is_job_relevant"):
+                if col in df.columns:
+                    if df[col].dtype != object:
+                        df[col] = df[col].astype(object)
+                    # Old checkpoints may have "True"/"False" as literal
+                    # strings (from before this fix) — restore real bools.
+                    df[col] = df[col].map(lambda v: {"True": True, "False": False}.get(v, v))
         else:
             if df is not None:
                 self.log.info("Starting fresh from provided DataFrame.")
@@ -795,11 +803,14 @@ class GeminiJobExtractor:
                     df.at[idx, "platform"] = self.platform
 
         # 4. Determine rows to process
-        if is_resuming:
-            todo_indices = df.index[df["error_log"].notna()].tolist()
-        else:
-            processed_mask = df[self._gemini_fields].notna().all(axis=1) & df["error_log"].isna()
-            todo_indices = df.index[~processed_mask].tolist()
+        # if is_resuming:
+        #     todo_indices = df.index[df["error_log"].notna()].tolist()
+        # else:
+        #     processed_mask = df[self._gemini_fields].notna().all(axis=1) & df["error_log"].isna()
+        #     todo_indices = df.index[~processed_mask].tolist()
+        skipped_irrelevant = df["is_data_relevant"] == False
+        fully_processed = df[self._gemini_fields].notna().all(axis=1) & df["error_log"].isna()
+        todo_indices = df.index[~(skipped_irrelevant | fully_processed)].tolist()
 
         if not todo_indices:
             self.log.info("All rows are fully processed. Nothing to do!")
