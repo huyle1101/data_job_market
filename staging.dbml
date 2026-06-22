@@ -34,6 +34,7 @@ Table stg_job_postings {
   city_name varchar(100)
   region varchar(100) 
   company_name varchar(100)
+  external_company_id varchar(100)
   company_logo_url varchar(100)
 
   industries array 
