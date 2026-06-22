@@ -1,6 +1,6 @@
 
 Table job {
-  job_id char(14) [pk, note: "JP_PLATFORMID_int - JP_LKN_100000000"]
+  job_id char(14) [pk, note: "JP_PLATFORMID_int - JPLKN100000000"]
   external_id varchar(100)
   job_url varchar(500)
   title text
@@ -19,7 +19,7 @@ Table job {
   keyword enum // DATA_ANALYTICS, BUSINESS_INTELLIGENCE, DATA_ENGINEERING, DATA_ARCHITECT, DATA_SCIENCE, MACHINE_LEARNING, MLOPS, AI_SPECIALIST
   city_id char(5)
   platform_id char(3)
-  company_id int
+  company_id char(35)
 }
 
 Table job_details {
@@ -47,10 +47,14 @@ Education & Training; Real Estate & Construction; Media, Entertainment & Marketi
 }
 
 Table company {
-  company_id int [pk]
+  company_id char(35) [pk, note: "platform_id (3) + HASH(COALESCE(company_id, LOWER(TRIM(company_name))))"]
+  // only dedup companies within a platform
+  // ITviec, Linkedin, Facebook - company_name
+  // CareerViet, TopCV, VietnamWorks - company_id
   company_name varchar(100)
-  company_logo_url varchar(100)
-  
+  external_company_id varchar(100)
+  company_logo_url varchar(500)
+  platform_id char(3)
 }
 
 Table city {
@@ -135,6 +139,6 @@ Ref: bridge_job_skill.job_id > job.job_id
 Ref: bridge_job_skill.skill_id > skills.skill_id
 Ref: bridge_job_industry.job_id > job.job_id
 Ref: bridge_job_industry.industry_id > industry.industry_id
-
+Ref: company.platform_id > platform.platform_id
 
 
