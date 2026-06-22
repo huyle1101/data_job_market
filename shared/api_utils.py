@@ -439,15 +439,11 @@ class GeminiJobExtractor:
                 response = self.client.models.generate_content(
                     model=model, contents=prompt, config=self.relevance_config,
                 )
-                raw = (response.text or "").strip()
-                if not raw:
-                    raise ValueError("Empty response from model (hết thinking budget hoặc bị chặn nội dung).")
-
-                start = raw.find("[")
-                if start == -1:
-                    raise ValueError("JSON array not found in response.")
-
-                parsed, _end = json.JSONDecoder().raw_decode(raw, start)
+                raw = response.text.strip()
+                match = re.search(r"\[.*\]", raw, re.DOTALL)
+                if not match:
+                    raise ValueError("No JSON array in relevance response.")
+                parsed = json.loads(match.group())
                 if len(parsed) != len(profiles):
                     raise ValueError(f"Expected {len(profiles)} items, got {len(parsed)}")
                 return [
@@ -546,15 +542,12 @@ class GeminiJobExtractor:
                 response = self.client.models.generate_content(
                     model=model, contents=prompt, config=self.config,
                 )
-                raw = (response.text or "").strip()
-                if not raw:
-                    raise ValueError("Empty response from model (hết thinking budget hoặc bị chặn nội dung).")
-
-                start = raw.find("[")
-                if start == -1:
+                raw = response.text.strip()
+                match = re.search(r"\[.*\]", raw, re.DOTALL)
+                if not match:
                     raise ValueError("JSON array not found in response.")
 
-                parsed, _end = json.JSONDecoder().raw_decode(raw, start)
+                parsed = json.loads(match.group())
                 if len(parsed) != len(profiles):
                     raise ValueError(f"Expected {len(profiles)} items, got {len(parsed)}")
 
@@ -830,10 +823,15 @@ class GeminiJobExtractor:
             else:
                 raise ValueError("Provide either an existing output_parquet, an input_json path, or a df.")
 
-            # Notice: stg_cols columns the source data doesn't already have —
-            # these are exactly the columns this run needs to extract.
+            # Notice: stg_cols columns the source data doesn't already have.
+            # This is informational only (which columns are physically absent
+            # from df) — it is NOT the same as "what Gemini will be asked to
+            # extract". That is self._gemini_fields (stg_cols minus remain_cols
+            # minus the static code/derived set), computed above regardless of
+            # whether a column already exists in df with a placeholder value.
             missing_cols = sorted(set(stg_cols) - set(df.columns))
-            self.log.info(f"stg_cols not present in source data, will be extracted: {missing_cols}")
+            self.log.info(f"Columns not yet present in source data: {missing_cols}")
+            self.log.info(f"Gemini will be asked to extract: {self._gemini_fields}")
 
             for col in remain_cols:
                 if col not in df.columns:
