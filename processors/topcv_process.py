@@ -67,9 +67,10 @@ df["job_description"] = df["job_description"].apply(remove_html_tags)
 df["benefits"]        = df["benefits"].apply(remove_html_tags)
 df["posted_date"] = df["posted_date"].apply(parse_date)
 df["due_date"]    = df["due_date"].apply(parse_date)
+df['is_salary_negotiable'] = df['min_salary'].isna() & df['max_salary'].isna()
 
 
-REMAIN_COLS     = ["title","job_description","posted_date","due_date","benefits","job_url","other_information","platform","salary_currency","salary_unit_text","months_of_experience","company_logo_url", "min_salary","max_salary", "external_id"]
+REMAIN_COLS     = ["title","job_description","posted_date","due_date","benefits","job_url","other_information","platform","salary_currency","salary_unit_text","months_of_experience","company_logo_url", "min_salary","max_salary", "external_id", "is_salary_negotiable"]
 EXTRACT_COLS    = ["job_description","platform","industries","employment_type","skills","city_name"]
 
 # "skills" here is the raw source field — wipe it before extraction so Gemini
