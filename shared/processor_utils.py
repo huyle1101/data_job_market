@@ -25,3 +25,30 @@ def normalize_list_col(val):
     if isinstance(val, str):
         return [val]
     return [str(val)]
+
+def city_mapping(city_series):
+
+    city_mapping = {
+        'Hà Nội': 'Hanoi', 'Huế': 'Hue', 'Đà Nẵng': 'Da Nang',
+        'Hải Phòng': 'Hai Phong', 'Hồ Chí Minh': 'Ho Chi Minh City', 'Cần Thơ': 'Can Tho',
+        'Lai Châu': 'Lai Chau', 'Điện Biên': 'Dien Bien', 'Sơn La': 'Son La',
+        'Lạng Sơn': 'Lang Son', 'Quảng Ninh': 'Quang Ninh', 'Thanh Hóa': 'Thanh Hoa',
+        'Nghệ An': 'Nghe An', 'Hà Tĩnh': 'Ha Tinh', 'Cao Bằng': 'Cao Bang',
+        'Tuyên Quang': 'Tuyen Quang', 'Lào Cai': 'Lao Cai', 'Thái Nguyên': 'Thai Nguyen',
+        'Phú Thọ': 'Phu Tho', 'Bắc Ninh': 'Bac Ninh', 'Hưng Yên': 'Hung Yen',
+        'Ninh Bình': 'Ninh Binh', 'Quảng Trị': 'Quang Tri', 'Quảng Ngãi': 'Quang Ngai',
+        'Gia Lai': 'Gia Lai', 'Khánh Hòa': 'Khanh Hoa', 'Lâm Đồng': 'Lam Dong',
+        'Đắk Lắk': 'Dak Lak', 'Đồng Nai': 'Dong Nai', 'Tây Ninh': 'Tay Ninh',
+        'Vĩnh Long': 'Vinh Long', 'Đồng Tháp': 'Dong Thap', 'Cà Mau': 'Ca Mau',
+        'An Giang': 'An Giang'
+    }
+
+    # clean before mapping
+    cleaned_series = city_series.str.replace('Thành phố ', '', regex=False)\
+                                .str.replace('TP ', '', regex=False)\
+                                .str.replace('TP. ', '', regex=False)\
+                                .str.replace('Tỉnh ', '', regex=False)\
+                                .str.strip()
+
+    # return cleaned value in case mapping doesn't work
+    return cleaned_series.map(city_mapping).fillna(cleaned_series)
