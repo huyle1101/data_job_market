@@ -74,8 +74,10 @@ df['city_name'] = city_mapping(df['city_name'])
 REMAIN_COLS     = ["title","job_description","posted_date","due_date","benefits","job_url","other_information","platform","salary_currency","salary_unit_text","months_of_experience","company_logo_url", "min_salary","max_salary", "external_id", "is_salary_negotiable","company_name", "company_external_id"]
 EXTRACT_COLS    = ["job_description","platform","industries","employment_type","city_name"]
 
-# "skills" here is the raw source field — wipe it before extraction so Gemini
-# fills it from scratch instead of seeing (and being biased by) the topcv-side value.
+# "industries" here is the raw source field (TopCV "industry") — wipe it before
+# extraction so Gemini fills it from scratch instead of seeing (and being
+# biased by) the topcv-side value. Note: _has_value([]) is False, so an empty
+# list here is also simply omitted from the row text shown to Gemini anyway.
 df["industries"] = [[] for _ in range(len(df))]
 
 
