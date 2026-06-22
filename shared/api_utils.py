@@ -14,8 +14,7 @@ import pandas as pd
 from google import genai
 from google.genai import types
 from dotenv import load_dotenv
-from config import INDUSTRY_CATEGORY_MAP
-from taxonomy import TaxonomyStore, normalize_key
+from taxonomy import TaxonomyStore
 from log_utils import setup_process_log
 
 # =============================================================================
@@ -87,6 +86,22 @@ SKILL_CATEGORY_ENUM: list[str] = [
 ]
 
 
+INDUSTRY_CATEGORY_ENUM: list[str] = [
+  "Information Technology & Telecommunications",
+  "Finance & Banking",
+  "Retail & Consumer Goods",
+  "Healthcare & Life Sciences",
+  "Manufacturing & Production",
+  "Logistics & Supply Chain",
+  "Education & Training",
+  "Real Estate & Construction",
+  "Media, Entertainment & Marketing",
+  "Business Services & Consulting",
+  "Energy, Resources & Utilities",
+  "Hospitality, Travel & Tourism"
+]
+
+
 # -----------------------------------------------------------------------------
 # Job-title / generic-business-buzzword denylist.
 # These are not skills (they're role names or vague outcome/department nouns),
@@ -140,7 +155,6 @@ CODE_ONLY_FIELDS: list[str] = [
 _NON_GEMINI_FIELDS_STATIC: set[str] = set(CODE_ONLY_FIELDS) | {
     "is_job_relevant",     # only set when check_job_relevance=True (Step 1)
     "job_description",     # comes straight from the source row, not re-asked
-    "industry_category",   # derived in code from `industries` via the taxonomy's stored category
     "error_log",            # set by code on extraction failure
 }
 
@@ -178,6 +192,7 @@ _FIELD_BLOCK_RE = re.compile(
 # whole group's instruction block is included.
 _FIELD_GROUPS: dict[str, set[str]] = {
     "skills": {"skills", "skill_category", "proficiency_level"},
+    "industries": {"industries", "industry_category"},
 }
 
 _PROMPT_PARTS_CACHE: dict[str, tuple[str, dict[str, str], str]] = {}
@@ -323,15 +338,6 @@ class GeminiJobExtractor:
         self.skills = TaxonomyStore(path=self.canonical_skills_path)
         self.industries = TaxonomyStore(path=self.canonical_industries_path)
 
-        # Best-effort category *hint* for a brand-new industry leaf the LLM
-        # proposes — only used at the moment a new industry entry is created
-        # (see process_batch). Not the live source of truth: once an industry
-        # is in industries_taxonomy.json, its own `category` field wins.
-        self._industry_category_hint: dict[str, str] = {
-            normalize_key(leaf): category
-            for category, leaves in INDUSTRY_CATEGORY_MAP.items()
-            for leaf in leaves
-        }
 
         self.log.info(f"{len(self.api_keys)} API key(s) | {len(self.model_list)} model(s): {self.model_list}")
         self.log.info(f"Taxonomy: {len(self.skills)} skills ({self.canonical_skills_path}), "
@@ -495,6 +501,7 @@ class GeminiJobExtractor:
     # -------------------------------------------------------------------
     def _build_batch_prompt(self, profiles: list[dict]) -> str:
         category_lines = "\n".join(f'  - "{cat}"' for cat in SKILL_CATEGORY_ENUM)
+        industry_category_lines = "\n".join(f'  - "{cat}"' for cat in INDUSTRY_CATEGORY_ENUM)   # ← thêm
         city_enum_lines = ", ".join(f'"{c}"' for c in CITY_NAME_ENUM)
         blocks = "\n".join(f"=== PROFILE_{i} ===\n{p['raw_text']}" for i, p in enumerate(profiles))
         canonical_skills_lines = ", ".join(f'"{s}"' for s in self.skills.canonical_names)
@@ -509,6 +516,7 @@ class GeminiJobExtractor:
             n=len(profiles),
             keys_list=keys_list,
             category_lines=category_lines,
+            industry_category_lines=industry_category_lines,
             city_enum_lines=city_enum_lines,
             canonical_skills_lines=canonical_skills_lines,
             canonical_industries_lines=canonical_industries_lines,
@@ -615,12 +623,19 @@ class GeminiJobExtractor:
                     # INDUSTRY_CATEGORY_MAP — otherwise it's left null for the
                     # periodic reconciliation pass / a human to fill in. ----
                     industries = clean.get("industries") or []
+                    llm_industry_categories = clean.get("industry_category") or []
+                    if len(llm_industry_categories) != len(industries):
+                        llm_industry_categories = (
+                            llm_industry_categories + [None] * len(industries)
+                        )[:len(industries)]
+
                     resolved_industries, resolved_industry_categories = [], []
-                    for raw_industry in industries:
-                        category_hint = self._industry_category_hint.get(normalize_key(raw_industry))
-                        canonical, _is_new, _tier = self.industries.resolve(raw_industry, category_hint=category_hint)
+                    for raw_industry, llm_category in zip(industries, llm_industry_categories):
+                        canonical, _is_new, _tier = self.industries.resolve(raw_industry, category_hint=llm_category)
+                        self.industries.set_category(canonical, llm_category)  # backfill nếu chưa có
+                        stored_category = self.industries.category_of(canonical)
                         resolved_industries.append(canonical)
-                        resolved_industry_categories.append(self.industries.category_of(canonical))
+                        resolved_industry_categories.append(stored_category or llm_category)
 
                     clean["industries"] = resolved_industries
                     clean["industry_category"] = resolved_industry_categories
