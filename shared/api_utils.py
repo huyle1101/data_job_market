@@ -809,7 +809,7 @@ class GeminiJobExtractor:
         #     processed_mask = df[self._gemini_fields].notna().all(axis=1) & df["error_log"].isna()
         #     todo_indices = df.index[~processed_mask].tolist()
         skipped_irrelevant = df["is_data_relevant"] == False
-        fully_processed = df[self._gemini_fields].notna().all(axis=1) & df["error_log"].isna()
+        fully_processed = df["extracted_at"].notna() & df["error_log"].isna()
         todo_indices = df.index[~(skipped_irrelevant | fully_processed)].tolist()
 
         if not todo_indices:
