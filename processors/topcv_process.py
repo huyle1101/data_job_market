@@ -6,9 +6,9 @@ from datetime import date, timedelta
 import os
 import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from shared.processor_utils import remove_html_tags, parse_date, normalize_list_col
+from shared.processor_utils import remove_html_tags, parse_date, city_mapping
 from shared.log_utils import setup_process_log
-from shared.api_utils import GeminiJobExtractor, load_keys_and_models_from_env
+from shared.api_utils import GeminiJobExtractor
 
 
 log = setup_process_log("topcv") 
@@ -32,7 +32,6 @@ for input_file in input_dir.glob("*.jsonl"):
 
 df = pd.json_normalize(records)
 
-df["company_name"] = df["hiringOrganization.name"]
 
 keep_rename = {
     "title":                                     "title",
@@ -43,7 +42,6 @@ keep_rename = {
     "jobBenefits":                               "benefits",
     "job_url":                                   "job_url",
     "employmentType":                            "employment_type",
-    "skills":                                    "skills",
     "general_information":                       "other_information",
     "platform":                                  "platform",
     "baseSalary.currency":                       "salary_currency",
@@ -52,6 +50,8 @@ keep_rename = {
     "baseSalary.value.maxValue":                 "max_salary",
     "experienceRequirements.monthsOfExperience": "months_of_experience",
     "hiringOrganization.logo":                   "company_logo_url",
+    "hiringOrganization.name":                   "company_name",
+    "identifier.value":                          "company_external_id",
     "jobLocation.address.addressRegion":         "city_name",
 }
 
@@ -68,14 +68,14 @@ df["benefits"]        = df["benefits"].apply(remove_html_tags)
 df["posted_date"] = df["posted_date"].apply(parse_date)
 df["due_date"]    = df["due_date"].apply(parse_date)
 df['is_salary_negotiable'] = df['min_salary'].isna() & df['max_salary'].isna()
+df['employment_type'] = df['employment_type'].str.replace('_', ' ').str.title()
+df['city_name'] = city_mapping(df['city_name'])
 
-
-REMAIN_COLS     = ["title","job_description","posted_date","due_date","benefits","job_url","other_information","platform","salary_currency","salary_unit_text","months_of_experience","company_logo_url", "min_salary","max_salary", "external_id", "is_salary_negotiable"]
-EXTRACT_COLS    = ["job_description","platform","industries","employment_type","skills","city_name"]
+REMAIN_COLS     = ["title","job_description","posted_date","due_date","benefits","job_url","other_information","platform","salary_currency","salary_unit_text","months_of_experience","company_logo_url", "min_salary","max_salary", "external_id", "is_salary_negotiable","company_name", "company_external_id"]
+EXTRACT_COLS    = ["job_description","platform","industries","employment_type","city_name"]
 
 # "skills" here is the raw source field — wipe it before extraction so Gemini
 # fills it from scratch instead of seeing (and being biased by) the topcv-side value.
-df["skills"] = [[] for _ in range(len(df))]
 df["industries"] = [[] for _ in range(len(df))]
 
 
