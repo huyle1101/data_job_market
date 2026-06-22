@@ -3,18 +3,51 @@ Below are {n} raw job postings separated by "=== PROFILE_N ===".
 Each profile contains all available columns from the source data as key: value pairs.
 
 Extract and return EXACTLY ONE JSON array of {n} objects.
-Each object MUST have these keys:
+Each object MUST have EXACTLY these keys, and ONLY these keys — this set is
+computed per pipeline run from stg_cols minus remain_cols, so any column the
+warehouse already sources directly from the raw data (remain_cols) is NEVER
+requested here, and you must NOT invent extra keys beyond this list:
+{keys_list}
 
+Field-by-field rules for every key listed above:
+
+<!-- FIELD: title -->
+- title (string or null): the job title, lightly cleaned only — strip emojis
+  and promotional/spam phrases (e.g. "HOT", "Tuyển gấp", "Lương cao", "Ưu đãi
+  khủng", excessive punctuation like "!!!" / "***" / "[]"), while keeping the
+  actual job title wording and language exactly as written otherwise. Do NOT
+  translate, shorten, summarize, or rewrite the title beyond removing that
+  fluff.
+<!-- /FIELD -->
+
+<!-- FIELD: benefits -->
+- benefits (string or null): the benefits text, lightly cleaned the same way
+  as title — strip emojis and promotional/spam phrases, keep the actual
+  benefits content and wording exactly as written otherwise. Do NOT
+  summarize, translate, or restructure into a list.
+<!-- /FIELD -->
+
+<!-- FIELD: employment_type -->
 - employment_type (string or null): one of "Full-time", "Part-time", "Contract",
   "Internship", "Freelance".
+<!-- /FIELD -->
+
+<!-- FIELD: seniority_level -->
 - seniority_level (string or null): one of "Intern", "Entry Level", "Junior",
   "Mid Level", "Senior", "Lead", "Manager", "Director", "Executive".
+<!-- /FIELD -->
+
+<!-- FIELD: education_level -->
 - education_level (string or null): one of "High School", "Associate Degree",
   "Bachelor's Degree", "Master's Degree", "Doctorate", "Not Required".
+<!-- /FIELD -->
+
+<!-- FIELD: work_type -->
 - work_type (string or null): one of "On-site", "Remote", "Hybrid".
   Default to "On-site" if unclear.
+<!-- /FIELD -->
 
-
+<!-- FIELD: min_salary -->
 - min_salary, max_salary — PLATFORM GATE: each profile includes a "platform:"
   line. Only extract min_salary and max_salary when that profile's platform
   value (case-insensitive) is exactly "facebook" or "linkedin". For ANY other
@@ -26,14 +59,63 @@ Each object MUST have these keys:
   passes (facebook / linkedin). Minimum salary converted to VND, digits only
   (e.g. "12000000"). Convert shorthand like "12 Tr" / "12tr" -> "12000000".
   If it cannot be meaningfully converted to VND, return the cleaned original text.
-- max_salary (string or null): ONLY applies when the platform gate above
-  passes (facebook / linkedin). Maximum salary, same rule as min_salary.
+<!-- /FIELD -->
+
+<!-- FIELD: max_salary -->
+- max_salary (string or null): same PLATFORM GATE as min_salary above — only
+  extract when the profile's platform (case-insensitive) is exactly "facebook"
+  or "linkedin"; null for every other platform, or if the platform line is
+  missing. Maximum salary, converted to VND with the same rule as min_salary
+  (digits only, "12 Tr"/"12tr" -> "12000000"; if it cannot be meaningfully
+  converted, return the cleaned original text).
+<!-- /FIELD -->
+
+<!-- FIELD: is_salary_negotiable -->
 - is_salary_negotiable (boolean): true if salary text says "Cạnh tranh" /
   "Thỏa thuận" / "Negotiable".
-- min_experience (string or null): minimum years of experience required, digits only.
-- max_experience (string or null): maximum years of experience required, digits only.
+<!-- /FIELD -->
 
--city_name (string or null): MUST be EXACTLY ONE of these 34 values:
+<!-- FIELD: salary_currency -->
+- salary_currency (string or null): same PLATFORM GATE as min_salary/max_salary
+  above — only extract when the profile's platform (case-insensitive) is
+  exactly "facebook" or "linkedin"; null for every other platform, or if the
+  platform line is missing (same reasoning: these fields describe the gated
+  salary figures, so they're suppressed together with min_salary/max_salary).
+  One of "VND", "USD". Default to "VND" if a VND figure is given with no
+  currency stated. If a currency is mentioned that's neither VND nor USD,
+  return the cleaned original currency text. Null if no salary figure is
+  given at all (nothing to attach a currency to).
+<!-- /FIELD -->
+
+<!-- FIELD: salary_unit_text -->
+- salary_unit_text (string or null): same PLATFORM GATE as min_salary/max_salary
+  above (see salary_currency note on why). The pay-period basis of the salary
+  figure — one of "Hour", "Day", "Week", "Month", "Year". Map Vietnamese terms
+  accordingly (e.g. "lương tháng" / "/tháng" -> "Month", "lương năm" ->
+  "Year", "theo giờ" -> "Hour", "theo ngày" -> "Day", "theo tuần" -> "Week").
+  Null if no pay-period is stated, or it cannot be mapped to one of these.
+<!-- /FIELD -->
+
+<!-- FIELD: min_experience -->
+- min_experience (string or null): minimum years of experience required, digits only.
+<!-- /FIELD -->
+
+<!-- FIELD: max_experience -->
+- max_experience (string or null): maximum years of experience required, digits only.
+<!-- /FIELD -->
+
+<!-- FIELD: due_date -->
+- due_date (string or null): the application deadline, converted to
+  DDMMYYYY format — digits only, 2-digit day + 2-digit month + 4-digit year,
+  no separators (e.g. "11/05/2026" or "11-05-2026" -> "11052026").
+  If the posting states a relative deadline (e.g. "còn 5 ngày nữa", "hạn
+  trong 30 ngày") and there's enough context in the posting to compute the
+  absolute date, compute it and convert the same way. If no deadline is
+  stated, or it cannot be resolved to a specific date, return null.
+<!-- /FIELD -->
+
+<!-- FIELD: city_name -->
+- city_name (string or null): MUST be EXACTLY ONE of these 34 values:
 {city_enum_lines}
 Map old/merged province names and major cities to the correct new province according to this dictionary
 {{
@@ -102,9 +184,14 @@ Map old/merged province names and major cities to the correct new province accor
 "An Giang": "An Giang"
 }}
 Return null if you cannot determine which of the 34 it is.
+<!-- /FIELD -->
+
+<!-- FIELD: region -->
 - region (string or null): one of "Northern Vietnam", "Central Vietnam",
   "Southern Vietnam", inferred from city_name.
+<!-- /FIELD -->
 
+<!-- FIELD: company_name -->
 - company_name (string or null): the standardized company name. Task: normalize
   the company name into ONE consistent format. Mentally split the raw input name
   into 3 components (Business Type, Industry/Field, Proper Name), then reassemble
@@ -137,14 +224,16 @@ Return null if you cannot determine which of the 34 it is.
 
   Apply this same standardized format consistently for the same company across
   all profiles in this batch.
+<!-- /FIELD -->
 
-
-
+<!-- FIELD: industries -->
 - industries (array of strings): Extract the industries or fields of operation mentioned.
   Reference list for standard names: {canonical_industries_lines}
   Try to match the reference list. If the industry is genuinely not in the list, extract it as a concise, correctly capitalized English phrase (e.g., "Carbon Credit Trading"). 
   Do NOT extract hyper-specific job tasks or long descriptive sentences as industries. Return [] if none found.
+<!-- /FIELD -->
 
+<!-- FIELD: skills -->
 - skills (array of strings): Extract data-relevant/data-focused skills (tools, languages, frameworks, methodologies), soft skills (general professional/interpersonal skills — not limited to those tied to data work), foreign languages (spoken/written language requirements, e.g., English, Chinese), AND relevant industry/domain expertise.
 
 For industry/domain expertise: if detected, do NOT return the specific term — return the literal string "Domain Knowledge" instead, once per DISTINCT industry/domain expertise mentioned (so 3 different ones detected = "Domain Knowledge" appears 3 times in the array).
@@ -192,9 +281,16 @@ Example of skills to SKIP even if they sound data-adjacent or like soft skills:
   - Infer from years-of-experience requirements when explicit level words are absent.
   - Default to "Not mentioned" when there is genuinely no signal.
 
+NOTE: skills, skill_category and proficiency_level are ALWAYS requested
+together as one inseparable group (parallel arrays) — they will never appear
+individually in the key list above.
+<!-- /FIELD -->
+
+<!-- FIELD: keyword -->
 - keyword (string or null): classify the role into EXACTLY ONE of:
   "DATA_ANALYTICS", "BUSINESS_INTELLIGENCE", "DATA_ENGINEERING", "DATA_ARCHITECT",
   "DATA_SCIENCE", "MACHINE_LEARNING", "MLOPS", "AI_SPECIALIST".
+<!-- /FIELD -->
 
 Rules:
 - If data is missing for a field, use null (or [] for arrays).
