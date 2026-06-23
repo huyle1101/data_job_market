@@ -27,8 +27,8 @@ def normalize_list_col(val):
     return [str(val)]
 
 def city_mapping(city_series):
-
-    city_mapping = {
+    
+    city_map_dict = {
         'Hà Nội': 'Hanoi', 'Huế': 'Hue', 'Đà Nẵng': 'Da Nang',
         'Hải Phòng': 'Hai Phong', 'Hồ Chí Minh': 'Ho Chi Minh City', 'Cần Thơ': 'Can Tho',
         'Lai Châu': 'Lai Chau', 'Điện Biên': 'Dien Bien', 'Sơn La': 'Son La',
@@ -50,5 +50,5 @@ def city_mapping(city_series):
                                 .str.replace('Tỉnh ', '', regex=False)\
                                 .str.strip()
 
-    # return cleaned value in case mapping doesn't work
-    return cleaned_series.map(city_mapping).fillna(cleaned_series)
+    # Những giá trị không có trong city_map_dict sẽ tự động trở thành NaN (null)
+    return cleaned_series.map(city_map_dict)
