@@ -63,7 +63,7 @@ stg_cols = [
     "platform", "keyword", "external_id", "job_url", "title",
     "job_description", "benefits",
     "employment_type", "seniority_level", "education_level", "work_type",
-    "posted_date", "due_date",
+    "posted_date_key", "due_date_key",
     "min_salary", "max_salary", "is_salary_negotiable",
     "salary_currency", "salary_unit_text",
     "min_experience", "max_experience",
