@@ -68,25 +68,26 @@ df["benefits"]        = df["benefits"].apply(remove_html_tags)
 df["posted_date"] = df["posted_date"].apply(parse_date)
 df["due_date"]    = df["due_date"].apply(parse_date)
 df['is_salary_negotiable'] = df['min_salary'].isna() & df['max_salary'].isna()
-df['employment_type'] = df['employment_type'].str.replace('_', ' ').str.title()
 df['city_name'] = city_mapping(df['city_name'])
 
-REMAIN_COLS     = ["title","job_description","posted_date","due_date","benefits","job_url","other_information","platform","salary_currency","salary_unit_text","months_of_experience","company_logo_url", "min_salary","max_salary", "external_id", "is_salary_negotiable","company_name", "company_external_id", "city_name"]
-EXTRACT_COLS    = ["job_description","industries","employment_type"]
+UNTOUCH_COLS     = ["posted_date","due_date","benefits","job_url","other_information","platform","salary_currency","salary_unit_text","months_of_experience","company_logo_url", "min_salary","max_salary", "external_id", "is_salary_negotiable","company_name", "company_external_id"]
 
-# "industries" here is the raw source field (TopCV "industry") — wipe it before
-# extraction so Gemini fills it from scratch instead of seeing (and being
-# biased by) the topcv-side value. Note: _has_value([]) is False, so an empty
-# list here is also simply omitted from the row text shown to Gemini anyway.
-df["industries"] = [[] for _ in range(len(df))]
+for i in range(len(df)):
+    df.loc[i, 'employment_type'] = None
+    df.loc[i, 'industries'] = None
+    
 
 
-extractor = GeminiJobExtractor.from_env(platform="topcv")
-df_final, status = extractor.run(
+extractor = GeminiJobExtractor(
     df=df,
     output_parquet=str(output_file),
-    remain_cols=REMAIN_COLS,
-    extract_cols=EXTRACT_COLS,
+    config={
+        'untouch': UNTOUCH_COLS,
+        'context': ['job_description', 'title'],
+        'fill_null': ['city_name']
+    }
 )
+df_final, status = extractor.run()
+
 log.info(f"{yesterday}: Extracted {len(df_final)} rows -> {output_file}")
 log.info(status)
