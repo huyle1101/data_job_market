@@ -1,11 +1,16 @@
 import re
 from dateutil import parser as dateutil_parser
 import pandas as pd
+import html
+
 
 def remove_html_tags(text: str) -> str:
     if not isinstance(text, str):
         return text
-    return re.sub(r"<[^>]+>", " ", text).strip()
+    text = re.sub(r"<[^>]+>", " ", text) # remove html tags
+    text = html.unescape(text) # turn html entities into human-readable characters
+    text = re.sub(r"\s+", " ", text) # collapse multiple spaces into 1
+    return text.strip()
  
  
 def parse_date(value) -> int | None:
