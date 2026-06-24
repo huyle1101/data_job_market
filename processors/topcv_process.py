@@ -14,12 +14,12 @@ from shared.api_utils import GeminiJobExtractor
 log = setup_process_log("topcv") 
 
 
-target_date = "2026-06-08"
-yesterday = locals().get("target_date") or (date.today() - timedelta(days=1)).strftime("%Y-%m-%d")
-# yesterday   = (date.today() - timedelta(days=1)).strftime("%Y-%m-%d")
-input_dir   = Path(f"f:/data_job_market_repo/data/bronze/topcv/date={yesterday}")
-output_dir  = Path(f"f:/data_job_market_repo/data/silver/topcv")
-output_file = output_dir / f"data_{yesterday}.parquet"
+input_base_dir = Path("/data_job_market_repo/data/bronze/topcv")
+target_date = max([d.name.split("=")[1] for d in input_base_dir.glob("date=*")])
+log.info(f"Date found: {target_date}")
+input_dir = input_base_dir / f"date={target_date}"
+output_dir = Path("/data_job_market_repo/data/silver/topcv")
+output_file = output_dir / f"data_{target_date}.parquet"
 output_file.parent.mkdir(parents=True, exist_ok=True)
 
 records = []
@@ -89,5 +89,5 @@ extractor = GeminiJobExtractor(
 )
 df_final, status = extractor.run()
 
-log.info(f"{yesterday}: Extracted {len(df_final)} rows -> {output_file}")
+log.info(f"{target_date}: Extracted {len(df_final)} rows -> {output_file}")
 log.info(status)
