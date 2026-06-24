@@ -9,12 +9,14 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from shared.processor_utils import remove_html_tags, parse_date, city_mapping
 from shared.log_utils import setup_process_log
 from shared.api_utils import GeminiJobExtractor
-
+from dotenv import load_dotenv
+load_dotenv()
 
 log = setup_process_log("itviec")
 
 input_base_dir = Path("/data_job_market_repo/data/bronze/itviec")
 target_date = max([d.name.split("=")[1] for d in input_base_dir.glob("date=*")])
+log.info(f"Date found: {target_date}")
 input_dir = input_base_dir / f"date={target_date}"
 output_dir = Path("/data_job_market_repo/data/silver/itviec")
 output_file = output_dir / f"data_{target_date}.parquet"
@@ -84,7 +86,9 @@ extractor = GeminiJobExtractor(
         'untouch': UNTOUCH_COLS,
         'context': ['job_description', 'title'],
         'fill_null': ['city_name']
-    }
+    },
+    api_key_list=[os.getenv(f"API_KEY_{i:02d}") for i in range(1, 7)],
+    model_list=[os.getenv(f"MODEL_{i:02d}") for i in range(1, 5)]
 )
 df_final, status = extractor.run()
 
