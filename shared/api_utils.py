@@ -67,7 +67,7 @@ stg_cols = [
     "min_salary", "max_salary", "is_salary_negotiable",
     "salary_currency", "salary_unit_text",
     "min_experience", "max_experience",
-    "city_name", "region", "company_name", "company_logo_url",
+    "city_name", "company_name", "company_logo_url",
     "industries", "industry_category",
     "skills", "skill_category", "proficiency_level",
 ]
