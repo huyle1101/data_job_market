@@ -915,9 +915,9 @@ class GeminiJobExtractor:
         else:
             df = df_todo
 
-        errors = int(df["error_log"].notna().sum())
-        if errors > 0:
-            self.log.warning(f"{errors} rows failed — run again to auto-retry via catch-up.")
+        not_processed = len(df[df["is_processed"] != True])
+        if not_processed > 0:
+            self.log.warning(f"{not_processed} rows not processed — run again to auto-retry via catch-up.")
             status = 0
         else:
             self.log.info("all done! no errors.")
