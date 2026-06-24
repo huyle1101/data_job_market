@@ -168,8 +168,10 @@ class GeminiJobExtractor:
         self.log = setup_process_log(self.platform.lower())
 
         # api keys and models — rotation happens across both dimensions
-        self.api_key_list = random.shuffle(api_key_list)
-        self.model_list = random.shuffle(model_list)
+        self.api_key_list = api_key_list
+        self.model_list = model_list
+        random.shuffle(self.api_key_list)
+        random.shuffle(self.model_list)
         if not self.api_key_list:
             raise ValueError("no valid api keys provided.")
         if not self.model_list:
