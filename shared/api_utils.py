@@ -130,7 +130,7 @@ class GeminiJobExtractor:
         model_list,
         batch_size: int = 5,
         relevance_batch_size: int = 5,
-        max_retries: int = 5,
+        max_retries: int = 10,
         request_delay: float = 2.0,
         canonical_skills_path: Optional[str] = None,
         canonical_industries_path: Optional[str] = None,
@@ -208,7 +208,7 @@ class GeminiJobExtractor:
         )
 
         if self.schema_added_cols:
-            self.log.info(f"added missing stg cols with None: {self.schema_added_cols}")
+            self.log.info(f"Added missing stg cols with None: {self.schema_added_cols}")
 
         # cols in stg_cols not covered by untouch/context/fill_null in config
         # are real extraction targets, not just a warning.
@@ -222,16 +222,14 @@ class GeminiJobExtractor:
         self.gemini_fields = self.resolve_requested_fields()
 
         self.log.info(
-            f"platform={self.platform} | check_job_relevance={self.check_job_relevance} | "
+            f"Platform={self.platform} | check_job_relevance={self.check_job_relevance} | "
             f"{len(self.api_key_list)} key(s) | models={self.model_list}"
         )
-        self.log.info(f"fill_null_fields needing gemini: {self.fill_null_fields}")
-        self.log.info(f"to_extract: {self.to_extract}")
-        self.log.info(f"gemini will request: {self.gemini_fields}")
+        self.log.info(f"Fill_null_fields needing gemini: {self.fill_null_fields}")
+        self.log.info(f"to_extract columns: {self.to_extract}")
+        self.log.info(f"Gemini will request: {self.gemini_fields}")
 
-    # -------------------------------------------------------------------------
-    # field resolution
-    # -------------------------------------------------------------------------
+
 
     @staticmethod
     def add_missing_columns(df: pd.DataFrame, cols: list[str]) -> list[str]:
@@ -357,10 +355,7 @@ class GeminiJobExtractor:
         requested = self.ordered_stg_fields(set(self.to_extract) | set(self.fill_null_fields))
         return self.expand_linked_fields(requested)
 
-    # -------------------------------------------------------------------------
-    # key / model rotation
-    # -------------------------------------------------------------------------
-
+    # key/model rotation logic
     def current_model(self) -> str:
         return self.model_list[self.model_idx]
 
@@ -382,7 +377,7 @@ class GeminiJobExtractor:
         if next_model < len(self.model_list):
             # still models left in current key
             self.model_idx = next_model
-            self.log.warning(f"rotated to model: {self.model_label()}")
+            self.log.warning(f"Rotated to model: {self.model_label()}")
             return True
 
         # all models exhausted for current key — try next key
@@ -392,7 +387,7 @@ class GeminiJobExtractor:
             self.model_idx = 0
             self.client = genai.Client(api_key=self.api_key_list[self.key_idx])
             self.log.warning(
-                f"rotated to key #{self.key_idx + 1}, reset to model: {self.model_label()}"
+                f"Rotated to key #{self.key_idx + 1}, reset to model: {self.model_label()}"
             )
             return True
 
@@ -417,7 +412,7 @@ class GeminiJobExtractor:
                 time.sleep(2)
                 return attempt  # don't increment — retry with new key/model
             else:
-                self.log.warning("all keys and models exhausted — sleeping 65s then resetting.")
+                self.log.warning("All keys and models exhausted — sleeping 65s then resetting.")
                 time.sleep(65)
                 self.key_idx = 0
                 self.model_idx = 0
@@ -432,42 +427,37 @@ class GeminiJobExtractor:
             else:
                 wait_time = 5 * (2 ** attempt)
                 self.log.warning(
-                    f"all models exhausted on 5xx (attempt {attempt + 1}/{self.max_retries}), "
-                    f"waiting {wait_time}s..."
+                    f"All models exhausted on 5xx (attempt {attempt + 1}/{self.max_retries}), "
+                    f"Waiting {wait_time}s..."
                 )
                 time.sleep(wait_time)
                 return attempt + 1
 
         # other errors (e.g. response.text is None, safety block, unexpected API shape)
         # — not retryable by rotating keys; log and let caller return fallback
-        self.log.error(f"non-retryable error: {err[:150]}")
+        self.log.error(f"Non-retryable error: {err[:150]}")
         return self.max_retries  # force exit from retry loop
 
-    # -------------------------------------------------------------------------
-    # checkpoint
-    # -------------------------------------------------------------------------
-
+    # check for checkpoint
     def has_checkpoint(self) -> bool:
         try:
             if os.path.exists(self.output_parquet):
-                self.log.info(f"found checkpoint at {self.output_parquet}.")
+                self.log.info(f"Found checkpoint at {self.output_parquet}.")
                 return True
         except OSError as e:
-            self.log.warning(f"could not check checkpoint path '{self.output_parquet}': {e} — starting fresh.")
-        self.log.info("no checkpoint found, starting fresh.")
+            self.log.warning(f"Could not check checkpoint path '{self.output_parquet}': {e} — starting fresh.")
+        self.log.info("No checkpoint found, starting fresh.")
         return False
 
     def save(self, df: pd.DataFrame):
         try:
             self.normalize_output_schema(df).to_parquet(self.output_parquet, index=False)
         except Exception as e:
-            self.log.error(f"failed to save checkpoint to '{self.output_parquet}': {e}")
+            self.log.error(f"Failed to save checkpoint to '{self.output_parquet}': {e}")
             raise
 
-    # -------------------------------------------------------------------------
-    # row serialization
-    # -------------------------------------------------------------------------
-
+    # convert a df row to text as input
+    
     @staticmethod
     def has_value(val) -> bool:
         """return false for None, NaN, empty string, or empty list."""
@@ -522,9 +512,7 @@ class GeminiJobExtractor:
             profiles.append({"idx": idx, "raw_text": raw_text})
         return profiles
 
-    # -------------------------------------------------------------------------
-    # step 1 — relevance check
-    # -------------------------------------------------------------------------
+    # step 1: relevance check
 
     def build_relevance_prompt(self, profiles: list[dict]) -> str:
         """build the relevance check prompt.
@@ -561,10 +549,10 @@ class GeminiJobExtractor:
     def check_relevance_batch(self, profiles: list[dict]) -> list[dict]:
         """call gemini to check relevance for a batch of profiles.
         returns list of {"is_data_relevant": bool, "is_job_relevant": bool}.
-        on unrecoverable error, defaults all to True (safe fallback — extraction
+        on unrecoverable error, defaults all to False (safe fallback — extraction
         will still run and produce error_log if data is truly bad).
         """
-        fallback = [{"is_data_relevant": True, "is_job_relevant": True} for _ in profiles]
+        fallback = [{"is_data_relevant": False, "is_job_relevant": False} for _ in profiles]
         prompt = self.build_relevance_prompt(profiles)
         attempt = 0
 
@@ -586,9 +574,9 @@ class GeminiJobExtractor:
                     raise ValueError(f"expected {len(profiles)} items, got {len(parsed)}.")
                 return [
                     {
-                        "is_data_relevant": bool(item.get("is_data_relevant", True)),
+                        "is_data_relevant": bool(item.get("is_data_relevant", False)),
                         "is_job_relevant": (
-                            bool(item.get("is_job_relevant", True))
+                            bool(item.get("is_job_relevant", False))
                             if self.check_job_relevance else True
                         ),
                     }
@@ -597,12 +585,10 @@ class GeminiJobExtractor:
             except Exception as e:
                 attempt = self.handle_error(str(e), attempt)
 
-        self.log.error("relevance check max retries exceeded — defaulting all to True.")
+        self.log.error("Relevance check max retries exceeded — defaulting all to False.")
         return fallback
 
-    # -------------------------------------------------------------------------
-    # step 2 — full extraction
-    # -------------------------------------------------------------------------
+    # step 2: full_extraction
 
     def build_extract_prompt(self, profiles: list[dict]) -> str:
         """build the full extraction prompt using field blocks from batch_extract.md.
@@ -699,7 +685,7 @@ class GeminiJobExtractor:
                                 fallback_category=cat,
                             )
                         except Exception as e:
-                            self.log.warning(f"skill taxonomy resolve failed for '{skill}': {e} — keeping raw value.")
+                            self.log.warning(f"Skill taxonomy resolve failed for '{skill}': {e} — keeping raw value.")
                             canonical, resolved_cat = skill, cat
                         if canonical:
                             resolved_skills.append(canonical)
@@ -729,7 +715,7 @@ class GeminiJobExtractor:
                                 fallback_category=ind_cat,
                             )
                         except Exception as e:
-                            self.log.warning(f"industry taxonomy resolve failed for '{ind}': {e} — keeping raw value.")
+                            self.log.warning(f"Industry taxonomy resolve failed for '{ind}': {e} — keeping raw value.")
                             canonical, resolved_cat = ind, ind_cat
                         if canonical:
                             resolved_inds.append(canonical)
@@ -747,12 +733,12 @@ class GeminiJobExtractor:
                     try:
                         self.skills.save()
                     except Exception as e:
-                        self.log.error(f"failed to save skills taxonomy: {e}")
+                        self.log.error(f"Failed to save skills taxonomy: {e}")
                 if self.industries.dirty:
                     try:
                         self.industries.save()
                     except Exception as e:
-                        self.log.error(f"failed to save industries taxonomy: {e}")
+                        self.log.error(f"Failed to save industries taxonomy: {e}")
 
                 return results
 
@@ -761,10 +747,8 @@ class GeminiJobExtractor:
 
         return fallback
 
-    # -------------------------------------------------------------------------
-    # main entry point
-    # -------------------------------------------------------------------------
-
+    # main run logic
+    
     def run(self) -> tuple[pd.DataFrame, int]:
         """main pipeline. returns (df, status) where status=1 means fully done.
 
@@ -786,21 +770,21 @@ class GeminiJobExtractor:
         """
         df = self.normalize_output_schema(self.df)
 
-        # ── detect mode ──────────────────────────────────────────────────────
+        # check if there is any checkpoint
         is_catchup = self.has_checkpoint()
 
         if is_catchup:
             try:
                 df = self.normalize_output_schema(pd.read_parquet(self.output_parquet))
             except Exception as e:
-                self.log.error(f"failed to read checkpoint '{self.output_parquet}': {e} — falling back to fresh run.")
+                self.log.error(f"Failed to read checkpoint '{self.output_parquet}': {e} — falling back to fresh run.")
                 is_catchup = False
 
             df_done = df[df["is_processed"] == True].copy()
             df_todo = df[df["is_processed"] != True].copy()
 
             if df_todo.empty:
-                self.log.info("all rows already processed. nothing to do.")
+                self.log.info("All rows already processed. nothing to do.")
                 return self.normalize_output_schema(df), 1
 
             self.log.info(
@@ -812,11 +796,11 @@ class GeminiJobExtractor:
             relevant_indices = df_todo.index.tolist()
 
         else:
-            # ── step 1: relevance check ───────────────────────────────────────
+            # step 1: relevance check
             todo_indices = df.index.tolist()
             self.log.info(
-                f"fresh run: {len(todo_indices)} rows | "
-                f"relevance batch size={self.relevance_batch_size}"
+                f"Fresh run: {len(todo_indices)} rows | "
+                f"Relevance batch size={self.relevance_batch_size}"
             )
 
             relevance_map: dict[int, bool] = {}
@@ -846,21 +830,21 @@ class GeminiJobExtractor:
             relevant_indices = [i for i in todo_indices if relevance_map.get(i, True)]
             skipped = len(todo_indices) - len(relevant_indices)
             self.log.info(
-                f"relevance done: {len(relevant_indices)} relevant, {skipped} skipped."
+                f"Relevance done: {len(relevant_indices)} relevant, {skipped} skipped."
             )
 
             if not relevant_indices:
-                self.log.info("no relevant rows to extract. saving and exiting.")
+                self.log.info("No relevant rows to extract. saving and exiting.")
                 self.save(df)
                 return self.normalize_output_schema(df), 1
 
             df_todo = df.loc[relevant_indices].copy()
 
-        # ── step 2: full extraction ───────────────────────────────────────────
+        # step 2: full extraction
         total_batches = (len(relevant_indices) + self.batch_size - 1) // self.batch_size
         self.log.info(
-            f"extraction: {len(relevant_indices)} rows | "
-            f"batch size={self.batch_size} | {total_batches} batches"
+            f"Extraction: {len(relevant_indices)} rows | "
+            f"Batch size={self.batch_size} | {total_batches} batches"
         )
 
         for batch_num, chunk_start in enumerate(range(0, len(relevant_indices), self.batch_size), 1):
@@ -868,8 +852,8 @@ class GeminiJobExtractor:
             profiles = self.build_profiles(chunk_idx, df_todo)
 
             self.log.info(
-                f"batch {batch_num}/{total_batches} | "
-                f"key #{self.key_idx + 1} | {self.model_label()}"
+                f"Batch {batch_num}/{total_batches} | "
+                f"Key #{self.key_idx + 1} | {self.model_label()}"
             )
             results = self.process_batch(profiles)
 
@@ -895,7 +879,7 @@ class GeminiJobExtractor:
                     # so catch-up knows exactly which rows to retry next run
                     df_todo.at[idx, "is_processed"] = not has_error
                 except Exception as e:
-                    self.log.error(f"failed to write result back to df for row {idx}: {e}")
+                    self.log.error(f"Failed to write result back to df for row {idx}: {e}")
                     df_todo.at[idx, "error_log"] = f"result write-back failed: {e}"
                     df_todo.at[idx, "is_processed"] = False
 
@@ -906,10 +890,9 @@ class GeminiJobExtractor:
             else:
                 self.save(df_todo)
 
-            self.log.debug(f"checkpoint saved after batch {batch_num}.")
+            self.log.debug(f"Checkpoint saved after batch {batch_num}.")
             time.sleep(self.request_delay)
 
-        # ── finalize ──────────────────────────────────────────────────────────
         if is_catchup:
             df.update(df_todo)
         else:
@@ -920,10 +903,10 @@ class GeminiJobExtractor:
             self.log.warning(f"{not_processed} rows not processed — run again to auto-retry via catch-up.")
             status = 0
         else:
-            self.log.info("all done! no errors.")
+            self.log.info("All done! no errors.")
             status = 1
 
         self.save(df)
         df = self.normalize_output_schema(df)
-        self.log.info(f"saved to {self.output_parquet}")
+        self.log.info(f"Saved to {self.output_parquet}")
         return df, status
