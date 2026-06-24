@@ -1,20 +1,42 @@
 import json
 import pandas as pd
 from pathlib import Path
-from datetime import date, timedelta
 import os
 import sys
+import re
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from shared.processor_utils import parse_date
+from shared.processor_utils import parse_date, city_mapping_array
 from shared.log_utils import setup_process_log
+from shared.api_utils import GeminiJobExtractor
 
 log = setup_process_log("vietnamworks")
 
-yesterday   = (date.today() - timedelta(days=1)).strftime("%Y-%m-%d")
-input_dir   = Path(f"f:/data_job_market_repo/data/bronze/vietnamworks/date={yesterday}")
-output_dir  = Path(f"f:/data_job_market_repo/data/silver/vietnamworks")
-output_file = output_dir / f"data_{yesterday}.parquet"
+input_base_dir = Path("/data_job_market_repo/data/bronze/vietnamworks")
+target_date = max([d.name.split("=")[1] for d in input_base_dir.glob("date=*")])
+log.info(f"Date found: {target_date}")
+input_dir = input_base_dir / f"date={target_date}"
+output_dir = Path("/data_job_market_repo/data/silver/vietnamworks")
+output_file = output_dir / f"data_{target_date}.parquet"
 output_file.parent.mkdir(parents=True, exist_ok=True)
+
+
+def detect_salary_unit(text):
+    if text is None or pd.isna(text):
+        return None
+    
+    text_lower = str(text).lower()
+    
+    if re.search(r"thương\s*lượng", text_lower):
+        return None
+    
+    if re.search(r"\btháng\b", text_lower):
+        return "MONTH"
+    elif re.search(r"\bquý\b", text_lower):
+        return "QUARTER"
+    elif re.search(r"\bnăm\b", text_lower):
+        return "YEAR"
+    
+    return None
 
 records = []
 for input_file in input_dir.glob("*.jsonl"):
@@ -32,36 +54,50 @@ def extract_array_field(record, key, subkey):
 rows = []
 for r in records:
     rows.append({
-        "job_id":           r.get("jobId"),
+        "external_id":           r.get("jobId"),
         "title":            r.get("jobTitle"),
         "job_description": (
              (r.get("jobDescription") or "") +
-    ("\n" + r.get("jobRequirement") if r.get("jobRequirement") else "")).strip(),
+    ("\n" + r.get("jobRequirement") if r.get("jobRequirement") else "")).strip(), # merge job requirements into job description
         "job_url":          r.get("jobUrl"),
         "posted_date_key":  r.get("approvedOn"),
         "due_date_key":     r.get("expiredOn"),
-        "employment_type":  r.get("typeWorkingId"),
         "min_salary":       r.get("salaryMin"),
         "max_salary":       r.get("salaryMax"),
         "salary_currency":  r.get("salaryCurrency"),
-        "salary_unit_text": r.get("prettySalary"),
-        "years_of_experience": r.get("yearsOfExperience"),
-        # "min_age":          r.get("ageMin"),
-        # "max_age":          r.get("ageMax"),
+        "pretty_salary": r.get("prettySalary"),
         "company_name":     r.get("companyName"),
         "company_logo_url": r.get("companyLogo"),
-        "city_name":        extract_array_field(r, "workingLocations", "cityNameVI"),
-        "industry":         extract_array_field(r, "industriesV3", "industryV3Name"),
-        "skills":           extract_array_field(r, "skills", "skillName"),
+        "company_external_id": r.get("companyId"),
+        "city_list":        extract_array_field(r, "workingLocations", "cityNameVI"),
         "benefits":         extract_array_field(r, "benefits", "benefitName"),
         "platform":         "VietnamWorks",
+        "months_of_experience": r.get("yearsOfExperience") // 12
     })
 
 df = pd.DataFrame(rows)
 
 df["posted_date_key"] = df["posted_date_key"].apply(parse_date)
 df["due_date_key"]    = df["due_date_key"].apply(parse_date)
+df['salary_unit_text'] = df["pretty_salary"].apply(detect_salary_unit)
+df['city_name'] = city_mapping_array(df["city_list"])
+df['is_salary_negotiable'] = df['min_salary'].isna() & df['max_salary'].isna()
 
-df.to_parquet(output_file, index=False)
 
-log.info(f"{yesterday}: Flatten {len(df)} JSONL rows to {output_file}")
+UNTOUCH_COLS     = ["posted_date_key","due_date_key","benefits","job_url","platform","salary_currency","salary_unit_text","months_of_experience","company_logo_url", "min_salary","max_salary", "external_id", "is_salary_negotiable","company_name", "company_external_id"]
+
+extractor = GeminiJobExtractor(
+    df=df,
+    output_parquet=str(output_file),
+    config={
+        'untouch': UNTOUCH_COLS,
+        'context': ['job_description', 'title'],
+        'fill_null': ['city_name']
+    },
+    api_key_list=[os.getenv(f"API_KEY_{i:02d}") for i in range(7, 13)],
+    model_list=[os.getenv(f"MODEL_{i:02d}") for i in range(1, 5)]
+)
+df_final, status = extractor.run()
+
+log.info(f"{target_date}: Extracted {len(df_final)} rows -> {output_file}")
+log.info(status)
