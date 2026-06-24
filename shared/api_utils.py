@@ -11,7 +11,9 @@ from google.genai import types
 from shared.taxonomy import TaxonomyStore
 from shared.log_utils import setup_process_log
 from dotenv import load_dotenv
+import random
 load_dotenv()
+
 
 
 shared_dir = Path(__file__).resolve().parent
@@ -124,6 +126,8 @@ class GeminiJobExtractor:
         df: pd.DataFrame,
         output_parquet: str,
         config: dict,
+        api_key_list,
+        model_list,
         batch_size: int = 5,
         relevance_batch_size: int = 5,
         max_retries: int = 5,
@@ -164,8 +168,8 @@ class GeminiJobExtractor:
         self.log = setup_process_log(self.platform.lower())
 
         # api keys and models — rotation happens across both dimensions
-        self.api_key_list = [os.getenv(f"API_KEY_{i:02d}") for i in range(1, 7)]
-        self.model_list = [os.getenv(f"MODEL_{i:02d}") for i in range(1, 5)]
+        self.api_key_list = api_key_list
+        self.model_list = model_list
         if not self.api_key_list:
             raise ValueError("no valid api keys provided.")
         if not self.model_list:
