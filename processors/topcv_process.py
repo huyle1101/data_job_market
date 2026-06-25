@@ -2,7 +2,6 @@ import json
 import re
 import pandas as pd
 from pathlib import Path
-from datetime import date, timedelta
 import os
 import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -36,8 +35,8 @@ df = pd.json_normalize(records)
 keep_rename = {
     "title":                                     "title",
     "description":                               "job_description",
-    "datePosted":                                "posted_date",
-    "validThrough":                              "due_date",
+    "datePosted":                                "posted_date_key",
+    "validThrough":                              "due_date_key",
     "industry":                                  "industries",
     "jobBenefits":                               "benefits",
     "job_url":                                   "job_url",
@@ -65,19 +64,17 @@ df["external_id"] = df["job_url"].str.extract(r"(\w+)\.html$")
 
 df["job_description"] = df["job_description"].apply(remove_html_tags)
 df["benefits"]        = df["benefits"].apply(remove_html_tags)
-df["posted_date"] = df["posted_date"].apply(parse_date)
-df["due_date"]    = df["due_date"].apply(parse_date)
+df["posted_date_key"] = df["posted_date_key"].apply(parse_date)
+df["due_date_key"]    = df["due_date_key"].apply(parse_date)
 df['is_salary_negotiable'] = df['min_salary'].isna() & df['max_salary'].isna()
 df['city_name'] = city_mapping(df['city_name'])
 
-UNTOUCH_COLS     = ["posted_date","due_date","benefits","job_url","other_information","platform","salary_currency","salary_unit_text","months_of_experience","company_logo_url", "min_salary","max_salary", "external_id", "is_salary_negotiable","company_name", "company_external_id"]
+UNTOUCH_COLS = ["posted_date_key","due_date_key","benefits","job_url","platform","salary_currency","salary_unit_text","months_of_experience","company_logo_url", "min_salary","max_salary", "external_id", "is_salary_negotiable","company_name", "company_external_id"]
 
 for i in range(len(df)):
     df.loc[i, 'employment_type'] = None
     df.loc[i, 'industries'] = None
     
-
-
 extractor = GeminiJobExtractor(
     df=df,
     output_parquet=str(output_file),
@@ -85,7 +82,9 @@ extractor = GeminiJobExtractor(
         'untouch': UNTOUCH_COLS,
         'context': ['job_description', 'title'],
         'fill_null': ['city_name']
-    }
+    },
+    api_key_list=[os.getenv(f"API_KEY_{i:02d}") for i in range(19, 25)],
+    model_list=[os.getenv(f"MODEL_{i:02d}") for i in range(1, 5)],
 )
 df_final, status = extractor.run()
 
