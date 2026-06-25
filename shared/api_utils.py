@@ -2,6 +2,7 @@ import os
 import re
 import json
 import time
+import logging
 from pathlib import Path
 from datetime import datetime, timezone
 from typing import Optional # a: Optional[str] -> var a can have type string or None
@@ -13,6 +14,8 @@ from shared.log_utils import setup_process_log
 from dotenv import load_dotenv
 import random
 load_dotenv()
+
+_logger = logging.getLogger(__name__)
 
 
 
@@ -81,9 +84,11 @@ def load_prompt(name: str) -> str:
         try:
             prompt_cache[name] = path.read_text(encoding="utf-8")
         except FileNotFoundError:
-            raise FileNotFoundError(f"prompt file not found: {path}")
-        except OSError as e:
-            raise OSError(f"failed to read prompt file '{path}': {e}") from e
+            _logger.error(f"prompt file not found: {path}", exc_info=True)
+            return ""
+        except OSError:
+            _logger.error(f"failed to read prompt file '{path}'", exc_info=True)
+            return ""
     return prompt_cache[name]
 
 # name is either batch_extract or relevance_prompt
@@ -103,8 +108,9 @@ def load_prompt_parts(name: str) -> tuple[str, dict[str, str], str]:
                 header = raw[: matches[0].start()].rstrip()
                 footer = raw[matches[-1].end():].lstrip()
                 prompt_parts_cache[name] = (header, blocks, footer)
-        except Exception as e:
-            raise ValueError(f"failed to parse prompt template '{name}': {e}") from e
+        except Exception:
+            _logger.error(f"failed to parse prompt template '{name}'", exc_info=True)
+            prompt_parts_cache[name] = (raw, {}, "")
     return prompt_parts_cache[name]
 
 
@@ -152,7 +158,11 @@ class GeminiJobExtractor:
             → after check: gemini_fields = ["skills", ...]  (employment_type promoted to untouch)
         """
         if df.empty:
-            raise ValueError("input df is empty.")
+            try:
+                raise ValueError("input df is empty.")
+            except ValueError:
+                _logger.error("input df is empty.", exc_info=True)
+                raise
 
         self.df = df.copy()
         self.output_parquet = output_parquet
@@ -163,7 +173,11 @@ class GeminiJobExtractor:
         self.schema_added_cols = self.add_missing_columns(self.df, stg_cols)
 
         if "platform" not in self.df.columns:
-            raise ValueError("input df must contain a 'platform' column.")
+            try:
+                raise ValueError("input df must contain a 'platform' column.")
+            except ValueError:
+                _logger.error("input df must contain a 'platform' column.", exc_info=True)
+                raise
         self.platform = str(self.df.iloc[0]["platform"])
         self.log = setup_process_log(self.platform.lower())
 
@@ -173,9 +187,17 @@ class GeminiJobExtractor:
         random.shuffle(self.api_key_list)
         random.shuffle(self.model_list)
         if not self.api_key_list:
-            raise ValueError("no valid api keys provided.")
+            try:
+                raise ValueError("no valid api keys provided.")
+            except ValueError:
+                self.log.error("no valid api keys provided.", exc_info=True)
+                raise
         if not self.model_list:
-            raise ValueError("no valid models provided.")
+            try:
+                raise ValueError("no valid models provided.")
+            except ValueError:
+                self.log.error("no valid models provided.", exc_info=True)
+                raise
 
         self.key_idx = 0
         self.model_idx = 0
@@ -437,7 +459,7 @@ class GeminiJobExtractor:
 
         # other errors (e.g. response.text is None, safety block, unexpected API shape)
         # — not retryable by rotating keys; log and let caller return fallback
-        self.log.error(f"Non-retryable error: {err[:150]}")
+        self.log.error(f"Non-retryable error: {err[:150]}", exc_info=True)
         return self.max_retries  # force exit from retry loop
 
     # check for checkpoint
@@ -454,8 +476,8 @@ class GeminiJobExtractor:
     def save(self, df: pd.DataFrame):
         try:
             self.normalize_output_schema(df).to_parquet(self.output_parquet, index=False)
-        except Exception as e:
-            self.log.error(f"Failed to save checkpoint to '{self.output_parquet}': {e}")
+        except Exception:
+            self.log.error(f"Failed to save checkpoint to '{self.output_parquet}'", exc_info=True)
             raise
 
     # convert a df row to text as input
@@ -624,8 +646,9 @@ class GeminiJobExtractor:
                 .replace("{canonical_industries_lines}", canonical_industries_lines)
                 .replace("{profiles}", profile_blocks)
             )
-        except Exception as e:
-            raise RuntimeError(f"failed to build extraction prompt: {e}") from e
+        except Exception:
+            self.log.error("failed to build extraction prompt", exc_info=True)
+            return ""
 
     def process_batch(self, profiles: list[dict]) -> list[dict]:
         """call gemini to extract fields for a batch of profiles.
