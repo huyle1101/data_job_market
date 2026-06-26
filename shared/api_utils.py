@@ -418,14 +418,16 @@ class GeminiJobExtractor:
         # all keys and models exhausted
         return False
 
+    # if faced with 5xx errors -> sleep and rotate to the next key, reset model index
+    # if the error still persists with the new key, then exponential wait and rotate + reset model
     def handle_error(self, err: str, attempt: int) -> int:
         """decide rotation strategy based on error type.
         returns updated attempt count.
 
-        - 429 / quota exhausted → rotate key (model first, then key)
-        - 5xx / unavailable     → rotate model, or sleep if all exhausted
-        - other errors          → log and increment attempt (no point rotating;
-                                  caller will return fallback after max_retries)
+        - 429 / quota exhausted → rotate key/model immediately, short sleep
+        - 5xx / unavailable     → sleep first (exponential backoff, capped at 60s),
+                                then rotate to next key + reset model
+        - other errors          → non-retryable, force exit
         """
         is_quota = "429" in err or "RESOURCE_EXHAUSTED" in err
         is_server = any(x in err for x in ["500", "503", "INTERNAL", "UNAVAILABLE"])
@@ -444,18 +446,15 @@ class GeminiJobExtractor:
                 return attempt + 1
 
         if is_server:
-            rotated = self.rotate()
-            if rotated:
-                time.sleep(2)
-                return attempt
-            else:
-                wait_time = 5 * (2 ** attempt)
-                self.log.warning(
-                    f"All models exhausted on 5xx (attempt {attempt + 1}/{self.max_retries}), "
-                    f"Waiting {wait_time}s..."
-                )
-                time.sleep(wait_time)
-                return attempt + 1
+            base_wait = 5 * (2 ** attempt)
+            jitter = random.uniform(0, base_wait * 0.2)
+            wait_time = base_wait + jitter
+            self.log.warning(
+                f"5xx error (attempt {attempt + 1}/{self.max_retries}) — "
+                f"sleeping {wait_time:.1f}s, retrying same key..."
+            )
+            time.sleep(wait_time)
+            return attempt + 1
 
         # other errors (e.g. response.text is None, safety block, unexpected API shape)
         # — not retryable by rotating keys; log and let caller return fallback
@@ -587,6 +586,11 @@ class GeminiJobExtractor:
                     contents=prompt,
                     config=self.relevance_config,
                 )
+            except Exception as e:
+                attempt = self.handle_error(str(e), attempt)
+                continue
+
+            try:
                 if response.text is None:
                     raise ValueError("relevance response.text is None (empty or blocked response).")
                 raw = response.text.strip()
@@ -607,7 +611,8 @@ class GeminiJobExtractor:
                     for item in parsed
                 ]
             except Exception as e:
-                attempt = self.handle_error(str(e), attempt)
+                self.log.error(f"Failed to parse relevance response (attempt {attempt + 1}/{self.max_retries}): {e}", exc_info=True)
+                attempt += 1
 
         self.log.error("Relevance check max retries exceeded — defaulting all to False.")
         return fallback
@@ -667,6 +672,11 @@ class GeminiJobExtractor:
                     contents=prompt,
                     config=self.extract_config,
                 )
+            except Exception as e:
+                attempt = self.handle_error(str(e), attempt)
+                continue
+
+            try:
                 if response.text is None:
                     raise ValueError("extraction response.text is None (empty or blocked response).")
                 raw = response.text.strip()
@@ -676,7 +686,12 @@ class GeminiJobExtractor:
                 parsed = json.loads(match.group())
                 if len(parsed) != len(profiles):
                     raise ValueError(f"expected {len(profiles)} items, got {len(parsed)}.")
+            except Exception as e:
+                self.log.error(f"Failed to parse extraction response (attempt {attempt + 1}/{self.max_retries}): {e}", exc_info=True)
+                attempt += 1
+                continue
 
+            try:
                 results = []
                 for item in parsed:
                     result = empty()
@@ -768,6 +783,7 @@ class GeminiJobExtractor:
                 return results
 
             except Exception as e:
+                self.log.error(f"Failed to build results from parsed response: {e}", exc_info=True)
                 attempt = self.handle_error(str(e), attempt)
 
         return fallback
