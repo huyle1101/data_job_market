@@ -1,45 +1,63 @@
 Table stg_job_postings {
-  // metadata
-  staging_id serial [primary key]
-  inserted_at timestamp [default: `now()`, note: 'for incremental load']
+  staging_id            serial        [pk]
+  inserted_at           timestamp
+  extracted_at          timestamp
+
+  // identity
+  platform              varchar(100)
+  keyword               varchar(100)  // enum in source
+  external_id           varchar(100)
+  job_url               varchar(100)
+
+  // job content
+  title                 text
+  job_description       text
+  benefits              text
+  employment_type       varchar(100)
+  seniority_level       varchar(100)
+  education_level       varchar(100)
+  work_type             varchar(100)
+
+  // dates — already converted to int key by silver layer
+  posted_date_key       int
+  due_date_key          int
+
+  // salary
+  min_salary            varchar(100)
+  max_salary            varchar(100)
+  is_salary_negotiable  boolean
+  salary_currency       varchar(100)
+  salary_unit_text      varchar(100)
+
+  // experience — keep both, resolve in transform
+  min_experience_years        varchar(100)
+  max_experience_years        varchar(100)
+  months_of_experience  varchar(100)  // nullable, platform-specific (careerjet, itviec, topcv, vietnamworks)
+
+  // location
+  city_name             varchar(100)
+
+  // company
+  company_name          varchar(100)
+  company_logo_url      varchar(100)
+  company_external_id   varchar(100)  // nullable, topcv / vietnamworks only
+
+  // arrays — exploded into bridge tables during transform
+  industries            text[]
+  industry_category     text[]
+  skills                text[]
+  skill_category        text[]
+  proficiency_level     text[]
 
 
-  extracted_at timestamp
-  platform varchar(100)
-  keyword enum // DATA_ANALYTICS, BUSINESS_INTELLIGENCE, DATA_ENGINEERING, DATA_ARCHITECT, DATA_SCIENCE, MACHINE_LEARNING, MLOPS, AI_SPECIALIST
-
-  external_id varchar(100)
-  job_url varchar(100)
-  title text
-
-  job_description text
-  benefits text
-
-  employment_type varchar(100)
-  seniority_level varchar(100)
-  education_level varchar(100)
-  work_type varchar(100)
-
-  posted_date varchar(100) 
-  due_date varchar(100) 
-
-  min_salary varchar(100)
-  max_salary varchar(100)
-  is_salary_negotiable varchar(100)
-  salary_currency varchar(100)
-  salary_unit_text varchar(100)
-  min_experience varchar(100)
-  max_experience varchar(100)
-
-  city_name varchar(100)
-  region varchar(100) 
-  company_name varchar(100)
-  external_company_id varchar(100)
-  company_logo_url varchar(100)
-
-  industries array 
-  industry_category array
-  skills array
-  skill_category array
-  proficiency_level array
+  Note: '''
+    Silver → Staging notes:
+    - posted/due_date_key are already int from silver; no date parsing needed here
+    - min/max_salary kept as varchar; cast to numeric in transform
+    - months_of_experience is nullable; transform layer decides how to reconcile
+      with min/max_experience_years in the job table
+    - company_external_id nullable; present only for topcv and vietnamworks
+    - arrays will be unnested into bridge_job_skill, bridge_job_industry, bridge_job_city
+    - id lookups (platform_id, company_id, city_id) all deferred to transform layer
+  '''
 }
