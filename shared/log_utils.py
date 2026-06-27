@@ -3,15 +3,19 @@ import logging
 from datetime import datetime
 
 
-def setup_crawler_log(source_name: str) -> logging:
-    
+def setup_crawler_log(source_name: str) -> logging.Logger:
+
     base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    archive_dir = os.path.join(base_dir, "logs", source_name, "crawling")
+
+    now = datetime.now()
+    date_str = now.strftime("%Y-%m-%d")
+    time_str = now.strftime("%Hh%M")
+
+    archive_dir = os.path.join(base_dir, "logs", "crawling", date_str)
     os.makedirs(archive_dir, exist_ok=True)
-    
-    # topcv_2026-06-07_08h52.log
-    timestamp = datetime.now().strftime("%Y-%m-%d_%Hh%M")
-    log_file = os.path.join(archive_dir, f"{source_name}_{timestamp}.log")
+
+    # logs/crawling/2026-06-07/topcv_08h52.log
+    log_file = os.path.join(archive_dir, f"{source_name}_{time_str}.log")
     
     log = logging.getLogger(source_name)
     log.setLevel(logging.INFO)
@@ -29,11 +33,13 @@ def setup_crawler_log(source_name: str) -> logging:
 
 def setup_process_log(source_name: str) -> logging.Logger:
     base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    archive_dir = os.path.join(base_dir, "logs", source_name, "process")
-    os.makedirs(archive_dir, exist_ok=True)
-    
+
     date_str = datetime.now().strftime("%Y-%m-%d")
-    log_file = os.path.join(archive_dir, f"{source_name}_{date_str}.log")
+    archive_dir = os.path.join(base_dir, "logs", "process", date_str)
+    os.makedirs(archive_dir, exist_ok=True)
+
+    # logs/process/2026-06-25/topcv.log
+    log_file = os.path.join(archive_dir, f"{source_name}.log")
     
     log = logging.getLogger(source_name)
     log.setLevel(logging.INFO)
