@@ -9,8 +9,8 @@
       {
         "name": "company",
         "schemaName": "public",
-        "x": 1232.5921365848328,
-        "y": 1722.2932697820202
+        "x": 1229.806537789575,
+        "y": 1658.2244974910934
       },
       {
         "name": "date",
@@ -21,26 +21,26 @@
       {
         "name": "bridge_job_skill",
         "schemaName": "public",
-        "x": 1202.4779121138306,
-        "y": 1130.0740456732515
+        "x": 1182.9787205470268,
+        "y": 1194.1428179641784
       },
       {
         "name": "city",
         "schemaName": "public",
-        "x": 1242.2848894839794,
-        "y": 1321.8641210244668
+        "x": 1567.7089906982608,
+        "y": 927.688449131112
       },
       {
         "name": "platform",
         "schemaName": "public",
-        "x": 1232.5921365848328,
-        "y": 1560.5436429435608
+        "x": 1239.556133572977,
+        "y": 1475.5828796882013
       },
       {
         "name": "industry",
         "schemaName": "public",
-        "x": 1479.8122499785686,
-        "y": 853.2653591246855
+        "x": 1474.5595879994341,
+        "y": 771.8490984481039
       },
       {
         "name": "job",
@@ -51,8 +51,8 @@
       {
         "name": "skills",
         "schemaName": "public",
-        "x": 1523.9468184668078,
-        "y": 1132.5166070806972
+        "x": 1508.4788262806842,
+        "y": 1216.084570938428
       },
       {
         "name": "job_details",
@@ -63,8 +63,14 @@
       {
         "name": "bridge_job_industry",
         "schemaName": "public",
-        "x": 1150.5875360411899,
-        "y": 787.4202319317243
+        "x": 1197.8614938533988,
+        "y": 737.5199431299484
+      },
+      {
+        "name": "bridge_job_city",
+        "schemaName": "public",
+        "x": 1281.2448214321564,
+        "y": 954.3866274573645
       }
     ],
     "tableGroupCollapseStates": [],
@@ -261,6 +267,81 @@
           "company_id"
         ],
         "secondTableName": "company",
+        "secondSchemaName": "public",
+        "secondRelation": "1",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "platform_id"
+        ],
+        "firstTableName": "company",
+        "firstSchemaName": "public",
+        "firstRelation": "*",
+        "secondFieldNames": [
+          "platform_id"
+        ],
+        "secondTableName": "platform",
+        "secondSchemaName": "public",
+        "secondRelation": "1",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "job_id"
+        ],
+        "firstTableName": "bridge_job_industry",
+        "firstSchemaName": "public",
+        "firstRelation": "*",
+        "secondFieldNames": [
+          "job_id"
+        ],
+        "secondTableName": "job",
+        "secondSchemaName": "public",
+        "secondRelation": "1",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "industry_id"
+        ],
+        "firstTableName": "bridge_job_industry",
+        "firstSchemaName": "public",
+        "firstRelation": "*",
+        "secondFieldNames": [
+          "industry_id"
+        ],
+        "secondTableName": "industry",
+        "secondSchemaName": "public",
+        "secondRelation": "1",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "job_id"
+        ],
+        "firstTableName": "bridge_job_city",
+        "firstSchemaName": "public",
+        "firstRelation": "*",
+        "secondFieldNames": [
+          "job_id"
+        ],
+        "secondTableName": "job",
+        "secondSchemaName": "public",
+        "secondRelation": "1",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "city_id"
+        ],
+        "firstTableName": "bridge_job_city",
+        "firstSchemaName": "public",
+        "firstRelation": "*",
+        "secondFieldNames": [
+          "city_id"
+        ],
+        "secondTableName": "city",
         "secondSchemaName": "public",
         "secondRelation": "1",
         "checkPoints": []
