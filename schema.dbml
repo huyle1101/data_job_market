@@ -8,13 +8,14 @@ Table job {
   education_level enum  [default: "Bachelor's Degree"] //("High School", "Associate Degree",  "Bachelor's Degree", "Master's Degree", "Doctorate", "Not Required") 
   posted_date_key int [not null, note: "FK -> dim_date (YYYYMMDD)"]
   due_date_key int [note: "FK -> dim_date (YYYYMMDD)"]
-  min_salary_vnd numeric [note: "CHECK (min_salary_vnd <= max_salary_vnd) if both are not null"]
-  max_salary_vnd numeric
+  min_salary numeric [note: "CHECK (min_salary_vnd <= max_salary_vnd) if both are not null"]
+  max_salary numeric
   salary_currency enum // VND, USD
   salary_unit_text enum [note: "Hour, Day, Week, Month, Year"]
   is_salary_negotiable boolean [default: false, note: "True if both min_salary and max_salary are null"]
   min_experience_years numeric [note: "CHECK (min_experience_years <= max_experience_years) if both are not null"]
   max_experience_years numeric
+  month_of_experiences numeric
   work_type enum // "On-site", "Remote", "Hybrid".
   keyword enum
   /*
