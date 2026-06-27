@@ -1,49 +1,60 @@
-
 Table job {
   job_id char(14) [pk, note: "JP_PLATFORMID_int - JPLKN100000000"]
-  external_id varchar(100)
+  external_id varchar(100) [not null]
   job_url varchar(500)
-  title text
-  job_industry varchar(100)
-  employment_type enum // ('Intern', 'Full-time', 'Freelance') [default: 'Full-time']
-  seniority_level enum // ('Fresher', 'Junior', 'Middle', 'Senior', 'Lead') [default: 'Middle']
-  education_level enum //('College', 'Bachelor', 'Master', 'PhD', 'Not mentioned') [default: 'Bachelor']
-  posted_date_key int [note: "FK -> dim_date (YYYYMMDD)"]
+  title text [not null]
+  employment_type enum [default: 'Full-time']   // "Full-time", "Part-time", "Contract",  "Internship", "Freelance"
+  seniority_level enum [default: '"Mid Level'] // "Intern", "Entry Level", "Junior",  "Mid Level", "Senior", "Lead", "Manager", "Director", "Executive"
+  education_level enum  [default: "Bachelor's Degree"] //("High School", "Associate Degree",  "Bachelor's Degree", "Master's Degree", "Doctorate", "Not Required") 
+  posted_date_key int [not null, note: "FK -> dim_date (YYYYMMDD)"]
   due_date_key int [note: "FK -> dim_date (YYYYMMDD)"]
-  min_salary_vnd numeric
+  min_salary_vnd numeric [note: "CHECK (min_salary_vnd <= max_salary_vnd) if both are not null"]
   max_salary_vnd numeric
-  is_salary_negotiable boolean [note: "True nếu 'Cạnh tranh' hoặc 'Thỏa thuận'"]
-  min_experience_years numeric
+  salary_currency enum // VND, USD
+  salary_unit_text enum [note: "Hour, Day, Week, Month, Year"]
+  is_salary_negotiable boolean [default: false, note: "True if both min_salary and max_salary are null"]
+  min_experience_years numeric [note: "CHECK (min_experience_years <= max_experience_years) if both are not null"]
   max_experience_years numeric
-  work_type enum //("On-site", "Hybrid", "Remote")
-  keyword enum // DATA_ANALYTICS, BUSINESS_INTELLIGENCE, DATA_ENGINEERING, DATA_ARCHITECT, DATA_SCIENCE, MACHINE_LEARNING, MLOPS, AI_SPECIALIST
-  city_id char(5)
-  platform_id char(3)
-  company_id char(35)
+  work_type enum // "On-site", "Remote", "Hybrid".
+  keyword enum
+  /*
+  "Data Analytics",
+  "Business Intelligence",
+  "Data Engineering",
+  "Data Architect",
+  "Data Science",
+  "Machine Learning",
+  "Mlops",
+  "AI Specialist"
+  */
+  platform_id char(3) [not null]
+  company_id char(35) [not null]
+
+  Indexes {
+    (platform_id, external_id) [unique, name: "uq_job_platform_external_id"]
+  }
 }
 
 Table job_details {
-  job_id char(14)
+  job_id char(14) [pk]
   job_description text
   benefits text
 }
 
-
 table platform{
   platform_id CHAR(3) [pk, note: 'FCB, LKN, TCV, CRV, ITV, VNW']
-  platform_name enum //("Linkedin", "Facebook", "CareerViet", "ITViec", "TopCV", "VietnamWorks") 
+  platform_name enum [not null, unique] //("Linkedin", "Facebook", "CareerViet", "ITViec", "TopCV", "VietnamWorks")
 }
 
 table industry{
-  industry_id int [pk]
-  industry_name varchar(100) // pre-load using canonical industry
+  industry_id int [pk, increment]
+  industry_name varchar(100) [not null, unique] // pre-load using canonical industry
 
-  industry_category varchar(100s)
+  industry_category varchar(100) [not null]
   /*
-Information Technology & Telecommunications; Finance & Banking; Retail & Consumer Goods; Healthcare & Life Sciences; Manufacturing & Production; Logistics & Supply Chain; 
+Information Technology & Telecommunications; Finance & Banking; Retail & Consumer Goods; Healthcare & Life Sciences; Manufacturing & Production; Logistics & Supply Chain;
 Education & Training; Real Estate & Construction; Media, Entertainment & Marketing; Business Services & Consulting; Energy, Resources & Utilities; Hospitality, Travel & Tourism.
   */
-
 }
 
 Table company {
@@ -51,94 +62,94 @@ Table company {
   // only dedup companies within a platform
   // ITviec, Linkedin, Facebook - company_name
   // CareerViet, TopCV, VietnamWorks - company_id
-  company_name varchar(100)
+  company_name varchar(100) [not null]
   external_company_id varchar(100)
   company_logo_url varchar(500)
-  platform_id char(3)
+  platform_id char(3) [not null]
 }
 
 Table city {
-  city_id char(5) [primary key]
-  city_name enum // [note: "34 tỉnh thành mới"]
-  region enum //('North', 'Central', 'South')
+  city_id char(5) [pk]
+  city_name enum [not null, unique] // [note: "34 tỉnh thành mới"]
+  // "Hanoi", "Hue", "Lai Chau", "Dien Bien", "Son La", "Lang Son", "Quang Ninh",
+  // "Thanh Hoa", "Nghe An", "Ha Tinh", "Cao Bang", "Tuyen Quang", "Lao Cai",
+  // "Thai Nguyen", "Phu Tho", "Bac Ninh", "Hung Yen", "Hai Phong", "Ninh Binh",
+  // "Quang Tri", "Da Nang", "Quang Ngai", "Gia Lai", "Khanh Hoa", "Lam Dong",
+  // "Dak Lak", "Ho Chi Minh City", "Dong Nai", "Tay Ninh", "Can Tho", "Vinh Long",
+  // "Dong Thap", "Ca Mau", "An Giang",
   latitude numeric(9,6)
-  longitude numeric(9,6) 
+  longitude numeric(9,6)
 }
 
 Table date {
   date_key int [pk, note: "YYYYMMDD"]
-  full_date date
-  day int
-  month int
-  year int
-  quarter int
+  full_date date [not null, unique]
+  day int [not null]
+  month int [not null]
+  year int [not null]
+  quarter int [not null]
 }
-
 
 Table skills {
   skill_id integer [pk, increment]
   skill_name varchar(100) [unique, not null]
   // preload canonical skill list
-  
-  skill_category enum
-    // [Core Data Technical]
-    //   - Programming Language
-    //   - Database & Storage
-    //   - Data Integration & Orchestration
-    //   - BI And Visualization
-    //   - Data Storytelling
 
-    // [Advanced Analytics & Infrastructure]
-    //   - Machine Learning, AI & Data Science
-    //   - Mathematics & Statistics
-    //   - Software Engineering Principles
-    //   - Cloud Platform
-    //   - DevOps & SysAdmin
-
-    // [Business & Governance]
-    //   - Data Governance & Management
-    //   - Domain Knowledge
-
-    // [Human Skills]
-    //   - Soft Skill
-    //   - Foreign Language
-
-    // [Others]
-    //   - Uncategorized / Others'
-  
+  skill_category enum [not null]
+    // "Programming Language", "Database & Storage", "Data Integration & Orchestration",
+    // "BI And Visualization", "Data Storytelling", "Machine Learning, AI & Data Science",
+    // "Mathematics & Statistics", "Software Engineering Principles", "Cloud Platform",
+    // "DevOps & SysAdmin", "Data Governance & Management", "Domain Knowledge",
+    // "Soft Skill", "Foreign Language", "Uncategorized / Others",
 }
 
 Table bridge_job_skill {
-  id int [pk]
-  job_id char(14)
-  skill_id int
-  proficiency_level enum //("Basic", "Intermediate", "Advanced", "Expert", "Not Mentioned", "Nice to have")
-  // Basic = <1 năm 
-  // Intermediate = 1-3 năm
-  // Advanced= 3-5 năm
-  // Expert = >5 năm
-  // Not mentioned = chỉ liệt kê tên kỹ năng 
-  // Nice to have 
-  // UniqueConstraint(fields=['job', 'skill']) trong Django
+  id int [pk, increment]
+  job_id char(14) [not null]
+  skill_id int [not null]
+  proficiency_level enum [not null, default: 'Not mentioned'] //("Basic", "Intermediate", "Advanced", "Expert", "Not Mentioned", "Nice to have")
+  // "Basic"        — explicitly stated as basic/beginner, or <1 year of experience required.
+  // "Intermediate" — stated as intermediate, or 1–3 years of experience required.
+  // "Advanced"     — stated as advanced/proficient/strong, or 3–5 years of experience required.
+  // "Expert"       — stated as expert/mastery/deep expertise, or >5 years of experience required.
+  // "Nice to have" — explicitly marked as optional, preferred, or a plus (e.g. "nice to have",
+
+  Indexes {
+    (job_id, skill_id) [unique, name: "uq_job_skill"]
+  }
 }
 
 Table bridge_job_industry {
-  id int [pk]
-  job_id char(14)
-  industry_id int
+  id int [pk, increment]
+  job_id char(14) [not null]
+  industry_id int [not null]
+
+  Indexes {
+    (job_id, industry_id) [unique, name: "uq_job_industry"]
+  }
 }
 
+Table bridge_job_city {
+  id int [pk, increment]
+  job_id char(14) [not null]
+  city_id char(5) [not null]
+  Indexes {
+    (job_id, city_id) [unique, name: "uq_job_city"]
+  }
+}
 
 Ref: job.job_id - job_details.job_id
 Ref: job.posted_date_key > date.date_key
 Ref: job.due_date_key > date.date_key
-Ref: job.city_id > city.city_id
 Ref: job.platform_id > platform.platform_id
 Ref: job.company_id > company.company_id
-Ref: bridge_job_skill.job_id > job.job_id
-Ref: bridge_job_skill.skill_id > skills.skill_id
-Ref: bridge_job_industry.job_id > job.job_id
-Ref: bridge_job_industry.industry_id > industry.industry_id
 Ref: company.platform_id > platform.platform_id
 
+Ref: bridge_job_skill.job_id > job.job_id
+Ref: bridge_job_skill.skill_id > skills.skill_id
 
+Ref: bridge_job_industry.job_id > job.job_id
+Ref: bridge_job_industry.industry_id > industry.industry_id
+
+Ref: bridge_job_city.job_id > job.job_id
+Ref: bridge_job_city.city_id > city.city_id
