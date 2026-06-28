@@ -41,7 +41,7 @@ df.rename(columns={
 df['posted_date_key'] = df['posted_date'].apply(parse_date).astype(int)
 df['external_id'] = df["job_url"].str.extract(r'(\d+)/?$')
 
-df = df[['platform', 'job_description', 'company_name', 'posted_date_key', 'job_url', 'external_id', 'company_logo_url', 'location', 'title', 'work_type', 'salary_range']]
+df = df[['platform', 'job_description', 'company_name', 'posted_date_key', 'job_url', 'external_id', 'company_logo_url', 'location', 'title', 'work_type_context', 'salary_range']]
 
 UNTOUCH_COLS = [
     'platform',
@@ -57,7 +57,7 @@ extractor = GeminiJobExtractor(
     output_parquet=str(output_file),
     config={
         'untouch': UNTOUCH_COLS,
-        'context': ['job_description', 'title', 'location', 'work_type', 'salary_range'],
+        'context': ['job_description', 'title', 'location', 'work_type_context', 'salary_range'],
     },
     api_key_list=[os.getenv(f"API_KEY_{i:02d}") for i in range(31, 37)],
     model_list=[os.getenv(f"MODEL_{i:02d}") for i in range(1, 5)],
