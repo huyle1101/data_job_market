@@ -103,7 +103,7 @@ async def scrape_job_details(tab, container) -> dict:
         job_title = title_texts.split('|')[0].strip()
         company_name = title_texts.split('|')[1].strip()
     except Exception as e:
-        log.error(f"job title and company name error -- {e}", exc_info=True)
+        log.error(f"job title and company name error {e}", exc_info=True)
         job_title=None
         company_name=None
     
@@ -135,12 +135,48 @@ async def scrape_job_details(tab, container) -> dict:
             work_type = [item["value"] for item in work_type_el]
         else:
             work_type = None
+        
+        if len(work_type) >=3:
+            salary_range=work_type.pop(0)
+        else:
+            salary_range=None
 
     except Exception as e:
-        log.error(f"company_avt_url error -- {e}", exc_info=True)
+        log.error(f"company_avt_url error {e}", exc_info=True)
         company_avt_url = None
         work_type = None
+        salary_range=None
 
+
+    # # salary range - also the 3rd 
+    # try:
+    #     href_el = await tab.evaluate("""
+    #         (() => {
+    #             const img = document.querySelector('img[alt^="Company logo for,"]');
+    #             if (!img) return null;
+
+    #             const allLinks = Array.from(document.querySelectorAll('a'));
+    #             const imgLinkIndex = allLinks.findIndex(a => a.contains(img) || img.closest('a') === a);
+
+    #             const results = [];
+    #             for (let i = imgLinkIndex + 3; i < allLinks.length; i++) {
+    #                 const text = allLinks[i].innerText.trim();
+    #                 if (text.toLowerCase().includes('apply')) break;
+    #                 if (text) results.push(text);
+    #             }
+
+    #             return results.length > 0 ? results : null;
+    #         })()
+    #     """)
+        
+    #     if href_el:
+    #         salary_range = [item["value"] for item in href_el]
+    #     else:
+    #         salary_range = None
+    
+    # except Exception as e:
+    #     log.error(f"salary_range error {e}", exc_info=True)
+    #     salary_range=None
 
     location=None
     posted_time=None
@@ -256,9 +292,10 @@ async def scrape_job_details(tab, container) -> dict:
         "company_name":    company_name,
         "company_avt_url": company_avt_url,
         "location":        location,
+        "work_type": work_type,
+        "salary_range": salary_range,
         "posted_time":     posted_time,
         "posted_date": posted_date.strftime("%Y-%m-%d %H:%M:%S") if posted_date else None,
-        "work_type":       work_type,
         "job_description":   about_the_job,
         "scraped_at": datetime.now(tz=TZ).strftime("%Y-%m-%d %H:%M:%S"),
         "platform": "Linkedin",
@@ -405,5 +442,84 @@ async def main():
     log.info(f"Script finished in {time.time() - script_start_time:.1f}s")
     browser.stop()
 
+
+async def test():
+    browser = await uc.start(
+            headless=False,
+            user_data_dir="f:/data_job_market_repo/user_profile/linkedin",
+            browser_args=[
+                "--lang=en-US",
+                "--accept-lang=en,en-US",
+                # "--disable-blink-features=AutomationControlled",
+                "--password-store=basic",
+                "--disable-save-password-bubble",
+                "--disable-features=PasswordManagerOnboarding,AutofillServerCommunication",
+                "--disable-backgrounding-occluded-windows",  # still render when minimized
+                "--disable-renderer-backgrounding", # still render when on another tab
+            ],
+            lang="en-US",
+        )
+    record={}
+
+    tab = browser.main_tab
+    
+    await tab.get("https://www.linkedin.com/jobs/")
+    await human_sleep(1.0, 4.0)
+
+    await search_jobs(tab, 'data-analyst')
+
+    while 1:
+        all_containers = await tab.select_all('[componentkey^="job-card-component-ref-"]') # found all job containers on a page using job-card-component-ref-{job_id}
+            
+        for idx, container in enumerate(all_containers):
+            print(f"Scraping job {idx + 1}/{len(all_containers)}...")
+            record = {}
+            await container.scroll_into_view()
+            await human_sleep(0.5, 2)
+            
+            title_link = await container.query_selector('a[href*="/jobs/view/"]')
+            if title_link:
+                await title_link.click()
+            else:
+                await container.click()  # fallback
+
+            await human_sleep(4, 7)
+
+            job_url = None
+            # get job_url first to check
+            a = await tab.select('a[href*="/jobs/view/"]', timeout=0)
+            if a:
+                job_url = a["href"]
+            if not job_url:
+                job_url = tab.url
+            job_url_normalized = await normalize_job_url(job_url)
+            match = re.search(r'/jobs/view/(\d+)', job_url_normalized)
+            id_extracted = match.group(1) if match else None
+            
+            try: # catch extreme errors not in scrape_job_details function (timeout, network error, etc.)
+                # check if url is scraped or not
+                if await is_visited(id_extracted):
+                    print(f"Skip: {job_url_normalized}")
+                    continue
+                else:
+                    record['job_url'] = job_url_normalized
+                    job_data = await scrape_job_details(tab, container)
+                    if job_data is not None:
+                        record.update(job_data)
+                        with open('f:/data_job_market_repo/test/linkedin/raw_data/linkedin_test_data_20260628.jsonl', "a", encoding="utf-8") as f:
+                            f.write(json.dumps(record, ensure_ascii=False) + "\n")
+                            f.flush()
+                        print(f"Saved: {record['job_title']} @ {record['company_name']}")
+                        await mark_visited(id_extracted)
+                    else:
+                        print(f"job_data is None {job_url_normalized}")
+            
+            except Exception as e:
+                print(f"Error scraping job: {e}")
+                print(job_url_normalized)
+
+    
+
 if __name__ == '__main__':
     uc.loop().run_until_complete(main())
+    # uc.loop().run_until_complete(test())
