@@ -298,7 +298,7 @@ async def scrape_job_details(tab, container) -> dict:
         "posted_date": posted_date.strftime("%Y-%m-%d %H:%M:%S") if posted_date else None,
         "job_description":   about_the_job,
         "scraped_at": datetime.now(tz=TZ).strftime("%Y-%m-%d %H:%M:%S"),
-        "platform": "Linkedin",
+        "platform": "LinkedIn",
     }
 
 
