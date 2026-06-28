@@ -33,7 +33,8 @@ df = pd.json_normalize(records)
 
 df.rename(columns={
     'job_title':'title',
-    'company_avt_url':'company_logo_url'
+    'company_avt_url':'company_logo_url',
+    'work_type': 'work_type_context'
 }, inplace=True)
 
 
