@@ -8,6 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from shared.log_utils import setup_process_log
 from shared.processor_utils import parse_date
 import numpy as np
+# from ydata_profiling import ProfileReport
 
 log = setup_process_log("uni_process")
 
@@ -81,7 +82,7 @@ linkedin     = linkedin.reindex(columns=STG_COLS)
 topcv        = topcv.reindex(columns=STG_COLS)
 vietnamworks = vietnamworks.reindex(columns=STG_COLS)
 
-print(careerviet.head())
+# print(careerviet.head())
 
 # union them all
 stg_df = pd.concat([
@@ -93,65 +94,87 @@ stg_df = pd.concat([
     vietnamworks,
 ], ignore_index=True)
 
+# for col in stg_df.columns:
+#     with open('null_report.txt', 'a') as f:
+#         f.write(f'{col}: {stg_df[col].isna().sum()}')
+#         f.write('\n')
+#         f.write('======================================')
+#         f.write('\n')
+        
+
 # print(stg_df.dtypes)
 # print(stg_df.groupby('platform')[['platform', 'due_date_key']].head())
 
+# print(stg_df[stg_df['city_name'].isna() & (stg_df['platform']=='Linkedin')].head(2))
 
-# dedup using platform + external_id
-before = len(stg_df)
-stg_df = stg_df.drop_duplicates(subset=["platform", "external_id"], keep="first")
-after = len(stg_df)
-log.info(f"[1] Dedup on platform + external_id: {before} rows → {after} rows (removed {before - after} duplicates)")
 
-# cast column types
-# external_id → str
-stg_df["external_id"] = stg_df["external_id"].astype(str)
+filtered_df = stg_df[stg_df['min_salary'].notnull() | stg_df['max_salary'].notnull()]
 
-# due_date_key → apply parse_date first for Facebook/LinkedIn, then cast to Int64
-facebook_linkedin_mask = stg_df["platform"].isin(["Facebook", "LinkedIn"])
-stg_df.loc[facebook_linkedin_mask, "due_date_key"] = (
-    stg_df.loc[facebook_linkedin_mask, "due_date_key"]
-    .apply(lambda x: parse_date(x) if pd.notna(x) else None)
-)
-stg_df["due_date_key"] = pd.to_numeric(stg_df["due_date_key"], errors="coerce").astype("Int64")
+print(filtered_df[filtered_df['salary_currency'].isna() | filtered_df['salary_unit_text'].isna() ][['min_salary', 'max_salary', 'salary_currency', 'salary_unit_text']].head())
 
-# extracted_at → timestamp
-stg_df["extracted_at"] = pd.to_datetime(stg_df["extracted_at"])
 
-# min/max_experience → convert years to months, then Int64
-stg_df["min_experience"] = (pd.to_numeric(stg_df["min_experience"], errors="coerce") * 12).round().astype("Int64")
-stg_df["max_experience"] = (pd.to_numeric(stg_df["max_experience"], errors="coerce") * 12).round().astype("Int64")
+print(stg_df[stg_df['min_salary'] == str(88000000)]['job_url'])
+# also try checking if it exists at all
+print((stg_df['min_salary'] == '88000000').sum())
+print(stg_df['min_salary'].value_counts().sort_index(ascending=False).head(10))
 
-# min/max_salary → Int64
-stg_df["min_salary"] = pd.to_numeric(stg_df["min_salary"], errors="coerce").round().astype("Int64")
-stg_df["max_salary"] = pd.to_numeric(stg_df["max_salary"], errors="coerce").round().astype("Int64")
 
-# company_logo_url → str (nulls preserved)
-stg_df["company_logo_url"] = stg_df["company_logo_url"].where(stg_df["company_logo_url"].isna(), stg_df["company_logo_url"].astype(str))
 
-log.info(
-    f"[2] Cast columns: external_id → str, due_date_key → Int64 "
-    f"(parse_date applied to {facebook_linkedin_mask.sum()} Facebook/LinkedIn rows), "
-    f"extracted_at → timestamp, min/max_experience → Int64 (years * 12), "
-    f"min/max_salary → Int64, company_logo_url → str (nulls preserved)"
-)
+# # dedup using platform + external_id
+# before = len(stg_df)
+# stg_df = stg_df.drop_duplicates(subset=["platform", "external_id"], keep="first")
+# after = len(stg_df)
+# log.info(f"[1] Dedup on platform + external_id: {before} rows → {after} rows (removed {before - after} duplicates)")
 
-# rename columns
-stg_df = stg_df.rename(columns={
-    "min_experience": "min_experience_months",
-    "max_experience": "max_experience_months",
-})
-log.info("[3] Renamed min_experience → min_experience_months, max_experience → max_experience_months")
+# # cast column types
+# # external_id → str
+# stg_df["external_id"] = stg_df["external_id"].astype(str)
 
-# null handinling for min/max exp minths
-both_null_mask = stg_df["min_experience_months"].isna() & stg_df["max_experience_months"].isna()
-min_null_mask  = stg_df["min_experience_months"].isna()
+# # due_date_key → apply parse_date first for Facebook/LinkedIn, then cast to Int64
+# facebook_linkedin_mask = stg_df["platform"].isin(["Facebook", "LinkedIn"])
+# stg_df.loc[facebook_linkedin_mask, "due_date_key"] = (
+#     stg_df.loc[facebook_linkedin_mask, "due_date_key"]
+#     .apply(lambda x: parse_date(x) if pd.notna(x) else None)
+# )
+# stg_df["due_date_key"] = pd.to_numeric(stg_df["due_date_key"], errors="coerce").astype("Int64")
 
-# if min is null (regardless of max) → set to 0
-stg_df.loc[min_null_mask, "min_experience_months"] = 0
+# # extracted_at → timestamp
+# stg_df["extracted_at"] = pd.to_datetime(stg_df["extracted_at"])
 
-log.info(
-    f"[4] Null handling for min/max_experience_months: "
-    f"{both_null_mask.sum()} rows both null → min set to 0, max left null, "
-    f"{min_null_mask.sum()} total rows with min null → set min to 0"
-)
+# # min/max_experience → convert years to months, then Int64
+# stg_df["min_experience"] = (pd.to_numeric(stg_df["min_experience"], errors="coerce") * 12).round().astype("Int64")
+# stg_df["max_experience"] = (pd.to_numeric(stg_df["max_experience"], errors="coerce") * 12).round().astype("Int64")
+
+# # min/max_salary → Int64
+# stg_df["min_salary"] = pd.to_numeric(stg_df["min_salary"], errors="coerce").round().astype("Int64")
+# stg_df["max_salary"] = pd.to_numeric(stg_df["max_salary"], errors="coerce").round().astype("Int64")
+
+# # company_logo_url → str (nulls preserved)
+# stg_df["company_logo_url"] = stg_df["company_logo_url"].where(stg_df["company_logo_url"].isna(), stg_df["company_logo_url"].astype(str))
+
+# log.info(
+#     f"[2] Cast columns: external_id → str, due_date_key → Int64 "
+#     f"(parse_date applied to {facebook_linkedin_mask.sum()} Facebook/LinkedIn rows), "
+#     f"extracted_at → timestamp, min/max_experience → Int64 (years * 12), "
+#     f"min/max_salary → Int64, company_logo_url → str (nulls preserved)"
+# )
+
+# # rename columns
+# stg_df = stg_df.rename(columns={
+#     "min_experience": "min_experience_months",
+#     "max_experience": "max_experience_months",
+# })
+# log.info("[3] Renamed min_experience → min_experience_months, max_experience → max_experience_months")
+
+# # null handinling for min/max exp minths
+# both_null_mask = stg_df["min_experience_months"].isna() & stg_df["max_experience_months"].isna()
+# min_null_mask  = stg_df["min_experience_months"].isna()
+
+# # if min is null (regardless of max) → set to 0
+# stg_df.loc[min_null_mask, "min_experience_months"] = 0
+
+# log.info(
+#     f"[4] Null handling for min/max_experience_months: "
+#     f"{both_null_mask.sum()} rows both null → min set to 0, max left null, "
+#     f"{min_null_mask.sum()} total rows with min null → set min to 0"
+# )
