@@ -1,63 +1,76 @@
 Table stg_job_postings {
   staging_id            serial        [pk]
   inserted_at           timestamp
-  extracted_at          timestamp
+  extracted_at          timestamp     // cast from str in transform
 
   // identity
-  platform              varchar(100)
-  keyword               varchar(100)  // enum in source
-  external_id           varchar(100)
-  job_url               varchar(100)
+  platform              varchar(20)   // "LinkedIn", "Facebook", "CareerViet", "ITviec", "TopCV", "VietnamWorks"
+  keyword               varchar(50)   // "Data Analytics", "Business Intelligence", "Data Engineering",
+                                      // "Data Architect", "Data Science", "Machine Learning", "MLOps", "AI Specialist"
+  external_id           varchar(100)  // cast to str in transform
+  job_url               varchar(500)
 
   // job content
   title                 text
   job_description       text
-  benefits              text
-  employment_type       varchar(100)
-  seniority_level       varchar(100)
-  education_level       varchar(100)
-  work_type             varchar(100)
+  benefits              text          // nullable; null → "Not specified" (plain string) in transform
+  employment_type       varchar(20)   // "Full-time", "Part-time", "Contract", "Internship", "Freelance"
+  seniority_level       varchar(20)   // nullable; null → "Mid Level" in transform
+                                      // "Intern", "Junior", "Mid Level", "Senior", "Manager"
+  education_level       varchar(30)   // "High School", "Associate Degree", "Bachelor's Degree",
+                                      // "Master's Degree", "Doctorate", "Not Required"
+  work_type             varchar(20)   // "On-site", "Remote", "Hybrid"
 
-  // dates — already converted to int key by silver layer
-  posted_date_key       int
-  due_date_key          int
+  // dates
+  posted_date_key       int           // YYYYMMDD
+  due_date_key          int           // YYYYMMDD; nullable; parse_date() applied for LinkedIn/Facebook before cast
 
-  // salary
-  min_salary            varchar(100)
-  max_salary            varchar(100)
-  is_salary_negotiable  boolean
-  salary_currency       varchar(100)
-  salary_unit_text      varchar(100)
+  // salary — all nullable; currency and unit_text null when both min/max are null
+  min_salary            int           // nullable; left as null in transform
+  max_salary            int           // nullable; left as null in transform
+  is_salary_negotiable  boolean       // true if both min/max salary are null
+  salary_currency       varchar(5)    // nullable; "VND", "USD"; null when both salaries are null
+  salary_unit_text      varchar(10)   // nullable; "Hour", "Day", "Week", "Month", "Year", "Project"
+                                      // null when both salaries are null
 
-  // experience — keep both, resolve in transform
-  min_experience_years        varchar(100)
-  max_experience_years        varchar(100)
-  months_of_experience  varchar(100)  // nullable, platform-specific (careerjet, itviec, topcv, vietnamworks)
+  // experience — min/max dropped after inferring months_of_experience
+  min_experience_months int           // cast from years * 12, rounded; dropped after inference
+  max_experience_months int           // cast from years * 12, rounded; dropped after inference
+  months_of_experience  float         // resolved: avg(min/max) → min → max → median by seniority_level
 
   // location
-  city_name             varchar(100)
+  city_name             varchar(50)   // nullable; null only when zero location signal in source
 
   // company
-  company_name          varchar(100)
-  company_logo_url      varchar(100)
-  company_external_id   varchar(100)  // nullable, topcv / vietnamworks only
+  company_name          varchar(200)  // nullable; left as null in transform
+  company_logo_url      varchar(500)  // nullable; left as null in transform; str cast preserves nulls
+  external_company_id   varchar(100)  // nullable; TopCV / VietnamWorks only; left as null in transform
 
-  // arrays — exploded into bridge tables during transform
+  // arrays — [] replaced with ["Not specified"] in transform; exploded into bridge tables in load
   industries            text[]
-  industry_category     text[]
+  industry_category     text[]        // parallel to industries; same length and order
   skills                text[]
-  skill_category        text[]
-  proficiency_level     text[]
-
+  skill_category        text[]        // parallel to skills; same length and order
+  proficiency_level     text[]        // parallel to skills
+                                      // "Basic", "Intermediate", "Advanced", "Expert", "Nice to have", "Not Mentioned"
 
   Note: '''
-    Silver → Staging notes:
-    - posted/due_date_key are already int from silver; no date parsing needed here
-    - min/max_salary kept as varchar; cast to numeric in transform
-    - months_of_experience is nullable; transform layer decides how to reconcile
-      with min/max_experience_years in the job table
-    - company_external_id nullable; present only for topcv and vietnamworks
-    - arrays will be unnested into bridge_job_skill, bridge_job_industry, bridge_job_city
-    - id lookups (platform_id, company_id, city_id) all deferred to transform layer
+    Transform layer decisions:
+    - Dedup on (platform, external_id), keep first
+    - extracted_at: cast str → timestamp
+    - external_id: cast to str
+    - due_date_key: parse_date() applied for LinkedIn/Facebook rows before casting to Int64; nullable
+    - min/max_experience: str → float → multiply by 12 → round → Int64 → rename to min/max_experience_months
+    - months_of_experience: inferred from avg(min/max) → min alone → max alone → median by seniority_level;
+      min/max_experience_months dropped after inference; 1 remaining null row (null seniority_level) left as null
+    - min/max_salary: cast to Int64 (round before cast); left as null
+    - salary_currency / salary_unit_text: revisit after re-run with fixed extraction prompt
+    - is_salary_negotiable: true if both min/max salary are null
+    - benefits: null → "Not specified" (plain string)
+    - seniority_level: null → "Mid Level"
+    - company_logo_url: str cast with null preservation (.where())
+    - industries / industry_category / skills / skill_category: [] → ["Not specified"]
+    - city_name, company_name, company_external_id: left as null
+    - id lookups (platform_id, company_id, city_id) deferred to load layer
   '''
 }
