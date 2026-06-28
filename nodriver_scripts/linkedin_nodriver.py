@@ -273,7 +273,7 @@ async def main():
         browser_args=[
             "--lang=en-US",
             "--accept-lang=en,en-US",
-            "--disable-blink-features=AutomationControlled",
+            # "--disable-blink-features=AutomationControlled",
             "--password-store=basic",
             "--disable-save-password-bubble",
             "--disable-features=PasswordManagerOnboarding,AutofillServerCommunication",
