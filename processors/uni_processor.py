@@ -94,6 +94,11 @@ stg_df = pd.concat([
     vietnamworks,
 ], ignore_index=True)
 
+stg_df.rename(columns={
+    'company_external_id':'external_company_id'
+}, inplace=True)
+
+
 # for col in stg_df.columns:
 #     with open('null_report.txt', 'a') as f:
 #         f.write(f'{col}: {stg_df[col].isna().sum()}')
