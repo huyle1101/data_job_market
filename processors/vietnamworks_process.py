@@ -7,7 +7,7 @@ import re
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from shared.processor_utils import parse_date, city_mapping_array
 from shared.log_utils import setup_process_log
-from shared.api_utils import GeminiJobExtractor
+from shared.api_utils import LLMJobExtractor
 
 log = setup_process_log("vietnamworks")
 
@@ -86,7 +86,7 @@ df['is_salary_negotiable'] = df['min_salary'].isna() & df['max_salary'].isna()
 
 UNTOUCH_COLS     = ["posted_date_key","due_date_key","benefits","job_url","platform","salary_currency","salary_unit_text","months_of_experience","company_logo_url", "min_salary","max_salary", "external_id", "is_salary_negotiable","company_name", "company_external_id"]
 
-extractor = GeminiJobExtractor(
+extractor = LLMJobExtractor(
     df=df,
     output_parquet=str(output_file),
     config={
@@ -94,8 +94,10 @@ extractor = GeminiJobExtractor(
         'context': ['job_description', 'title'],
         'fill_null': ['city_name']
     },
-    api_key_list=[os.getenv(f"API_KEY_{i:02d}") for i in range(7, 13)],
-    model_list=[os.getenv(f"MODEL_{i:02d}") for i in range(1, 5)]
+    gemini_key_list=[os.getenv(f"GEMINI_KEY_{i:02d}") for i in range(7, 13)],
+    groq_key_list=[os.getenv(f"GROQ_KEY_{i:02d}") for i in range(8, 15)],
+    cerebras_key_list=[os.getenv(f"CEREBRAS_KEY_{i:02d}") for i in range(3, 5)],
+    openrouter_key_list=[os.getenv(f"OR_KEY_{i:02d}") for i in range(7, 13)]
 )
 df_final, status = extractor.run()
 
