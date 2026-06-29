@@ -11,6 +11,7 @@ from google import genai
 from google.genai import types
 from shared.taxonomy import TaxonomyStore
 from shared.log_utils import setup_process_log
+from shared.llm_clients import ProviderPool, build_extraction_providers, build_relevance_providers
 from dotenv import load_dotenv
 import random
 load_dotenv()
@@ -126,14 +127,16 @@ def select_field_blocks(blocks: dict[str, str], gemini_fields: list[str]) -> lis
     ]
 
 
-class GeminiJobExtractor:
+class LLMJobExtractor:
     def __init__(
         self,
         df: pd.DataFrame,
         output_parquet: str,
         config: dict,
-        api_key_list,
-        model_list,
+        gemini_key_list=None,
+        groq_key_list=None,
+        cerebras_key_list=None,
+        openrouter_key_list=None,
         batch_size: int = 5,
         relevance_batch_size: int = 5,
         max_retries: int = 10,
@@ -145,12 +148,12 @@ class GeminiJobExtractor:
         config structure:
             {
                 "untouch":   ["external_id", "job_url"],   # never sent to gemini
-                "context":   ["title", "job_description"], # gemini reads, never modifies
-                "fill_null": ["skills", "employment_type"] # gemini fills if null exists
+                "context":   ["title", "job_description"], # llm reads, never modifies
+                "fill_null": ["skills", "employment_type"] # llm fills if null exists
             }
 
         fill_null columns are checked once against the full df before run():
-        - if a column has no nulls at all → treated as untouch (skip gemini)
+        - if a column has no nulls at all → treated as untouch (skip llm)
         - if any null exists             → gemini is asked to fill it
 
         example — df has 100 rows, employment_type is fully populated:
@@ -181,27 +184,58 @@ class GeminiJobExtractor:
         self.platform = str(self.df.iloc[0]["platform"])
         self.log = setup_process_log(self.platform.lower())
 
-        # api keys and models — rotation happens across both dimensions
-        self.api_key_list = api_key_list
-        self.model_list = model_list
-        random.shuffle(self.api_key_list)
-        random.shuffle(self.model_list)
-        if not self.api_key_list:
+        # api keys - provider models are hardcoded in shared.llm_clients.
+        self.gemini_key_list = [k for k in (gemini_key_list or []) if k]
+        self.groq_key_list = [k for k in (groq_key_list or []) if k]
+        self.cerebras_key_list = [k for k in (cerebras_key_list or []) if k]
+        self.openrouter_key_list = [k for k in (openrouter_key_list or []) if k]
+
+        # Keep key order randomized like the old Gemini-only implementation,
+        # while preserving model priority within each provider.
+        random.shuffle(self.gemini_key_list)
+        random.shuffle(self.groq_key_list)
+        random.shuffle(self.cerebras_key_list)
+        random.shuffle(self.openrouter_key_list)
+
+        if not any([self.gemini_key_list, self.groq_key_list, self.cerebras_key_list, self.openrouter_key_list]):
             try:
                 raise ValueError("no valid api keys provided.")
             except ValueError:
                 self.log.error("no valid api keys provided.", exc_info=True)
                 raise
-        if not self.model_list:
-            try:
-                raise ValueError("no valid models provided.")
-            except ValueError:
-                self.log.error("no valid models provided.", exc_info=True)
-                raise
 
-        self.key_idx = 0
-        self.model_idx = 0
-        self.client = genai.Client(api_key=self.api_key_list[0])
+        self.relevance_pool = ProviderPool(
+            build_relevance_providers(
+                self.gemini_key_list,
+                self.groq_key_list,
+                self.cerebras_key_list,
+            ),
+            log=self.log,
+            name="relevance",
+        )
+        self.extraction_pool = ProviderPool(
+            build_extraction_providers(
+                self.gemini_key_list,
+                self.groq_key_list,
+                self.openrouter_key_list,
+                self.cerebras_key_list,
+            ),
+            log=self.log,
+            name="extraction",
+        )
+
+        if not self.relevance_pool.has_available_provider():
+            try:
+                raise ValueError("no valid relevance providers configured.")
+            except ValueError:
+                self.log.error("no valid relevance providers configured.", exc_info=True)
+                raise
+        if not self.extraction_pool.has_available_provider():
+            try:
+                raise ValueError("no valid extraction providers configured.")
+            except ValueError:
+                self.log.error("no valid extraction providers configured.", exc_info=True)
+                raise
 
         self.batch_size = batch_size
         self.relevance_batch_size = relevance_batch_size
@@ -241,17 +275,18 @@ class GeminiJobExtractor:
         # fill_null cols are extracted only if at least one row is null.
         self.fill_null_fields = self.resolve_gemini_fields()
 
-        # Gemini should handle both: missing/unclassified target cols + fill_null cols.
+        # LLM should handle both: missing/unclassified target cols + fill_null cols.
         # Linked arrays such as skills/category/proficiency are expanded together.
         self.gemini_fields = self.resolve_requested_fields()
 
         self.log.info(
             f"Platform={self.platform} | check_job_relevance={self.check_job_relevance} | "
-            f"{len(self.api_key_list)} key(s) | models={self.model_list}"
+            f"relevance_providers={self.relevance_pool.describe()} | "
+            f"extraction_providers={self.extraction_pool.describe()}"
         )
         self.log.info(f"Fill_null_fields needing gemini: {self.fill_null_fields}")
         self.log.info(f"to_extract columns: {self.to_extract}")
-        self.log.info(f"Gemini will request: {self.gemini_fields}")
+        self.log.info(f"LLM will request: {self.gemini_fields}")
 
 
 
@@ -286,7 +321,7 @@ class GeminiJobExtractor:
         for group in field_groups.values():
             if expanded & group:
                 expanded |= group
-        return GeminiJobExtractor.ordered_stg_fields(expanded)
+        return LLMJobExtractor.ordered_stg_fields(expanded)
 
     def normalize_output_schema(self, df: pd.DataFrame) -> pd.DataFrame:
         """Guarantee output contains the full staging schema and helper cols.
@@ -378,88 +413,6 @@ class GeminiJobExtractor:
         """
         requested = self.ordered_stg_fields(set(self.to_extract) | set(self.fill_null_fields))
         return self.expand_linked_fields(requested)
-
-    # key/model rotation logic
-    def current_model(self) -> str:
-        return self.model_list[self.model_idx]
-
-    def model_label(self) -> str:
-        return f"{self.current_model()} [{self.model_idx + 1}/{len(self.model_list)}]"
-
-    def rotate(self) -> bool:
-        """rotate to next model in current key first.
-        if all models exhausted → switch to next key and reset model to 0.
-        if all keys exhausted → return False (caller should sleep 65s).
-
-        rotation order example with 2 keys and 3 models each:
-            key0/model0 → key0/model1 → key0/model2
-            → key1/model0 → key1/model1 → key1/model2
-            → all exhausted → return False → caller sleeps 65s, resets
-        """
-        next_model = self.model_idx + 1
-
-        if next_model < len(self.model_list):
-            # still models left in current key
-            self.model_idx = next_model
-            self.log.warning(f"Rotated to model: {self.model_label()}")
-            return True
-
-        # all models exhausted for current key — try next key
-        next_key = self.key_idx + 1
-        if next_key < len(self.api_key_list):
-            self.key_idx = next_key
-            self.model_idx = 0
-            self.client = genai.Client(api_key=self.api_key_list[self.key_idx])
-            self.log.warning(
-                f"Rotated to key #{self.key_idx + 1}, reset to model: {self.model_label()}"
-            )
-            return True
-
-        # all keys and models exhausted
-        return False
-
-    # if faced with 5xx errors -> sleep and rotate to the next key, reset model index
-    # if the error still persists with the new key, then exponential wait and rotate + reset model
-    def handle_error(self, err: str, attempt: int) -> int:
-        """decide rotation strategy based on error type.
-        returns updated attempt count.
-
-        - 429 / quota exhausted → rotate key/model immediately, short sleep
-        - 5xx / unavailable     → sleep first (exponential backoff, capped at 60s),
-                                then rotate to next key + reset model
-        - other errors          → non-retryable, force exit
-        """
-        is_quota = "429" in err or "RESOURCE_EXHAUSTED" in err
-        is_server = any(x in err for x in ["500", "503", "INTERNAL", "UNAVAILABLE"])
-
-        if is_quota:
-            rotated = self.rotate()
-            if rotated:
-                time.sleep(2)
-                return attempt  # don't increment — retry with new key/model
-            else:
-                self.log.warning("All keys and models exhausted — sleeping 65s then resetting.")
-                time.sleep(65)
-                self.key_idx = 0
-                self.model_idx = 0
-                self.client = genai.Client(api_key=self.api_key_list[0])
-                return attempt + 1
-
-        if is_server:
-            base_wait = 5 * (2 ** attempt)
-            jitter = random.uniform(0, base_wait * 0.2)
-            wait_time = base_wait + jitter
-            self.log.warning(
-                f"5xx error (attempt {attempt + 1}/{self.max_retries}) — "
-                f"sleeping {wait_time:.1f}s, retrying same key..."
-            )
-            time.sleep(wait_time)
-            return attempt + 1
-
-        # other errors (e.g. response.text is None, safety block, unexpected API shape)
-        # — not retryable by rotating keys; log and let caller return fallback
-        self.log.error(f"Non-retryable error: {err[:150]}", exc_info=True)
-        return self.max_retries  # force exit from retry loop
 
     # check for checkpoint
     def has_checkpoint(self) -> bool:
@@ -570,7 +523,7 @@ class GeminiJobExtractor:
         )
 
     def check_relevance_batch(self, profiles: list[dict]) -> list[dict]:
-        """call gemini to check relevance for a batch of profiles.
+        """call llm to check relevance for a batch of profiles.
         returns list of {"is_data_relevant": bool, "is_job_relevant": bool}.
         on unrecoverable error, defaults all to False (safe fallback — extraction
         will still run and produce error_log if data is truly bad).
@@ -581,19 +534,19 @@ class GeminiJobExtractor:
 
         while attempt < self.max_retries:
             try:
-                response = self.client.models.generate_content(
-                    model=self.current_model(),
-                    contents=prompt,
+                raw = self.relevance_pool.generate(
+                    prompt,
                     config=self.relevance_config,
-                )
+                    max_retries=self.max_retries,
+                    temperature=0.1,
+                ).strip()
             except Exception as e:
-                attempt = self.handle_error(str(e), attempt)
-                continue
+                self.log.error(f"Relevance provider pool failed: {e}", exc_info=True)
+                return fallback
 
             try:
-                if response.text is None:
-                    raise ValueError("relevance response.text is None (empty or blocked response).")
-                raw = response.text.strip()
+                if not raw:
+                    raise ValueError("relevance response text is empty.")
                 match = re.search(r"\[.*\]", raw, re.DOTALL)
                 if not match:
                     raise ValueError("no json array found in relevance response.")
@@ -656,7 +609,7 @@ class GeminiJobExtractor:
             return ""
 
     def process_batch(self, profiles: list[dict]) -> list[dict]:
-        """call gemini to extract fields for a batch of profiles.
+        """call llm to extract fields for a batch of profiles.
         returns list of dicts with gemini_fields as keys.
         on failure, returns empty dicts with error_log set.
         """
@@ -667,19 +620,19 @@ class GeminiJobExtractor:
 
         while attempt < self.max_retries:
             try:
-                response = self.client.models.generate_content(
-                    model=self.current_model(),
-                    contents=prompt,
+                raw = self.extraction_pool.generate(
+                    prompt,
                     config=self.extract_config,
-                )
+                    max_retries=self.max_retries,
+                    temperature=0.1,
+                ).strip()
             except Exception as e:
-                attempt = self.handle_error(str(e), attempt)
-                continue
+                self.log.error(f"Extraction provider pool failed: {e}", exc_info=True)
+                return fallback
 
             try:
-                if response.text is None:
-                    raise ValueError("extraction response.text is None (empty or blocked response).")
-                raw = response.text.strip()
+                if not raw:
+                    raise ValueError("extraction response text is empty.")
                 match = re.search(r"\[.*\]", raw, re.DOTALL)
                 if not match:
                     raise ValueError("no json array found in extraction response.")
@@ -784,7 +737,7 @@ class GeminiJobExtractor:
 
             except Exception as e:
                 self.log.error(f"Failed to build results from parsed response: {e}", exc_info=True)
-                attempt = self.handle_error(str(e), attempt)
+                attempt = self.max_retries
 
         return fallback
 
@@ -853,7 +806,7 @@ class GeminiJobExtractor:
                 profiles = self.build_profiles(chunk_idx, df)
                 self.log.info(
                     f"relevance batch {rb_num}/{len(rel_batches)} | "
-                    f"key #{self.key_idx + 1} | {self.model_label()}"
+                    f"{self.relevance_pool.current_label()}"
                 )
                 flags = self.check_relevance_batch(profiles)
                 for profile, flag in zip(profiles, flags):
@@ -894,7 +847,7 @@ class GeminiJobExtractor:
 
             self.log.info(
                 f"Batch {batch_num}/{total_batches} | "
-                f"Key #{self.key_idx + 1} | {self.model_label()}"
+                f"{self.extraction_pool.current_label()}"
             )
             results = self.process_batch(profiles)
 
