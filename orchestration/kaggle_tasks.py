@@ -1,28 +1,32 @@
 """
-kaggle_tasks.py — Kaggle nightly automation
-===========================================
+kaggle_tasks.py — Kaggle upload then push kernel
+===============================================
 
 Pipeline:
 1. Stage local data + local utils into kaggle_staging/
-2. Push a new version to an existing Kaggle Dataset by Kaggle CLI
-3. Push Kaggle kernel
-4. Poll kernel status until complete/error/timeout
-5. Pull kernel output back to local machine
+2. Upload kaggle_staging/ to an existing Kaggle Dataset
+3. As soon as Kaggle accepts the dataset version, wait 10 seconds
+4. Push the Kaggle kernel
+5. Poll kernel status until complete/error/timeout
+6. Pull kernel output back to kaggle_results/
 
 Important:
-- This file is for a recurring/nightly pipeline.
-- The Kaggle Dataset must already exist.
-- This file intentionally does NOT call api.dataset_create_version().
-- This file intentionally does NOT call api.dataset_create_new().
+- This file still uploads the dataset.
+- This file does NOT confirm/check dataset version after upload.
+- This file does NOT call api.dataset_create_version().
+- This file does NOT call api.dataset_create_new().
 """
 
 from __future__ import annotations
 
 import json
 import logging
+import os
+import queue
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -48,7 +52,13 @@ PROCESSORS_SRC = REPO_ROOT / "processors"
 KERNEL_DIR = REPO_ROOT / "kaggle"
 KERNEL_METADATA_PATH = KERNEL_DIR / "kernel-metadata.json"
 
-DATASET_UPLOAD_TIMEOUT_SECONDS = 60 * 30
+WAIT_AFTER_UPLOAD_ACCEPTED_SECONDS = 10
+
+DATASET_UPLOAD_ACCEPTED_MARKERS = (
+    "Dataset version is being created",
+    "Dataset version created",
+)
+
 POLL_INTERVAL_SECONDS = 30
 POLL_TIMEOUT_SECONDS = 60 * 60 * 3
 
@@ -66,7 +76,7 @@ logger = logging.getLogger(__name__)
 
 
 # =============================================================================
-# Kaggle helpers
+# Kaggle/API helpers
 # =============================================================================
 
 def get_kaggle_api():
@@ -79,16 +89,7 @@ def get_kaggle_api():
 
 
 def get_kaggle_executable() -> str:
-    """
-    Prefer the kaggle.exe inside the active virtual environment.
-
-    On Windows, if Python is:
-        F:\\repo\\venv\\Scripts\\python.exe
-    then Kaggle is usually:
-        F:\\repo\\venv\\Scripts\\kaggle.exe
-
-    If it is not there, fall back to the kaggle command from PATH.
-    """
+    """Prefer kaggle.exe from the active virtual environment."""
     kaggle_exe = Path(sys.executable).with_name("kaggle.exe")
 
     if kaggle_exe.exists():
@@ -97,30 +98,154 @@ def get_kaggle_executable() -> str:
     return "kaggle"
 
 
-def run_command(command: list[str], timeout_seconds: int) -> None:
-    """
-    Run a command while streaming output directly to the terminal.
+def stop_process_tree(process: subprocess.Popen) -> None:
+    """Stop a process and its children."""
+    if process.poll() is not None:
+        return
 
-    This avoids the Kaggle Python API hang around dataset_create_version().
-    A timeout prevents the nightly job from hanging forever.
-    """
-    logger.info("Running command: %s", " ".join(command))
+    if os.name == "nt":
+        subprocess.run(
+            ["taskkill", "/PID", str(process.pid), "/T", "/F"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+        return
+
+    process.terminate()
 
     try:
-        completed = subprocess.run(
-            command,
-            check=False,
-            timeout=timeout_seconds,
-        )
-    except subprocess.TimeoutExpired as error:
-        raise TimeoutError(
-            f"Command timed out after {timeout_seconds}s: {' '.join(command)}"
-        ) from error
+        process.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait(timeout=5)
 
-    if completed.returncode != 0:
-        raise RuntimeError(
-            f"Command failed with exit code {completed.returncode}: {' '.join(command)}"
-        )
+
+def read_stdout_chars(stdout, output_queue: queue.Queue[str]) -> None:
+    """Read stdout one character at a time so Kaggle progress-bar output cannot block by line."""
+    try:
+        while True:
+            char = stdout.read(1)
+
+            if char == "":
+                break
+
+            output_queue.put(char)
+    finally:
+        output_queue.put("__EOF__")
+
+
+def run_kaggle_upload_until_accepted(command: list[str]) -> None:
+    """
+    Run `kaggle datasets version`.
+clear
+    Once Kaggle prints "Dataset version is being created", the upload has been
+    accepted by Kaggle. Then:
+    - wait 10 seconds
+    - stop only the local Kaggle CLI process if it is still alive
+    - continue to the kernel step
+
+    No dataset version confirmation/check is performed.
+    """
+    command_text = " ".join(command)
+
+    logger.info("Running Kaggle Dataset upload command: %s", command_text)
+    print("\n[kaggle_tasks] DATASET UPLOAD STEP", flush=True)
+    print(f"[kaggle_tasks] Command: {command_text}", flush=True)
+
+    creationflags = 0
+    if os.name == "nt":
+        creationflags = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+
+    process = subprocess.Popen(
+        command,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        bufsize=0,
+        creationflags=creationflags,
+    )
+
+    assert process.stdout is not None
+
+    output_queue: queue.Queue[str] = queue.Queue()
+    thread = threading.Thread(
+        target=read_stdout_chars,
+        args=(process.stdout, output_queue),
+        daemon=True,
+    )
+    thread.start()
+
+    output_buffer = ""
+
+    while True:
+        try:
+            char = output_queue.get(timeout=0.1)
+        except queue.Empty:
+            if process.poll() is not None and not thread.is_alive():
+                return_code = process.wait(timeout=5)
+
+                if return_code != 0:
+                    raise RuntimeError(
+                        f"Kaggle dataset upload failed with exit code {return_code}: "
+                        f"{command_text}\nLast output:\n{output_buffer[-2000:]}"
+                    )
+
+                logger.info("Kaggle Dataset upload command exited successfully.")
+                print(
+                    f"\n[kaggle_tasks] Upload command exited. Waiting "
+                    f"{WAIT_AFTER_UPLOAD_ACCEPTED_SECONDS}s before pushing kernel.",
+                    flush=True,
+                )
+                time.sleep(WAIT_AFTER_UPLOAD_ACCEPTED_SECONDS)
+                return
+
+            continue
+
+        if char == "__EOF__":
+            return_code = process.wait(timeout=5)
+
+            if return_code != 0:
+                raise RuntimeError(
+                    f"Kaggle dataset upload failed with exit code {return_code}: "
+                    f"{command_text}\nLast output:\n{output_buffer[-2000:]}"
+                )
+
+            logger.info("Kaggle Dataset upload command exited successfully.")
+            print(
+                f"\n[kaggle_tasks] Upload command exited. Waiting "
+                f"{WAIT_AFTER_UPLOAD_ACCEPTED_SECONDS}s before pushing kernel.",
+                flush=True,
+            )
+            time.sleep(WAIT_AFTER_UPLOAD_ACCEPTED_SECONDS)
+            return
+
+        print(char, end="", flush=True)
+        output_buffer += char
+
+        if len(output_buffer) > 5000:
+            output_buffer = output_buffer[-5000:]
+
+        if any(marker in output_buffer for marker in DATASET_UPLOAD_ACCEPTED_MARKERS):
+            print(
+                f"\n[kaggle_tasks] Upload accepted by Kaggle. Waiting "
+                f"{WAIT_AFTER_UPLOAD_ACCEPTED_SECONDS}s before pushing kernel.",
+                flush=True,
+            )
+
+            time.sleep(WAIT_AFTER_UPLOAD_ACCEPTED_SECONDS)
+
+            if process.poll() is None:
+                print(
+                    "[kaggle_tasks] Stopping local Kaggle CLI process and continuing.",
+                    flush=True,
+                )
+                stop_process_tree(process)
+
+            return
 
 
 # =============================================================================
@@ -136,6 +261,7 @@ def require_dir_has_files(path: Path, label: str) -> None:
     require_path_exists(path, label)
 
     has_file = any(item.is_file() for item in path.rglob("*"))
+
     if not has_file:
         raise FileNotFoundError(f"{label} exists but contains no files: {path}")
 
@@ -201,6 +327,7 @@ def write_dataset_metadata() -> None:
     }
 
     metadata_path = STAGING_DIR / "dataset-metadata.json"
+
     metadata_path.write_text(
         json.dumps(metadata, ensure_ascii=False, indent=2),
         encoding="utf-8",
@@ -240,6 +367,7 @@ def sync_kernel_dataset_source(dataset_slug: str) -> str:
     metadata = read_kernel_metadata()
 
     kernel_slug = metadata.get("id")
+
     if not kernel_slug:
         raise ValueError(
             f"Missing 'id' in {KERNEL_METADATA_PATH}. "
@@ -275,8 +403,8 @@ def upload_dataset_task() -> str:
     """
     Stage local files and upload them as a new version of an existing Kaggle Dataset.
 
-    Uses Kaggle CLI instead of api.dataset_create_version() because the Python
-    API can hang after uploading files.
+    After Kaggle accepts the upload, wait 10 seconds and continue directly.
+    No dataset version confirmation/check is performed.
     """
     copy_source_to_staging()
     write_dataset_metadata()
@@ -295,12 +423,9 @@ def upload_dataset_task() -> str:
         "zip",
     ]
 
-    run_command(
-        command=command,
-        timeout_seconds=DATASET_UPLOAD_TIMEOUT_SECONDS,
-    )
+    run_kaggle_upload_until_accepted(command)
 
-    logger.info("Uploaded new Kaggle Dataset version for %s.", DATASET_SLUG)
+    logger.info("Dataset upload step finished/accepted for %s.", DATASET_SLUG)
 
     clear_kaggle_to_process_dir()
 
