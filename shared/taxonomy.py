@@ -175,11 +175,51 @@ class TaxonomyStore:
     # Public API
     # ---------------------------------------------------------------
     @property
-    def canonical_names(self) -> list[str]:
-        """Canonical names to inject into LLM prompts as *guidance* — no
-        longer the only acceptable output, since resolve() is the real
-        safety net now."""
+    def all_canonical_names(self) -> list[str]:
+        """All canonical names, including pending_review entries.
+
+        Use this for audit/review tooling only. Do not inject this full list
+        into LLM prompts, because pending_review entries can grow quickly and
+        dominate the prompt.
+        """
         return sorted({e.canonical for e in self.entries.values()})
+
+    @property
+    def canonical_names(self) -> list[str]:
+        """Prompt-safe canonical names.
+
+        Historically this returned every entry. For the Kaggle/local-LLM
+        workflow, keep prompts small and clean by exposing only entries whose
+        status is "confirmed". The resolver still keeps the full taxonomy in
+        memory, so exact/fuzzy matching and pending_review persistence continue
+        to work after model output is produced.
+        """
+        return self.confirmed_canonical_names
+
+    @property
+    def confirmed_canonical_names(self) -> list[str]:
+        """Same as canonical_names, but excludes "pending_review" entries.
+
+        Prompts should use this instead of canonical_names. Unconfirmed
+        terms are unbounded and grow every time the LLM extracts a term
+        that didn't exist yet (add_new() defaults to status="pending_review"),
+        so canonical_names silently grows forever and can dominate prompt
+        size over time.
+
+        Example: a taxonomy with 1,672 total skill entries may have only
+        397 "confirmed" ones -> using this property instead of
+        canonical_names drops ~1,275 unreviewed names from the prompt.
+
+        Short terms (e.g. "AI", "SQL", "C#") are not specially prioritized
+        here on purpose: anything short enough to be fuzzy-match-unsafe
+        (see MIN_FUZZY_LEN) is also unlikely to get auto-confirmed without
+        review, so confirmed entries already tend to retain the short,
+        well-established terms naturally.
+        """
+        return sorted({
+            e.canonical for e in self.entries.values()
+            if str(e.status).strip().lower() == "confirmed"
+        })
 
     def get(self, sid: str) -> Optional[TaxonomyEntry]:
         return self.entries.get(sid)
@@ -289,3 +329,14 @@ class TaxonomyStore:
 
     def __len__(self):
         return len(self.entries)
+
+def load_confirmed_canonical_names(path: str) -> list[str]:
+    """Load only canonical names whose taxonomy status is confirmed.
+
+    This small helper is useful for prompt construction code that does not
+    instantiate TaxonomyStore directly. It keeps the full taxonomy file intact
+    for post-processing/resolution, but returns only reviewed terms for the LLM
+    prompt.
+    """
+    store = TaxonomyStore(path=path)
+    return store.confirmed_canonical_names
