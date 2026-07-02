@@ -31,3 +31,6 @@ shared/relevance_prompt.md
 db.sqlite3
 null_report.txt
 test_folder/
+kaggle_to_process/
+kaggle_results/
+kaggle_staging/
