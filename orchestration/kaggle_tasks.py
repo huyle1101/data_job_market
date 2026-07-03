@@ -23,6 +23,7 @@ import json
 import logging
 import os
 import queue
+import re
 import shutil
 import subprocess
 import sys
@@ -38,7 +39,7 @@ from prefect import task
 # Config
 # =============================================================================
 
-DATASET_SLUG = "quanghuylt/job-market-kaggle-to-process"
+DATASET_SLUG = "quanghuylt/to-process"
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -57,6 +58,8 @@ WAIT_AFTER_UPLOAD_ACCEPTED_SECONDS = 10
 DATASET_UPLOAD_ACCEPTED_MARKERS = (
     "Dataset version is being created",
     "Dataset version created",
+    "Dataset is being created",  # output khi dùng `kaggle datasets create` (dataset mới)
+    "Dataset created",
 )
 
 POLL_INTERVAL_SECONDS = 30
@@ -248,6 +251,24 @@ clear
             return
 
 
+def run_kaggle_cli(command: list[str], label: str) -> str:
+    """Run a kaggle CLI command to completion and return combined stdout/stderr."""
+    logger.info("Running: %s", " ".join(command))
+    result = subprocess.run(
+        command,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=600,  # tránh treo vô hạn
+    )
+    print(result.stdout, flush=True)
+    if result.returncode != 0:
+        raise RuntimeError(f"{label} failed (exit {result.returncode}):\n{result.stdout[-2000:]}")
+    return result.stdout
+
+
 # =============================================================================
 # File helpers
 # =============================================================================
@@ -360,7 +381,12 @@ def write_kernel_metadata(metadata: dict[str, Any]) -> None:
 
 def sync_kernel_dataset_source(dataset_slug: str) -> str:
     """
-    Make sure kaggle/kernel-metadata.json references the uploaded dataset.
+    Make sure kaggle/kernel-metadata.json references only the current dataset.
+
+    This pipeline uses exactly one upstream dataset at a time, so
+    dataset_sources is fully replaced (not appended to) with [dataset_slug].
+    This prevents stale/renamed dataset slugs from lingering and being
+    mounted alongside the current one.
 
     Return the kernel slug from metadata["id"].
     """
@@ -376,13 +402,12 @@ def sync_kernel_dataset_source(dataset_slug: str) -> str:
 
     dataset_sources = metadata.get("dataset_sources") or []
 
-    if dataset_slug not in dataset_sources:
-        dataset_sources.append(dataset_slug)
-        metadata["dataset_sources"] = dataset_sources
+    if dataset_sources != [dataset_slug]:
+        metadata["dataset_sources"] = [dataset_slug]
         write_kernel_metadata(metadata)
-        logger.info("Added dataset source %s to kernel metadata.", dataset_slug)
+        logger.info("Set kernel metadata dataset source to %s.", dataset_slug)
     else:
-        logger.info("Kernel metadata already contains dataset source %s.", dataset_slug)
+        logger.info("Kernel metadata already references dataset source %s.", dataset_slug)
 
     return kernel_slug
 
@@ -398,10 +423,34 @@ def get_kernel_status_value(response: Any) -> str | None:
 # Prefect tasks
 # =============================================================================
 
+def dataset_exists(dataset_slug: str) -> bool:
+    """
+    Check whether the Kaggle dataset already exists.
+
+    Kaggle CLI has no `datasets status` subcommand, so we use
+    `datasets files <slug>` as an existence probe: it succeeds (exit 0)
+    if the dataset exists, and fails (non-zero exit / 404) if it doesn't.
+    """
+    result = subprocess.run(
+        [get_kaggle_executable(), "datasets", "files", dataset_slug],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=60,
+    )
+    return result.returncode == 0
+
+
 @task(name="upload_dataset")
 def upload_dataset_task() -> str:
     """
-    Stage local files and upload them as a new version of an existing Kaggle Dataset.
+    Stage local files and upload them to the Kaggle Dataset.
+
+    If the dataset already exists, push a new version (`datasets version`).
+    If it does not exist (e.g. it was deleted), create it from scratch
+    (`datasets create`).
 
     After Kaggle accepts the upload, wait 10 seconds and continue directly.
     No dataset version confirmation/check is performed.
@@ -409,19 +458,30 @@ def upload_dataset_task() -> str:
     copy_source_to_staging()
     write_dataset_metadata()
 
-    logger.info("Creating new Kaggle Dataset version for %s...", DATASET_SLUG)
-
-    command = [
-        get_kaggle_executable(),
-        "datasets",
-        "version",
-        "-p",
-        str(STAGING_DIR),
-        "-m",
-        "Automated nightly data upload",
-        "--dir-mode",
-        "zip",
-    ]
+    if dataset_exists(DATASET_SLUG):
+        logger.info("Dataset %s exists. Creating a new version...", DATASET_SLUG)
+        command = [
+            get_kaggle_executable(),
+            "datasets",
+            "version",
+            "-p",
+            str(STAGING_DIR),
+            "-m",
+            "Automated nightly data upload",
+            "--dir-mode",
+            "zip",
+        ]
+    else:
+        logger.info("Dataset %s does not exist. Creating it...", DATASET_SLUG)
+        command = [
+            get_kaggle_executable(),
+            "datasets",
+            "create",
+            "-p",
+            str(STAGING_DIR),
+            "--dir-mode",
+            "zip",
+        ]
 
     run_kaggle_upload_until_accepted(command)
 
@@ -435,31 +495,49 @@ def upload_dataset_task() -> str:
 @task(name="push_kernel")
 def push_kernel_task(dataset_slug: str) -> str:
     """Push the Kaggle kernel after ensuring metadata references the dataset."""
-    api = get_kaggle_api()
-
     require_path_exists(KERNEL_DIR, "Kernel directory")
     require_path_exists(KERNEL_METADATA_PATH, "Kernel metadata file")
 
     kernel_slug = sync_kernel_dataset_source(dataset_slug)
 
     logger.info("Pushing Kaggle kernel from %s...", KERNEL_DIR)
-    api.kernels_push(str(KERNEL_DIR))
+    run_kaggle_cli(
+        [get_kaggle_executable(), "kernels", "push", "-p", str(KERNEL_DIR)],
+        "Kernel push",
+    )
 
     logger.info("Pushed Kaggle kernel: %s", kernel_slug)
 
     return kernel_slug
 
 
+def parse_kernel_status_from_cli(output: str) -> str:
+    """Parse the status keyword out of `kaggle kernels status` CLI text output.
+
+    Kaggle CLI prints e.g.: has status "KernelWorkerStatus.RUNNING"
+    or sometimes just: has status "complete"
+    """
+    match = re.search(r'has status "([\w.]+)"', output)
+
+    if not match:
+        return "unknown"
+
+    raw_status = match.group(1)
+    # "KernelWorkerStatus.RUNNING" -> "running"; "complete" -> "complete"
+    return raw_status.split(".")[-1].lower()
+
+
 @task(name="poll_kernel_status", retries=0)
 def poll_status_task(kernel_slug: str) -> str:
     """Poll the Kaggle kernel until it completes, errors, gets cancelled, or times out."""
-    api = get_kaggle_api()
-
     elapsed = 0
 
     while elapsed < POLL_TIMEOUT_SECONDS:
-        response = api.kernels_status(kernel_slug)
-        status = get_kernel_status_value(response)
+        output = run_kaggle_cli(
+            [get_kaggle_executable(), "kernels", "status", kernel_slug],
+            "Kernel status check",
+        )
+        status = parse_kernel_status_from_cli(output)
 
         logger.info("Kernel status: %s | elapsed=%ss", status, elapsed)
 
@@ -467,10 +545,11 @@ def poll_status_task(kernel_slug: str) -> str:
             logger.info("Kaggle kernel completed successfully: %s", kernel_slug)
             return status
 
-        if status in {"error", "cancelled", "cancelAcknowledged"}:
+        if "error" in status or "cancel" in status:
             raise RuntimeError(
                 f"Kaggle kernel finished with status '{status}', not 'complete'. "
-                f"Kernel: {kernel_slug}"
+                f"Kernel: {kernel_slug}. Check the logs at "
+                f"https://www.kaggle.com/code/{kernel_slug} for details."
             )
 
         time.sleep(POLL_INTERVAL_SECONDS)
@@ -485,12 +564,13 @@ def poll_status_task(kernel_slug: str) -> str:
 @task(name="pull_output")
 def pull_output_task(kernel_slug: str) -> Path:
     """Download the Kaggle kernel output to local kaggle_results/."""
-    api = get_kaggle_api()
-
     clean_dir(DOWNLOAD_ROOT)
 
     logger.info("Pulling Kaggle kernel output for %s...", kernel_slug)
-    api.kernels_output(kernel_slug, path=str(DOWNLOAD_ROOT))
+    run_kaggle_cli(
+        [get_kaggle_executable(), "kernels", "output", kernel_slug, "-p", str(DOWNLOAD_ROOT)],
+        "Kernel output pull",
+    )
 
     logger.info("Pulled Kaggle kernel output to %s.", DOWNLOAD_ROOT)
 
