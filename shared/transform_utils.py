@@ -13,7 +13,7 @@ three phases of the pipeline, each phase touching a different subset of it:
   Phase B (Kaggle, extract)  -> build_relevance_prompt / build_extract_prompt to
                                  assemble prompts, parse_relevance_response /
                                  parse_extract_response to parse the local model's
-                                 output. Taxonomy is read here (canonical_names) but
+                                 output. Taxonomy is read here with status == confirmed only, but
                                  never resolved/written here.
   Phase C (local, finalize)  -> resolve_result_taxonomy to canonicalize skills/
                                  industries against the local TaxonomyStore, plus
@@ -126,6 +126,54 @@ def select_field_blocks(blocks: dict[str, str], requested_fields: list[str]) -> 
         block for key, block in blocks.items()
         if wanted & field_groups.get(key, {key})
     ]
+
+
+def load_confirmed_canonical_names(
+    taxonomy_path: str | Path,
+    taxonomy_label: str = "taxonomy",
+    log: Optional[logging.Logger] = None,
+) -> list[str]:
+    """Return unique canonical names whose taxonomy status is confirmed.
+
+    This is the only approved helper for building Kaggle prompt taxonomy lists.
+    It reads the JSON snapshot directly and excludes pending_review / rejected
+    entries so the model only sees reviewed canonical names.
+    """
+    path = Path(taxonomy_path)
+    data = json.loads(path.read_text(encoding="utf-8"))
+
+    if isinstance(data, dict):
+        items = data.values()
+    elif isinstance(data, list):
+        items = data
+    else:
+        raise ValueError(f"Unsupported taxonomy JSON shape in {path}: {type(data).__name__}")
+
+    names: list[str] = []
+    seen: set[str] = set()
+    skipped_non_confirmed = 0
+
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        if str(item.get("status", "")).strip().lower() != "confirmed":
+            skipped_non_confirmed += 1
+            continue
+        canonical = str(item.get("canonical") or "").strip()
+        if canonical and canonical not in seen:
+            names.append(canonical)
+            seen.add(canonical)
+
+    message = (
+        f"Loaded {len(names)} confirmed {taxonomy_label} taxonomy names "
+        f"from {path.name}; skipped {skipped_non_confirmed} non-confirmed entries."
+    )
+    if log:
+        log.info(message)
+    else:
+        _logger.info(message)
+
+    return names
 
 
 # ---------------------------------------------------------------------------
@@ -300,11 +348,11 @@ def build_extract_prompt(profiles: list[dict], llm_fields: list[str],
                           log: logging.Logger) -> str:
     """Build the full extraction prompt using field blocks from batch_extract.md.
 
-    skills_canonical_names / industries_canonical_names are read-only snapshots
-    from the local TaxonomyStore (confirmed_canonical_names) so the model can
-    pick an existing canonical term directly when one fits. This is the only
-    taxonomy touchpoint on the Kaggle side — nothing here writes to the
-    taxonomy, it only reads a list of names passed in.
+    skills_canonical_names / industries_canonical_names should be produced by
+    load_confirmed_canonical_names(...) so the model only sees taxonomy entries
+    whose status is confirmed. This is the only taxonomy touchpoint on the
+    Kaggle side — nothing here writes to the taxonomy, it only reads a list of
+    names passed in.
     """
     try:
         category_lines = "\n".join(f'  - "{c}"' for c in skill_category_enum)
