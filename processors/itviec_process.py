@@ -104,8 +104,8 @@ def run():
         "config": config,
         "llm_fields": llm_fields,
         "check_job_relevance": check_job_relevance,
-        "batch_size": 5,
-        "relevance_batch_size": 5,
+        "batch_size": 2,
+        "relevance_batch_size": 2,
     }
     meta_export_path.write_text(json.dumps(metadata, indent=2), encoding="utf-8")
 
