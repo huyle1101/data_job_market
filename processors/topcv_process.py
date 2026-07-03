@@ -7,19 +7,24 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from shared.processor_utils import remove_html_tags, parse_date, city_mapping
 from shared.log_utils import setup_process_log
-from shared.api_utils import GeminiJobExtractor
+from shared import transform_utils as tu
+
+PLATFORM = "topcv"
+input_base_dir = Path(f"/data_job_market_repo/data/bronze/{PLATFORM}")
+kaggle_to_process_dir = Path("/data_job_market_repo/kaggle_to_process")
+UNTOUCH_COLS = ["posted_date_key","due_date_key","benefits","job_url","platform","salary_currency","salary_unit_text","months_of_experience","company_logo_url", "min_salary","max_salary", "external_id", "is_salary_negotiable","company_name", "company_external_id"]
+CONTEXT_COLS = ['job_description', 'title']
+FILL_NULL_COLS = ['city_name']
 
 
 def run():
-    log = setup_process_log("topcv") 
+    log = setup_process_log(PLATFORM) 
 
-    input_base_dir = Path("/data_job_market_repo/data/bronze/topcv")
     target_date = max([d.name.split("=")[1] for d in input_base_dir.glob("date=*")])
     log.info(f"Date found: {target_date}")
     input_dir = input_base_dir / f"date={target_date}"
-    output_dir = Path("/data_job_market_repo/data/silver/topcv")
-    output_file = output_dir / f"data_{target_date}.parquet"
-    output_file.parent.mkdir(parents=True, exist_ok=True)
+    kaggle_to_process_dir.mkdir(parents=True, exist_ok=True)
+    export_base = kaggle_to_process_dir / f"{PLATFORM}_{target_date}"
 
     records = []
     for input_file in input_dir.glob("*.jsonl"):
@@ -68,27 +73,43 @@ def run():
     df['is_salary_negotiable'] = df['min_salary'].isna() & df['max_salary'].isna()
     df['city_name'] = city_mapping(df['city_name'])
 
-    UNTOUCH_COLS = ["posted_date_key","due_date_key","benefits","job_url","platform","salary_currency","salary_unit_text","months_of_experience","company_logo_url", "min_salary","max_salary", "external_id", "is_salary_negotiable","company_name", "company_external_id"]
 
     for i in range(len(df)):
         df.loc[i, 'employment_type'] = None
         df.loc[i, 'industries'] = None
         
-    extractor = GeminiJobExtractor(
-        df=df,
-        output_parquet=str(output_file),
-        config={
-            'untouch': UNTOUCH_COLS,
-            'context': ['job_description', 'title'],
-            'fill_null': ['city_name']
-        },
-        api_key_list=[os.getenv(f"API_KEY_{i:02d}") for i in range(19, 25)],
-        model_list=[os.getenv(f"MODEL_{i:02d}") for i in range(1, 5)],
-    )
-    df_final, status = extractor.run()
+    config = {"untouch": UNTOUCH_COLS, "context": CONTEXT_COLS, "fill_null": FILL_NULL_COLS}
 
-    log.info(f"{target_date}: Extracted {len(df_final)} rows -> {output_file}")
-    log.info(status)
+    # normalize schema + resolve which fields the model must return
+    df = tu.normalize_output_schema(df)
+    added = tu.add_missing_columns(df, tu.stg_cols)
+    if added:
+        log.info(f"Added missing staging columns with none: {added}")
+    to_extract, fill_null_fields, llm_fields = tu.resolve_requested_fields(df, config, log)
+    check_job_relevance = tu.is_facebook_style_platform(PLATFORM)
+
+    log.info(f"Platform={PLATFORM} | check_job_relevance={check_job_relevance}")
+    log.info(f"Fill_null fields needing model: {fill_null_fields}")
+    log.info(f"To_extract columns: {to_extract}")
+    log.info(f"Model will be asked to return: {llm_fields}")
+
+    # export df to a file: parquet (data) + json (run metadata) sharing a base name
+    df_export_path = export_base.with_suffix(".parquet")
+    meta_export_path = export_base.with_suffix(".json")
+    df.to_parquet(df_export_path, index=False)
+    metadata = {
+        "platform": PLATFORM,
+        "target_date": target_date,
+        "config": config,
+        "llm_fields": llm_fields,
+        "check_job_relevance": check_job_relevance,
+        "batch_size": 5,
+        "relevance_batch_size": 5,
+    }
+    meta_export_path.write_text(json.dumps(metadata, indent=2), encoding="utf-8")
+
+    log.info(f"Exported {len(df)} rows to {df_export_path}")
+    return df_export_path, meta_export_path
 
 
 if __name__ == "__main__":
