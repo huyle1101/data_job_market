@@ -391,15 +391,66 @@ def build_extract_prompt(profiles: list[dict], llm_fields: list[str],
 # which calls these once per attempt.)
 # ---------------------------------------------------------------------------
 
+def extract_json_array(raw: str) -> Optional[str]:
+    """Return the first *complete, bracket-balanced* JSON array found in raw.
+
+    Replaces the old greedy regex approach (re.search on '[' ... ']'), which is
+    greedy and has no notion of JSON structure: it simply grabs everything
+    between the FIRST '[' and the LAST ']' in the whole string. If the model
+    echoes part of the instructions/format example before its real answer (a
+    common failure mode for small local models under batched load), that
+    produces two separate '[...]' blocks, and the greedy regex stitches them
+    together into one invalid JSON blob — the exact "Expecting ',' delimiter"
+    errors seen in the extraction logs, always at the same structural offset
+    because the surrounding prompt template is identical every call.
+
+    This scans forward from the first '[', tracking bracket depth while
+    respecting quoted strings/escapes, and returns as soon as the array that
+    started at that '[' closes. Any trailing text after it (or a stray '['
+    later in raw) is ignored. If the array never closes (e.g. output was
+    truncated by max_tokens), returns None so the caller retries instead of
+    trying to json.loads a corrupted string.
+    """
+    start = raw.find("[")
+    if start == -1:
+        return None
+    depth = 0
+    in_string = False
+    escape = False
+    for i in range(start, len(raw)):
+        ch = raw[i]
+        if escape:
+            escape = False
+            continue
+        if ch == "\\":
+            escape = True
+            continue
+        if ch == '"':
+            in_string = not in_string
+            continue
+        if in_string:
+            continue
+        if ch == "[":
+            depth += 1
+        elif ch == "]":
+            depth -= 1
+            if depth == 0:
+                return raw[start:i + 1]
+    return None
+
+
 def parse_relevance_response(raw: str, expected_len: int, check_job_relevance: bool) -> Optional[list[dict]]:
     """Parse one relevance-check model response. Returns None on failure so the
     caller's retry loop knows to try again; raises nothing itself."""
     if not raw or not raw.strip():
         return None
-    match = re.search(r"\[.*\]", raw, re.DOTALL)
-    if not match:
+    json_str = extract_json_array(raw)
+    if not json_str:
         return None
-    parsed = json.loads(match.group())
+    try:
+        parsed = json.loads(json_str)
+    except json.JSONDecodeError:
+        return None
     if len(parsed) != expected_len:
         return None
     return [
@@ -419,10 +470,13 @@ def parse_extract_response(raw: str, expected_len: int, llm_fields: list[str]) -
     Returns None on failure so the caller's retry loop knows to try again."""
     if not raw or not raw.strip():
         return None
-    match = re.search(r"\[.*\]", raw, re.DOTALL)
-    if not match:
+    json_str = extract_json_array(raw)
+    if not json_str:
         return None
-    parsed = json.loads(match.group())
+    try:
+        parsed = json.loads(json_str)
+    except json.JSONDecodeError:
+        return None
     if len(parsed) != expected_len:
         return None
 
