@@ -76,6 +76,10 @@ class TaxonomyEntry:
     status: str = "confirmed"          # "confirmed" | "pending_review"
     aliases: list[str] = field(default_factory=list)
     note: Optional[str] = None         # e.g. "maybe dup of 'Hadoop' (score=87)"
+    occurrence_count: int = 0          # times resolve() has produced this entry
+    # while it was still pending_review. Not incremented once confirmed —
+    # at that point the count has done its job and confirmed entries don't
+    # need to keep growing an unbounded counter forever.
 
     def to_dict(self) -> dict:
         return {
@@ -84,6 +88,7 @@ class TaxonomyEntry:
             "status": self.status,
             "aliases": self.aliases,
             "note": self.note,
+            "occurrence_count": self.occurrence_count,
         }
 
     @staticmethod
@@ -95,6 +100,7 @@ class TaxonomyEntry:
             status=d.get("status", "confirmed"),
             aliases=list(d.get("aliases", [])),
             note=d.get("note"),
+            occurrence_count=d.get("occurrence_count", 0),
         )
 
 
@@ -109,6 +115,14 @@ class TaxonomyStore:
     # WRatio("Go", "Django") = 90, purely from sharing 1-2 letters. Short
     # abbreviation-style terms (R, Go, BA, SQL, Git...) must be resolved via
     # an exact alias instead of fuzzy guessing.
+
+    MIN_OCCURRENCES_TO_PROMOTE = 50   # a pending_review term with no strong
+    # fuzzy match gets auto-confirmed once it's been independently produced
+    # by the LLM this many times. Counts resolve() calls, not distinct job
+    # postings — a posting listing the same term multiple times (e.g. several
+    # "Domain Knowledge" entries) contributes multiple counts. Set high on
+    # purpose to compensate for that, per project decision to skip per-posting
+    # dedup in exchange for a simpler counter.
 
     def __init__(self, path: Optional[str] = None, seed: Optional[dict] = None):
         self.path = path
@@ -264,6 +278,36 @@ class TaxonomyStore:
         self._dirty = True
         self._rebuild_index()
 
+    def promote_frequent_pending(self, min_occurrences: Optional[int] = None) -> list[TaxonomyEntry]:
+        """Auto-confirm pending_review entries that have proven themselves by
+        showing up often enough on their own, independent of the fuzzy-match
+        auto-merge path in resolve().
+
+        This is the second half of the triage: entries with a strong fuzzy
+        match get merged as aliases immediately in resolve() (see
+        FUZZY_AUTO_MERGE_THRESHOLD); entries with no strong match instead
+        accumulate occurrence_count over repeated pipeline runs, and once a
+        term clears `min_occurrences` here it's treated as real rather than
+        noise/a one-off typo, and promoted to "confirmed" without a human
+        having to review it individually.
+
+        Intended to be called periodically by a separate reconciliation job
+        (not from the per-run Kaggle extraction pipeline, which only reads
+        confirmed entries and treats the taxonomy file as read-only).
+
+        Returns the list of entries that were promoted, for logging/audit —
+        callers should still persist the change with save() afterwards.
+        """
+        threshold = min_occurrences if min_occurrences is not None else self.MIN_OCCURRENCES_TO_PROMOTE
+        promoted = []
+        for entry in self.entries.values():
+            if entry.status == "pending_review" and entry.occurrence_count >= threshold:
+                entry.status = "confirmed"
+                promoted.append(entry)
+        if promoted:
+            self._dirty = True
+        return promoted
+
     def resolve(self, raw: str, category_hint: Optional[str] = None) -> tuple[str, bool, str]:
         """Resolve a raw LLM-extracted term against the taxonomy.
 
@@ -281,7 +325,11 @@ class TaxonomyStore:
         # Tier 1 — exact match against canonical name or a known alias
         sid = self._alias_index.get(key)
         if sid is not None:
-            return self.entries[sid].canonical, False, "exact"
+            entry = self.entries[sid]
+            if entry.status == "pending_review":
+                entry.occurrence_count += 1
+                self._dirty = True
+            return entry.canonical, False, "exact"
 
         # Tier 2 — fuzzy match. WRatio (rapidfuzz's blended scorer) was picked
         # over plain token_sort/token_set after calibrating against real
@@ -306,6 +354,9 @@ class TaxonomyStore:
                         entry.aliases.append(raw)
                         self._alias_index[key] = sid
                         self._dirty = True
+                    if entry.status == "pending_review":
+                        entry.occurrence_count += 1
+                        self._dirty = True
                     return entry.canonical, False, "fuzzy"
 
                 if score >= self.FUZZY_REVIEW_THRESHOLD:
@@ -315,11 +366,13 @@ class TaxonomyStore:
                     note = f"maybe dup of '{entry.canonical}' (score={score:.0f})"
                     new_entry = self.add_new(raw, category=category_hint,
                                               status="pending_review", note=note)
+                    new_entry.occurrence_count = 1
                     self._alias_index[key] = new_entry.id
                     return new_entry.canonical, True, "new"
 
         # Tier 3 — genuinely new
         entry = self.add_new(raw, category=category_hint, status="pending_review")
+        entry.occurrence_count = 1
         self._alias_index[key] = entry.id
         return entry.canonical, True, "new"
 
