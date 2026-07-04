@@ -360,7 +360,17 @@ def build_extract_prompt(profiles: list[dict], llm_fields: list[str],
         city_enum_lines = ", ".join(f'"{c}"' for c in city_name_enum)
         canonical_skills_lines = ", ".join(f'"{s}"' for s in skills_canonical_names)
         canonical_industries_lines = ", ".join(f'"{i}"' for i in industries_canonical_names)
-        keys_list = ", ".join(f'"{f}"' for f in llm_fields)
+        # skill_category / proficiency_level / industry_category are never
+        # separate top-level JSON keys the model emits — they live embedded
+        # inside each object in the skills / industries arrays instead (see
+        # the "skills" and "industries" FIELD blocks). Requesting them as
+        # their own parallel-array keys is what caused the model to lose
+        # sync between arrays (repetition loops, malformed JSON from
+        # mid-generation self-correction). llm_fields still carries them
+        # for output-column bookkeeping in the notebook/DB, just not here.
+        embedded_subfields = {"skill_category", "proficiency_level", "industry_category"}
+        model_facing_fields = [f for f in llm_fields if f not in embedded_subfields]
+        keys_list = ", ".join(f'"{f}"' for f in model_facing_fields)
         profile_blocks = "\n".join(
             f"=== PROFILE_{i} ===\n{p['raw_text']}" for i, p in enumerate(profiles)
         )
@@ -464,9 +474,59 @@ def parse_relevance_response(raw: str, expected_len: int, check_job_relevance: b
     ]
 
 
+def _unpack_skill_objects(raw_skills) -> tuple[list, list, list]:
+    """Split an array of {"name","category","proficiency"} objects into three
+    aligned flat lists for the (skills, skill_category, proficiency_level)
+    output columns. Each object is self-contained, so there is no length-sync
+    step needed here — unlike the old parallel-array format, one malformed
+    or missing sub-field can only affect its own skill, never shift every
+    skill after it out of alignment.
+
+    Tolerates a plain string instead of an object (model reverting to the
+    old flat-string habit) by filling in safe defaults, so a partial slip
+    back to the old format degrades gracefully instead of failing the whole
+    row.
+    """
+    names, categories, proficiencies = [], [], []
+    for item in raw_skills or []:
+        if isinstance(item, dict):
+            name = item.get("name") or item.get("skill")
+            if not name:
+                continue
+            names.append(str(name))
+            categories.append(item.get("category") or "Uncategorized / Others")
+            proficiencies.append(item.get("proficiency") or item.get("proficiency_level") or "Not Mentioned")
+        elif isinstance(item, str) and item.strip():
+            names.append(item)
+            categories.append("Uncategorized / Others")
+            proficiencies.append("Not Mentioned")
+    return names, categories, proficiencies
+
+
+def _unpack_industry_objects(raw_industries) -> tuple[list, list]:
+    """Split an array of {"name","category"} objects into two aligned flat
+    lists for the (industries, industry_category) output columns. Same
+    self-contained-object rationale as _unpack_skill_objects."""
+    names, categories = [], []
+    for item in raw_industries or []:
+        if isinstance(item, dict):
+            name = item.get("name") or item.get("industry")
+            if not name:
+                continue
+            names.append(str(name))
+            categories.append(item.get("category") or "Uncategorized")
+        elif isinstance(item, str) and item.strip():
+            names.append(item)
+            categories.append("Uncategorized")
+    return names, categories
+
+
 def parse_extract_response(raw: str, expected_len: int, llm_fields: list[str]) -> Optional[list[dict]]:
     """Parse one extraction model response into a list of raw (not yet taxonomy-
-    resolved) result dicts, with skills/industries arrays padded to equal length.
+    resolved) result dicts. skills/industries arrive from the model as arrays
+    of self-contained objects (see batch_extract.md) and are unpacked here
+    into the flat (skills, skill_category, proficiency_level) / (industries,
+    industry_category) columns the rest of the pipeline expects.
     Returns None on failure so the caller's retry loop knows to try again."""
     if not raw or not raw.strip():
         return None
@@ -489,25 +549,16 @@ def parse_extract_response(raw: str, expected_len: int, llm_fields: list[str]) -
                 result[key] = item[key]
         result["error_log"] = None
 
-        # pad/truncate linked arrays to match skills length — taxonomy
-        # resolution happens later, locally, in Phase C
-        skills_raw = result.get("skills") or []
-        categories_raw = result.get("skill_category") or []
-        proficiencies_raw = result.get("proficiency_level") or []
-        if len(categories_raw) != len(skills_raw):
-            categories_raw = (categories_raw + ["Uncategorized / Others"] * len(skills_raw))[:len(skills_raw)]
-        if len(proficiencies_raw) != len(skills_raw):
-            proficiencies_raw = (proficiencies_raw + ["Not mentioned"] * len(skills_raw))[:len(skills_raw)]
         if "skills" in result:
-            result["skill_category"] = categories_raw
-            result["proficiency_level"] = proficiencies_raw
+            names, categories, proficiencies = _unpack_skill_objects(result.get("skills"))
+            result["skills"] = names
+            result["skill_category"] = categories
+            result["proficiency_level"] = proficiencies
 
-        industries_raw = result.get("industries") or []
-        industry_cats_raw = result.get("industry_category") or []
-        if len(industry_cats_raw) != len(industries_raw):
-            industry_cats_raw = (industry_cats_raw + ["Uncategorized"] * len(industries_raw))[:len(industries_raw)]
         if "industries" in result:
-            result["industry_category"] = industry_cats_raw
+            names, categories = _unpack_industry_objects(result.get("industries"))
+            result["industries"] = names
+            result["industry_category"] = categories
 
         results.append(result)
     return results
