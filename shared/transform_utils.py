@@ -1,27 +1,3 @@
-"""
-transform_utils.py
-===================
-Pure data-processing library. This is `api_utils.py` with every live model-calling
-concern removed (no google.genai, no ProviderPool, no API keys, no retry/backoff,
-no request_delay sleeps).
-
-This module is copied verbatim into kaggle/local_utils/shared/ and is used by all
-three phases of the pipeline, each phase touching a different subset of it:
-
-  Phase A (local, prep)      -> schema/config resolution + row_to_text/build_profiles
-                                 to produce the export payload for Kaggle
-  Phase B (Kaggle, extract)  -> build_relevance_prompt / build_extract_prompt to
-                                 assemble prompts, parse_relevance_response /
-                                 parse_extract_response to parse the local model's
-                                 output. Taxonomy is read here with status == confirmed only, but
-                                 never resolved/written here.
-  Phase C (local, finalize)  -> resolve_result_taxonomy to canonicalize skills/
-                                 industries against the local TaxonomyStore, plus
-                                 checkpoint merge + save.
-
-No function here ever calls a model or makes a network request.
-"""
-
 import json
 import re
 import logging
@@ -83,11 +59,6 @@ stg_cols = [
     "skills", "skill_category", "proficiency_level",
 ]
 
-
-# ---------------------------------------------------------------------------
-# Prompt template loading (pure text — used on the Kaggle side to assemble
-# prompts, kept here since this whole module is copied into kaggle/local_utils/)
-# ---------------------------------------------------------------------------
 
 def load_prompt(name: str) -> str:
     if name not in prompt_cache:
@@ -176,10 +147,6 @@ def load_confirmed_canonical_names(
     return names
 
 
-# ---------------------------------------------------------------------------
-# Schema helpers (Phase A + Phase C)
-# ---------------------------------------------------------------------------
-
 def add_missing_columns(df: pd.DataFrame, cols: list[str]) -> list[str]:
     """Ensure df has every column in cols. Returns the columns that were added."""
     missing = [col for col in cols if col not in df.columns]
@@ -215,9 +182,6 @@ def normalize_output_schema(df: pd.DataFrame) -> pd.DataFrame:
     return df[preferred + extras]
 
 
-# ---------------------------------------------------------------------------
-# Config resolution (Phase A) — untouch / context / fill_null -> field lists
-# ---------------------------------------------------------------------------
 
 def resolve_to_extract(config: dict) -> list[str]:
     """stg cols not explicitly classified in config = real extraction targets."""
@@ -258,10 +222,6 @@ def is_facebook_style_platform(platform: str) -> bool:
     return platform.strip().lower() == "facebook"
 
 
-# ---------------------------------------------------------------------------
-# Row -> prompt text (Phase A builds these; Phase B/Kaggle assembles them
-# into full prompts)
-# ---------------------------------------------------------------------------
 
 def has_value(val) -> bool:
     """Return false for None, NaN, empty string, or empty list."""
@@ -309,9 +269,6 @@ def build_profiles(chunk_idx: list, df: pd.DataFrame, context_cols: list[str],
     return profiles
 
 
-# ---------------------------------------------------------------------------
-# Prompt assembly (Phase B / Kaggle side — pure text building, no model call)
-# ---------------------------------------------------------------------------
 
 def build_relevance_prompt(profiles: list[dict], check_job_relevance: bool) -> str:
     """is_job_relevant key/rules are only injected when platform=facebook."""
@@ -360,14 +317,6 @@ def build_extract_prompt(profiles: list[dict], llm_fields: list[str],
         city_enum_lines = ", ".join(f'"{c}"' for c in city_name_enum)
         canonical_skills_lines = ", ".join(f'"{s}"' for s in skills_canonical_names)
         canonical_industries_lines = ", ".join(f'"{i}"' for i in industries_canonical_names)
-        # skill_category / proficiency_level / industry_category are never
-        # separate top-level JSON keys the model emits — they live embedded
-        # inside each object in the skills / industries arrays instead (see
-        # the "skills" and "industries" FIELD blocks). Requesting them as
-        # their own parallel-array keys is what caused the model to lose
-        # sync between arrays (repetition loops, malformed JSON from
-        # mid-generation self-correction). llm_fields still carries them
-        # for output-column bookkeeping in the notebook/DB, just not here.
         embedded_subfields = {"skill_category", "proficiency_level", "industry_category"}
         model_facing_fields = [f for f in llm_fields if f not in embedded_subfields]
         keys_list = ", ".join(f'"{f}"' for f in model_facing_fields)
@@ -395,25 +344,9 @@ def build_extract_prompt(profiles: list[dict], llm_fields: list[str],
         return ""
 
 
-# ---------------------------------------------------------------------------
-# Response parsing (Phase B / Kaggle side — pure JSON parsing, no model call,
-# no taxonomy. The retry loop around a model call lives in the Kaggle notebook,
-# which calls these once per attempt.)
-# ---------------------------------------------------------------------------
-
 def extract_json_array(raw: str) -> Optional[str]:
-    """Return the first *complete, bracket-balanced* JSON array found in raw.
-
-    Replaces the old greedy regex approach (re.search on '[' ... ']'), which is
-    greedy and has no notion of JSON structure: it simply grabs everything
-    between the FIRST '[' and the LAST ']' in the whole string. If the model
-    echoes part of the instructions/format example before its real answer (a
-    common failure mode for small local models under batched load), that
-    produces two separate '[...]' blocks, and the greedy regex stitches them
-    together into one invalid JSON blob — the exact "Expecting ',' delimiter"
-    errors seen in the extraction logs, always at the same structural offset
-    because the surrounding prompt template is identical every call.
-
+    """Return the first complete, bracket-balanced JSON array found in raw.
+    
     This scans forward from the first '[', tracking bracket depth while
     respecting quoted strings/escapes, and returns as soon as the array that
     started at that '[' closes. Any trailing text after it (or a stray '['
@@ -564,10 +497,6 @@ def parse_extract_response(raw: str, expected_len: int, llm_fields: list[str]) -
     return results
 
 
-# ---------------------------------------------------------------------------
-# Taxonomy resolution (Phase C ONLY — local. Kaggle never calls these; it only
-# reads confirmed_canonical_names to build prompts.)
-# ---------------------------------------------------------------------------
 
 def unpack_taxonomy_resolve(resolve_result, fallback_category=None):
     """Normalize TaxonomyStore.resolve output — (canonical_name, is_new, match_tier)
@@ -641,11 +570,6 @@ def resolve_result_taxonomy(result: dict, skills_store, industries_store, log: l
         result["industry_category"] = resolved_ind_cats
 
     return result
-
-
-# ---------------------------------------------------------------------------
-# Checkpoint I/O (Phase A export + Phase C save)
-# ---------------------------------------------------------------------------
 
 def has_checkpoint(output_path: str, log: logging.Logger) -> bool:
     try:
