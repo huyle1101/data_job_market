@@ -2,47 +2,14 @@ import json
 import re
 import logging
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Literal
 import pandas as pd
-
-from shared.config import INDUSTRY_CATEGORY_MAP
 
 _logger = logging.getLogger(__name__)
 shared_dir = Path(__file__).resolve().parent
 
 # helper cols are always present in df but never sent to the model
 helper_cols = ["is_job_relevant", "is_data_relevant", "is_processed", "error_log", "extracted_at"]
-
-prompt_cache: dict[str, str] = {}
-prompt_parts_cache: dict[str, tuple[str, dict[str, str], str]] = {}
-field_block_re = re.compile(r"(.*?)", re.DOTALL)
-
-# fields that must always be requested together (linked columns)
-field_groups: dict[str, set[str]] = {
-    "skills": {"skills", "skill_category", "proficiency_level"},
-    "industry": {"industry", "industry_category"},
-}
-
-skill_category_enum = [
-    "Programming Language", "Database & Storage", "Data Integration & Orchestration",
-    "BI And Visualization", "Data Storytelling", "Machine Learning, AI & Data Science",
-    "Mathematics & Statistics", "Software Engineering Principles", "Cloud Platform",
-    "DevOps & SysAdmin", "Data Governance & Management", "Domain Knowledge",
-    "Soft Skill", "Foreign Language", "Uncategorized / Others",
-]
-
-# derived from config.py's INDUSTRY_CATEGORY_MAP so there is one source of truth
-# for the 12 parent industry categories, instead of a second hardcoded copy.
-industry_category_enum = list(INDUSTRY_CATEGORY_MAP.keys())
-
-city_name_enum = [
-    "Hanoi", "Hue", "Lai Chau", "Dien Bien", "Son La", "Lang Son", "Quang Ninh",
-    "Thanh Hoa", "Nghe An", "Ha Tinh", "Cao Bang", "Tuyen Quang", "Lao Cai",
-    "Thai Nguyen", "Phu Tho", "Bac Ninh", "Hung Yen", "Hai Phong", "Ninh Binh",
-    "Quang Tri", "Da Nang", "Quang Ngai", "Gia Lai", "Khanh Hoa", "Lam Dong",
-    "Dak Lak", "Ho Chi Minh City", "Dong Nai", "Tay Ninh", "Can Tho", "Vinh Long",
-    "Dong Thap", "Ca Mau", "An Giang",
-]
 
 # full set of staging-table columns. Any staging column not listed in
 # untouch/context/fill_null is treated as to_extract and requested from the model.
@@ -59,70 +26,84 @@ stg_cols = [
     "skills", "skill_category", "proficiency_level",
 ]
 
-
+# read prompt text from prompt file
 def load_prompt(name: str) -> str:
-    if name not in prompt_cache:
-        path = shared_dir / f"{name}.md"
-        try:
-            prompt_cache[name] = path.read_text(encoding="utf-8")
-        except OSError:
-            _logger.error(f"Failed to read prompt file '{path}'.", exc_info=True)
-            return ""
-    return prompt_cache[name]
+    path = shared_dir / f"{name}.md"
+    try:
+        return path.read_text(encoding="utf-8")
+    except OSError:
+        _logger.error(f"Failed to read prompt file '{path}'.", exc_info=True)
+        return ""
+
+# extract header, field blocks + instructions and footer from a prompt file
+def load_prompt_parts() -> tuple[str, dict[str, str], str]:
+    raw = load_prompt("batch_extract")
+
+    field_block_re = re.compile(
+        r"<!-- FIELD: (.*?) -->\n(.*?)\n<!-- /FIELD -->",
+        re.DOTALL,
+    )
+    matches = list(field_block_re.finditer(raw)) 
+
+    blocks = {m.group(1).strip(): m.group(2).strip("\n") for m in matches}
+    header = raw[:matches[0].start()].rstrip()
+    footer = raw[matches[-1].end():].lstrip()
+
+    return header, blocks, footer
+'''
+header = You are a Data Engineer.......Field-by-field rules for every key listed above:
+
+blocks = {
+    "title": title_instruction
+    "benefits": benefits_instruction
+    etc.
+    }
+    
+footer = Rules:
+- If data is missing for a field, use null (or [] for arrays).
+etc.
+'''
+
+# header, blocks, footer, matches = load_prompt_parts()
+# print(matches)
 
 
-def load_prompt_parts(name: str) -> tuple[str, dict[str, str], str]:
-    """Parse a field-templated .md into (header, {field: block_text}, footer)."""
-    if name not in prompt_parts_cache:
-        raw = load_prompt(name)
-        try:
-            matches = list(field_block_re.finditer(raw))
-            if not matches:
-                prompt_parts_cache[name] = (raw, {}, "")
-            else:
-                blocks = {m.group(1): m.group(2).strip("\n") for m in matches}
-                header = raw[: matches[0].start()].rstrip()
-                footer = raw[matches[-1].end():].lstrip()
-                prompt_parts_cache[name] = (header, blocks, footer)
-        except Exception:
-            _logger.error(f"Failed to parse prompt template '{name}'.", exc_info=True)
-            prompt_parts_cache[name] = (raw, {}, "")
-    return prompt_parts_cache[name]
+# fields that must always be requested together (linked columns)
+field_groups: dict[str, set[str]] = {
+    "skills": {"skills", "skill_category", "proficiency_level"},
+    "industry": {"industry", "industry_category"},
+}
 
-
-def select_field_blocks(blocks: dict[str, str], requested_fields: list[str]) -> list[str]:
-    """Only include field instruction blocks this run actually needs."""
-    wanted = set(requested_fields)
+# only include instructions of fields that are requested (llm_fields) in the prompt body
+# dont include column names since they r already in the prompt
+def select_field_blocks(blocks: dict[str, str], llm_fields: list[str]) -> list[str]:
+    requested = set(llm_fields)
+    
     return [
-        block for key, block in blocks.items()
-        if wanted & field_groups.get(key, {key})
+        instruction 
+        for name, instruction in blocks.items() 
+        if requested & field_groups.get(name, {name})
+        # if field name is in field_groups, get the linked fields, otherwise just use the field name itself in a set
     ]
 
 
+# used in run_extraction notebook, remember the logging variable is named "log"
 def load_confirmed_canonical_names(
     taxonomy_path: str | Path,
-    taxonomy_label: str = "taxonomy",
-    log: Optional[logging.Logger] = None,
+    taxonomy_label: Literal["skill", "industries"],
+    log,
 ) -> list[str]:
-    """Return unique canonical names whose taxonomy status is confirmed.
-ba    """
+    
     path = Path(taxonomy_path)
     data = json.loads(path.read_text(encoding="utf-8"))
 
-    if isinstance(data, dict):
-        items = data.values()
-    elif isinstance(data, list):
-        items = data
-    else:
-        raise ValueError(f"Unsupported taxonomy JSON shape in {path}: {type(data).__name__}")
-
-    names: list[str] = []
-    seen: set[str] = set()
+    items = data.values()
+    
+    names = []
+    seen = set()
     skipped_non_confirmed = 0
 
     for item in items:
-        if not isinstance(item, dict):
-            continue
         if str(item.get("status", "")).strip().lower() != "confirmed":
             skipped_non_confirmed += 1
             continue
@@ -135,86 +116,116 @@ ba    """
         f"Loaded {len(names)} confirmed {taxonomy_label} taxonomy names "
         f"from {path.name}; skipped {skipped_non_confirmed} non-confirmed entries."
     )
-    if log:
-        log.info(message)
-    else:
-        _logger.info(message)
+    
+    log.info(message)
 
     return names
 
-
+# add missing columns (not in stg_cols + helper_cols) with None as value placeholder
 def add_missing_columns(df: pd.DataFrame, cols: list[str]) -> list[str]:
-    """Ensure df has every column in cols. Returns the columns that were added."""
     missing = [col for col in cols if col not in df.columns]
     for col in missing:
         df[col] = None
-    return missing
 
-
+# return column list in stg_col order, with helper cols appended
 def ordered_stg_fields(fields) -> list[str]:
-    """Return fields in stg_cols order, with any non-stg fields appended."""
-    field_set = set(fields)
-    ordered = [col for col in stg_cols if col in field_set]
-    ordered += [col for col in fields if col not in set(stg_cols) and col not in ordered]
-    return ordered
+    fields_to_place = set(fields)
+    stg_cols_set = set(stg_cols)
 
+    # known staging columns first, in stg_cols' canonical order
+    result = [col for col in stg_cols if col in fields_to_place]
 
+    # append cols not in stg_col
+    for col in fields:
+        if col not in stg_cols_set and col not in result:
+            result.append(col)
+
+    return result
+
+# detect if a column in linled fields, if yes -> expand a single column to a complete group
 def expand_linked_fields(fields: list[str]) -> list[str]:
-    """Request linked/parallel columns together (e.g. skills + skill_category +
-    proficiency_level always travel as a set so the arrays stay aligned)."""
     expanded = set(fields)
-    for group in field_groups.values():
-        if expanded & group:
-            expanded |= group
+    for linked_group in field_groups.values():
+        any_field_in_group_was_requested = bool(expanded & linked_group)
+        if any_field_in_group_was_requested:
+            expanded.update(linked_group)
     return ordered_stg_fields(expanded)
 
 
+# guarantee that the output df has all staging + helper columns, in canonical order
 def normalize_output_schema(df: pd.DataFrame) -> pd.DataFrame:
-    """Guarantee output contains the full staging schema and helper cols."""
     add_missing_columns(df, stg_cols + helper_cols)
     preferred = stg_cols + helper_cols
     preferred_set = set(preferred)
     extras = [col for col in df.columns if col not in preferred_set]
     return df[preferred + extras]
 
-def is_facebook_style_platform(platform: str) -> bool:
-    """check_job_relevance only applies to facebook — other platforms are
-    structured job boards where every post is assumed to be a real job ad."""
+# construct to_extract, fill_null_fields, llm_fields from the requested columns and df's columns
+def resolve_requested_fields(
+    df: pd.DataFrame,
+    untouch_cols: list[str],
+    context_cols: list[str],
+    fill_null_cols: list[str],
+    log: logging.Logger,
+) -> tuple[list[str], list[str], list[str]]:
+
+    handled = set(untouch_cols) | set(context_cols) | set(fill_null_cols)
+    to_extract = ordered_stg_fields(set(stg_cols) - handled)
+
+    fill_null_fields = []
+    for col in fill_null_cols:
+
+        if df[col].isna().any():
+            fill_null_fields.append(col)
+        else:
+            log.info(f"Column '{col}' has no nulls, treated as untouch, skipping model request.")
+
+    requested = ordered_stg_fields(set(to_extract) | set(fill_null_fields))
+    llm_fields = expand_linked_fields(requested)
+    return to_extract, fill_null_fields, llm_fields
+
+# check if platform is Facebook -> decides whether to check job_relevant or not
+def platform_is_facebook(platform: str) -> bool:
     return platform.strip().lower() == "facebook"
 
-
+# check if a col has a value or not
 def has_value(val) -> bool:
-    """Return false for None, NaN, empty string, or empty list."""
     if val is None:
         return False
     try:
         if pd.isna(val):
             return False
     except (TypeError, ValueError):
+        # pd.isna() raises instead of returning a plain bool when val is a
+        # list/array (e.g. skills column) — ambiguous truth value. Fall
+        # through to the string check below in that case.
         pass
     return str(val).strip() not in ("", "[]")
 
-
+# turn a row into plain text for the model, only including context_cols + llm_fields that have values
 def row_to_text(row: pd.Series, context_cols: list[str], llm_fields: list[str], log: logging.Logger) -> str:
-    """Serialize a row to plain text for the prompt. Only context cols + fields
-    the model must return are included — untouch cols never get shown."""
     try:
         visible_cols = list(context_cols) + list(llm_fields)
         lines = [
             f"{col}: {row[col]}"
             for col in visible_cols
-            if col in row.index and has_value(row[col])
+            if col in row.index and has_value(row[col]) # row.index -> all column names
         ]
         return "\n".join(lines) if lines else "(no data)"
     except Exception as e:
         log.warning(f"Row_to_text failed for row (index={getattr(row, 'name', '?')}): {e}, using fallback.")
         return "(no data)"
+'''
+output example:
+title: Data Analyst
+job_description: ......
+skills: (no data) <llm_fields>
+'''
 
-
+# Build a list of {"idx": <df index>, "raw_text": <serialized row>} for a
+# chunk of row indices. idx is preserved so results map back to the right row
 def build_profiles(chunk_idx: list, df: pd.DataFrame, context_cols: list[str],
                     llm_fields: list[str], log: logging.Logger) -> list[dict]:
-    """Build a list of {"idx": <df index>, "raw_text": <serialized row>} for a
-    chunk of row indices. idx is preserved so results map back to the right row."""
     profiles = []
     for idx in chunk_idx:
         try:
@@ -223,18 +234,18 @@ def build_profiles(chunk_idx: list, df: pd.DataFrame, context_cols: list[str],
             log.warning(f"Build_profiles: index {idx} not found in df, skipping.")
             continue
         except Exception as e:
-            log.warning(f"Build_profiles: failed to serialize row {idx}: {e}, using fallback.")
+            log.warning(f"Build_profiles: failed to serialize row {idx}: {e}, using (no data) fallback.")
             raw_text = "(no data)"
         profiles.append({"idx": idx, "raw_text": raw_text})
     return profiles
 
 
 def build_relevance_prompt(profiles: list[dict], check_job_relevance: bool) -> str:
-    """is_job_relevant key/rules are only injected when platform=facebook."""
     profile_blocks = "\n".join(
         f"=== PROFILE_{i} ===\n{p['raw_text']}" for i, p in enumerate(profiles)
     )
 
+    # check job relevance prompt is only injected to prompt file if platform is Facebook
     job_relevance_key = ""
     job_relevance_rules = ""
     if check_job_relevance:
@@ -258,18 +269,42 @@ def build_relevance_prompt(profiles: list[dict], check_job_relevance: bool) -> s
     )
 
 
+skill_category_enum = [
+    "Programming Language", "Database & Storage", "Data Integration & Orchestration",
+    "BI And Visualization", "Data Storytelling", "Machine Learning, AI & Data Science",
+    "Mathematics & Statistics", "Software Engineering Principles", "Cloud Platform",
+    "DevOps & SysAdmin", "Data Governance & Management", "Domain Knowledge",
+    "Soft Skill", "Foreign Language", "Uncategorized / Others",
+]
+
+industry_category_enum = [
+    "Information Technology & Telecommunications",
+    "Finance & Banking",
+    "Retail & Consumer Goods",
+    "Healthcare & Life Sciences",
+    "Manufacturing & Production",
+    "Logistics & Supply Chain",
+    "Education & Training",
+    "Real Estate & Construction",
+    "Media, Entertainment & Marketing",
+    "Business Services & Consulting",
+    "Energy, Resources & Utilities",
+    "Hospitality, Travel & Tourism",
+]
+
+city_name_enum = [
+    "Hanoi", "Hue", "Lai Chau", "Dien Bien", "Son La", "Lang Son", "Quang Ninh",
+    "Thanh Hoa", "Nghe An", "Ha Tinh", "Cao Bang", "Tuyen Quang", "Lao Cai",
+    "Thai Nguyen", "Phu Tho", "Bac Ninh", "Hung Yen", "Hai Phong", "Ninh Binh",
+    "Quang Tri", "Da Nang", "Quang Ngai", "Gia Lai", "Khanh Hoa", "Lam Dong",
+    "Dak Lak", "Ho Chi Minh City", "Dong Nai", "Tay Ninh", "Can Tho", "Vinh Long",
+    "Dong Thap", "Ca Mau", "An Giang",
+]
+
 def build_extract_prompt(profiles: list[dict], llm_fields: list[str],
                           skills_canonical_names: list[str],
                           industries_canonical_names: list[str],
                           log: logging.Logger) -> str:
-    """Build the full extraction prompt using field blocks from batch_extract.md.
-
-    skills_canonical_names / industries_canonical_names should be produced by
-    load_confirmed_canonical_names(...) so the model only sees taxonomy entries
-    whose status is confirmed. This is the only taxonomy touchpoint on the
-    Kaggle side — nothing here writes to the taxonomy, it only reads a list of
-    names passed in.
-    """
     try:
         category_lines = "\n".join(f'  - "{c}"' for c in skill_category_enum)
         industry_category_lines = "\n".join(f'  - "{c}"' for c in industry_category_enum)
@@ -283,7 +318,7 @@ def build_extract_prompt(profiles: list[dict], llm_fields: list[str],
             f"=== PROFILE_{i} ===\n{p['raw_text']}" for i, p in enumerate(profiles)
         )
 
-        header, field_blocks, footer = load_prompt_parts("batch_extract")
+        header, field_blocks, footer = load_prompt_parts()
         body = "\n\n".join(select_field_blocks(field_blocks, llm_fields))
         template = "\n\n".join([header, body, footer])
 
@@ -302,58 +337,69 @@ def build_extract_prompt(profiles: list[dict], llm_fields: list[str],
         log.error("Failed to build extraction prompt.", exc_info=True)
         return ""
 
-
+# parse json array from raw model response, return None if not found or malformed
 def extract_json_array(raw: str) -> Optional[str]:
-    """Return the first complete, bracket-balanced JSON array found in raw.
+    start = raw.find("[") # find the first '[' in the raw string
     
-    This scans forward from the first '[', tracking bracket depth while
-    respecting quoted strings/escapes, and returns as soon as the array that
-    started at that '[' closes. Any trailing text after it (or a stray '['
-    later in raw) is ignored. If the array never closes (e.g. output was
-    truncated by max_tokens), returns None so the caller retries instead of
-    trying to json.loads a corrupted string.
-    """
-    start = raw.find("[")
+    # return None if there is no [ (raw string is malformed)
     if start == -1:
         return None
     depth = 0
+    
     in_string = False
     escape = False
+    # above 2 vars guarantee that we dont count [ or ] inside a string as a real bracket
+    
+    # loop thru raw string starting from the first [ to find the matching ]
     for i in range(start, len(raw)):
-        ch = raw[i]
+        character = raw[i]
         if escape:
             escape = False
             continue
-        if ch == "\\":
-            escape = True
+        if character == "\\": # check for \, the first \ is the escape char
+            escape = True # continue to next char, dont count [ ] in string wrapped by \'s
             continue
-        if ch == '"':
-            in_string = not in_string
-            continue
+        if character == '"':
+            in_string = not in_string # True if faced with an opening quote, False if faced with a closing quote
+            continue # continue to next char, dont count [ ] inside a string
         if in_string:
             continue
-        if ch == "[":
+        
+        # only count [ ] if we have passed the above checks, meaning we are not inside a string
+        if character == "[":
             depth += 1
-        elif ch == "]":
+        elif character == "]":
             depth -= 1
-            if depth == 0:
+            if depth == 0: # have found the final closing bracket (the one that matches the first [), return the json array string
                 return raw[start:i + 1]
     return None
+'''
+example:
+[
+  {
+    "mảng_con": [1, 2],
+    "bẫy_ngoặc": "Ký tự ] này rất nguy hiểm",
+    "bẫy_nháy": "Sếp bảo: \"Nhớ làm [gấp] nha\""
+  }
+]
+'''
 
 
-def parse_relevance_response(raw: str, expected_len: int, check_job_relevance: bool) -> Optional[list[dict]]:
-    """Parse one relevance-check model response. Returns None on failure so the
-    caller's retry loop knows to try again; raises nothing itself."""
-    if not raw or not raw.strip():
+def parse_relevance_response(raw_response: str, expected_len: int, check_job_relevance: bool, log: logging.Logger) -> Optional[list[dict]]:
+    if not raw_response or not raw_response.strip():
+        log.error("Relevance response is empty")
         return None
-    json_str = extract_json_array(raw)
+    json_str = extract_json_array(raw_response)
     if not json_str:
+        log.error("Relevance response does not contain a valid JSON array")
         return None
     try:
         parsed = json.loads(json_str)
     except json.JSONDecodeError:
+        log.error("Relevance response JSON is malformed", exc_info=True)
         return None
     if len(parsed) != expected_len:
+        log.error(f"Relevance response length {len(parsed)} does not match expected {expected_len}")
         return None
     return [
         {
@@ -365,82 +411,124 @@ def parse_relevance_response(raw: str, expected_len: int, check_job_relevance: b
         for item in parsed
     ]
 
-
-def _unpack_skill_objects(raw_skills) -> tuple[list, list, list]:
-    """Split an array of {"name","category","proficiency"} objects into three
-    aligned flat lists for the (skills, skill_category, proficiency_level)
-    output columns. Each object is self-contained, so there is no length-sync
-    step needed here — unlike the old parallel-array format, one malformed
-    or missing sub-field can only affect its own skill, never shift every
-    skill after it out of alignment.
-
-    Tolerates a plain string instead of an object (model reverting to the
-    old flat-string habit) by filling in safe defaults, so a partial slip
-    back to the old format degrades gracefully instead of failing the whole
-    row.
-    """
+# take raw skills array from model response and unpack into 3 flat arrays: names, categories, proficiencies
+# clean them also
+def unpack_skill_objects(raw_skills) -> tuple[list, list, list]:
     names, categories, proficiencies = [], [], []
-    for item in raw_skills or []:
+    
+    MAX_NAME_LENGTH = 50 
+    MAX_CAT_LENGTH = 50
+    WEIRD_CHAR_PATTERN = re.compile(r'[^a-zA-Z0-9\s\.,\-+#&]') # only allow letters, numbers, whitespace, and some common special characters
+    
+    for item in raw_skills or []: # or [] to handle None case, it lets the loop run thru [] so that it doesnt break if raw_skills is None
         if isinstance(item, dict):
-            name = item.get("name") or item.get("skill")
+            name = item.get("name")
             if not name:
                 continue
-            names.append(str(name))
-            categories.append(item.get("category") or "Uncategorized / Others")
-            proficiencies.append(item.get("proficiency") or item.get("proficiency_level") or "Not Mentioned")
+            
+            name_str = str(name).strip()
+            cat_str = str(item.get("category") or "Uncategorized / Others").strip()
+            prof_str = str(item.get("proficiency") or item.get("proficiency_level") or "Not Mentioned").strip()
+            
+            if len(name_str) > MAX_NAME_LENGTH or len(cat_str) > MAX_CAT_LENGTH:
+                continue 
+                
+            if WEIRD_CHAR_PATTERN.search(name_str):
+                continue
+            
+            names.append(name_str)
+            categories.append(cat_str)
+            proficiencies.append(prof_str)
+        
+        # deal with model returning list of only skill name, e.g ["Python", "SQL", "Giao tiếp"]
         elif isinstance(item, str) and item.strip():
-            names.append(item)
+            name_str = item.strip()
+            
+            if len(name_str) > MAX_NAME_LENGTH or WEIRD_CHAR_PATTERN.search(name_str):
+                continue
+            
+            names.append(name_str)
             categories.append("Uncategorized / Others")
             proficiencies.append("Not Mentioned")
+                    
     return names, categories, proficiencies
+'''
+[
+  {
+    "name": "Python",
+    "category": "Data Engineering",
+    "proficiency": "Senior"
+  },
+  {
+    "name": "Giao tiếp tiếng Anh",
+    "category": "Soft Skills",
+    "proficiency": "Intermediate"
+  },
+  {
+    "name": "Quản lý dự án Agile",
+    "category": "Management",
+    "proficiency": "Not Mentioned"
+  }
+]
 
 
-def _unpack_single_industry(raw_industry) -> tuple[str | None, str | None]:
-    """Extract (name, category) from the single industry object."""
+(
+  ["Python", "Giao tiếp tiếng Anh", "Quản lý dự án Agile"],       # names
+  ["Data Engineering", "Soft Skills", "Management"],              # categories
+  ["Senior", "Intermediate", "Not Mentioned"]                     # proficiencies
+)
+'''
+
+
+
+
+def unpack_single_industry(raw_industry) -> tuple[str | None, str | None]:
     if isinstance(raw_industry, dict):
-        name = raw_industry.get("name") or raw_industry.get("industry")
+        name = raw_industry.get("name")
         category = raw_industry.get("category") or "Uncategorized"
         return str(name) if name else None, category
     elif isinstance(raw_industry, str) and raw_industry.strip():
         return raw_industry, "Uncategorized"
     return None, None
 
+# rteturn a dict with all llm_fields as keys and None as values, used to initialize a result dict for each profile
+def empty_result(llm_fields: list[str]) -> dict:
+    return {field: None for field in llm_fields}
 
-def parse_extract_response(raw: str, expected_len: int, llm_fields: list[str]) -> Optional[list[dict]]:
-    """Parse one extraction model response into a list of raw (not yet taxonomy-
-    resolved) result dicts. skills arrive from the model as arrays
-    of self-contained objects, and industry as a single object. Unpacked here
-    into the flat expected columns.
-    Returns None on failure so the caller's retry loop knows to try again."""
+
+def parse_extract_response(raw: str, expected_len: int, llm_fields: list[str], log: logging.Logger) -> Optional[list[dict]]:
     if not raw or not raw.strip():
+        log.error("Extract response is empty")
         return None
     json_str = extract_json_array(raw)
     if not json_str:
+        log.error("Extract response does not contain a valid JSON array")
         return None
     try:
-        parsed = json.loads(json_str)
+        response_json = json.loads(json_str)
     except json.JSONDecodeError:
+        log.error("Extract response JSON is malformed", exc_info=True)
         return None
-    if len(parsed) != expected_len:
+    if len(response_json) != expected_len:
+        log.error(f"Extract response length {len(response_json)} does not match expected {expected_len}")
         return None
 
-    empty = lambda: {f: None for f in llm_fields}
     results = []
-    for item in parsed:
-        result = empty()
+    for item in response_json:
+        result = empty_result(llm_fields)
         for key in item:
             if key in result:
                 result[key] = item[key]
         result["error_log"] = None
 
         if "skills" in result:
-            names, categories, proficiencies = _unpack_skill_objects(result.get("skills"))
+            names, categories, proficiencies = unpack_skill_objects(result.get("skills"))
             result["skills"] = names
             result["skill_category"] = categories
             result["proficiency_level"] = proficiencies
 
         if "industry" in result:
-            name, category = _unpack_single_industry(result.get("industry"))
+            name, category = unpack_single_industry(result.get("industry"))
             result["industry"] = name
             result["industry_category"] = category
 
@@ -448,3 +536,73 @@ def parse_extract_response(raw: str, expected_len: int, llm_fields: list[str]) -
     return results
 
 
+def unpack_taxonomy_resolve(resolve_result, fallback_category=None):
+    """Normalize TaxonomyStore.resolve output — (canonical_name, is_new, match_tier)
+    — to (canonical, category). Category always comes from fallback_category since
+    resolve()'s tuple form doesn't carry one."""
+    if isinstance(resolve_result, dict):
+        canonical = (
+            resolve_result.get("canonical")
+            or resolve_result.get("canonical_name")
+            or resolve_result.get("name")
+        )
+        category = (
+            resolve_result.get("category")
+            or resolve_result.get("resolved_cat")
+            or resolve_result.get("resolved_category")
+            or fallback_category
+        )
+        return canonical, category
+    if isinstance(resolve_result, (tuple, list)):
+        canonical = resolve_result[0] if len(resolve_result) >= 1 else None
+        return canonical, fallback_category
+    return resolve_result, fallback_category
+
+
+def resolve_result_taxonomy(result: dict, skills_store, industries_store, log: logging.Logger) -> dict:
+    """Resolve a single raw extraction result's skills array and single industry
+    against the local TaxonomyStore instances, in place logic returning a new dict.
+    Mutates skills_store/industries_store (may set .dirty = True) — caller is
+    responsible for calling .save() on them afterward."""
+    
+    # process skill taxonomy
+    skills_raw = result.get("skills") or []
+    cats_raw = result.get("skill_category") or []
+    profs_raw = result.get("proficiency_level") or []
+
+    resolved_skills, resolved_cats, resolved_profs = [], [], []
+    for skill, cat, prof in zip(skills_raw, cats_raw, profs_raw):
+        try:
+            canonical, resolved_cat = unpack_taxonomy_resolve(
+                skills_store.resolve(skill, cat), fallback_category=cat,
+            )
+        except Exception as e:
+            log.warning(f"Skill taxonomy resolve failed for '{skill}': {e}, keeping raw value.")
+            canonical, resolved_cat = skill, cat
+        if canonical:
+            resolved_skills.append(canonical)
+            resolved_cats.append(resolved_cat)
+            resolved_profs.append(prof)
+
+    if "skills" in result:
+        result["skills"] = resolved_skills
+        result["skill_category"] = resolved_cats
+        result["proficiency_level"] = resolved_profs
+
+    # process industry taxonomy
+    ind_raw = result.get("industry")
+    ind_cat_raw = result.get("industry_category")
+
+    if ind_raw:
+        try:
+            canonical, resolved_cat = unpack_taxonomy_resolve(
+                industries_store.resolve(ind_raw, ind_cat_raw), fallback_category=ind_cat_raw,
+            )
+        except Exception as e:
+            log.warning(f"Industry taxonomy resolve failed for '{ind_raw}': {e}, keeping raw value.")
+            canonical, resolved_cat = ind_raw, ind_cat_raw
+        
+        result["industry"] = canonical
+        result["industry_category"] = resolved_cat
+
+    return result
