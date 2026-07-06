@@ -13,12 +13,12 @@ def remove_html_tags(text: str) -> str:
     return text.strip()
  
  
-def parse_date(value) -> int | None:
+def parse_date(value) -> str | None:
     if value is None:
         return None
     try:
         dt = dateutil_parser.parse(str(value), fuzzy=True)
-        return int(dt.strftime("%d%m%Y"))
+        return dt.strftime("%d%m%Y")
     except Exception:
         return None
 
