@@ -22,8 +22,8 @@ Table stg_job_postings {
   work_type             varchar(20)   // "On-site", "Remote", "Hybrid"
 
   // dates
-  posted_date_key       int           // YYYYMMDD
-  due_date_key          int           // YYYYMMDD; nullable; parse_date() applied for LinkedIn/Facebook before cast
+  posted_date_key       char(8)           // YYYYMMDD
+  due_date_key          char(8)           // YYYYMMDD; nullable; parse_date() applied for LinkedIn/Facebook before cast
 
   // salary — all nullable; currency and unit_text null when both min/max are null
   min_salary            int           // nullable; left as null in transform
