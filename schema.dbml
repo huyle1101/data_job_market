@@ -120,15 +120,6 @@ Table bridge_job_skill {
   }
 }
 
-Table bridge_job_industry {
-  id int [pk, increment]
-  job_id char(14) [not null]
-  industry_id int [not null]
-
-  Indexes {
-    (job_id, industry_id) [unique, name: "uq_job_industry"]
-  }
-}
 
 Table bridge_job_city {
   id int [pk, increment]
@@ -148,7 +139,6 @@ Ref: job.company_id > company.company_id
 Ref: company.platform_id > platform.platform_id
 Ref: bridge_job_skill.job_id > job.job_id
 Ref: bridge_job_skill.skill_id > skills.skill_id
-Ref: bridge_job_industry.job_id > job.job_id
-Ref: bridge_job_industry.industry_id > industry.industry_id
+Ref: job.job_id < industry.industry_id
 Ref: bridge_job_city.job_id > job.job_id
 Ref: bridge_job_city.city_id > city.city_id
