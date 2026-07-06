@@ -552,21 +552,3 @@ def resolve_result_taxonomy(result: dict, skills_store, industries_store, log: l
         result["industry_category"] = resolved_cat
 
     return result
-
-def has_checkpoint(output_path: str, log: logging.Logger) -> bool:
-    try:
-        if Path(output_path).exists():
-            log.info(f"Found checkpoint at {output_path}.")
-            return True
-    except OSError as e:
-        log.warning(f"Could not check checkpoint path '{output_path}': {e}, starting fresh.")
-    log.info("No checkpoint found, starting fresh.")
-    return False
-
-
-def save(df: pd.DataFrame, output_path: str, log: logging.Logger):
-    try:
-        normalize_output_schema(df).to_parquet(output_path, index=False)
-    except Exception:
-        log.error(f"Failed to save checkpoint to '{output_path}'.", exc_info=True)
-        raise
