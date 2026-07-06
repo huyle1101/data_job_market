@@ -15,12 +15,12 @@ helper_cols = ["is_job_relevant", "is_data_relevant", "is_processed", "error_log
 
 prompt_cache: dict[str, str] = {}
 prompt_parts_cache: dict[str, tuple[str, dict[str, str], str]] = {}
-field_block_re = re.compile(r"<!--\s*FIELD:\s*(\w+)\s*-->(.*?)<!--\s*/FIELD\s*-->", re.DOTALL)
+field_block_re = re.compile(r"(.*?)", re.DOTALL)
 
 # fields that must always be requested together (linked columns)
 field_groups: dict[str, set[str]] = {
     "skills": {"skills", "skill_category", "proficiency_level"},
-    "industries": {"industries", "industry_category"},
+    "industry": {"industry", "industry_category"},
 }
 
 skill_category_enum = [
@@ -55,7 +55,7 @@ stg_cols = [
     "salary_currency", "salary_unit_text",
     "min_experience", "max_experience",
     "city_name", "company_name", "company_logo_url",
-    "industries", "industry_category",
+    "industry", "industry_category",
     "skills", "skill_category", "proficiency_level",
 ]
 
@@ -105,11 +105,7 @@ def load_confirmed_canonical_names(
     log: Optional[logging.Logger] = None,
 ) -> list[str]:
     """Return unique canonical names whose taxonomy status is confirmed.
-
-    This is the only approved helper for building Kaggle prompt taxonomy lists.
-    It reads the JSON snapshot directly and excludes pending_review / rejected
-    entries so the model only sees reviewed canonical names.
-    """
+ba    """
     path = Path(taxonomy_path)
     data = json.loads(path.read_text(encoding="utf-8"))
 
@@ -182,7 +178,6 @@ def normalize_output_schema(df: pd.DataFrame) -> pd.DataFrame:
     return df[preferred + extras]
 
 
-
 def resolve_to_extract(config: dict) -> list[str]:
     """stg cols not explicitly classified in config = real extraction targets."""
     untouch = set(config.get("untouch", []))
@@ -220,7 +215,6 @@ def is_facebook_style_platform(platform: str) -> bool:
     """check_job_relevance only applies to facebook — other platforms are
     structured job boards where every post is assumed to be a real job ad."""
     return platform.strip().lower() == "facebook"
-
 
 
 def has_value(val) -> bool:
@@ -267,7 +261,6 @@ def build_profiles(chunk_idx: list, df: pd.DataFrame, context_cols: list[str],
             raw_text = "(no data)"
         profiles.append({"idx": idx, "raw_text": raw_text})
     return profiles
-
 
 
 def build_relevance_prompt(profiles: list[dict], check_job_relevance: bool) -> str:
@@ -436,30 +429,22 @@ def _unpack_skill_objects(raw_skills) -> tuple[list, list, list]:
     return names, categories, proficiencies
 
 
-def _unpack_industry_objects(raw_industries) -> tuple[list, list]:
-    """Split an array of {"name","category"} objects into two aligned flat
-    lists for the (industries, industry_category) output columns. Same
-    self-contained-object rationale as _unpack_skill_objects."""
-    names, categories = [], []
-    for item in raw_industries or []:
-        if isinstance(item, dict):
-            name = item.get("name") or item.get("industry")
-            if not name:
-                continue
-            names.append(str(name))
-            categories.append(item.get("category") or "Uncategorized")
-        elif isinstance(item, str) and item.strip():
-            names.append(item)
-            categories.append("Uncategorized")
-    return names, categories
+def _unpack_single_industry(raw_industry) -> tuple[str | None, str | None]:
+    """Extract (name, category) from the single industry object."""
+    if isinstance(raw_industry, dict):
+        name = raw_industry.get("name") or raw_industry.get("industry")
+        category = raw_industry.get("category") or "Uncategorized"
+        return str(name) if name else None, category
+    elif isinstance(raw_industry, str) and raw_industry.strip():
+        return raw_industry, "Uncategorized"
+    return None, None
 
 
 def parse_extract_response(raw: str, expected_len: int, llm_fields: list[str]) -> Optional[list[dict]]:
     """Parse one extraction model response into a list of raw (not yet taxonomy-
-    resolved) result dicts. skills/industries arrive from the model as arrays
-    of self-contained objects (see batch_extract.md) and are unpacked here
-    into the flat (skills, skill_category, proficiency_level) / (industries,
-    industry_category) columns the rest of the pipeline expects.
+    resolved) result dicts. skills arrive from the model as arrays
+    of self-contained objects, and industry as a single object. Unpacked here
+    into the flat expected columns.
     Returns None on failure so the caller's retry loop knows to try again."""
     if not raw or not raw.strip():
         return None
@@ -488,14 +473,13 @@ def parse_extract_response(raw: str, expected_len: int, llm_fields: list[str]) -
             result["skill_category"] = categories
             result["proficiency_level"] = proficiencies
 
-        if "industries" in result:
-            names, categories = _unpack_industry_objects(result.get("industries"))
-            result["industries"] = names
-            result["industry_category"] = categories
+        if "industry" in result:
+            name, category = _unpack_single_industry(result.get("industry"))
+            result["industry"] = name
+            result["industry_category"] = category
 
         results.append(result)
     return results
-
 
 
 def unpack_taxonomy_resolve(resolve_result, fallback_category=None):
@@ -522,10 +506,12 @@ def unpack_taxonomy_resolve(resolve_result, fallback_category=None):
 
 
 def resolve_result_taxonomy(result: dict, skills_store, industries_store, log: logging.Logger) -> dict:
-    """Resolve a single raw extraction result's skills/industries arrays against
-    the local TaxonomyStore instances, in place logic returning a new dict.
+    """Resolve a single raw extraction result's skills array and single industry
+    against the local TaxonomyStore instances, in place logic returning a new dict.
     Mutates skills_store/industries_store (may set .dirty = True) — caller is
     responsible for calling .save() on them afterward."""
+    
+    # process skill taxonomy
     skills_raw = result.get("skills") or []
     cats_raw = result.get("skill_category") or []
     profs_raw = result.get("proficiency_level") or []
@@ -549,25 +535,21 @@ def resolve_result_taxonomy(result: dict, skills_store, industries_store, log: l
         result["skill_category"] = resolved_cats
         result["proficiency_level"] = resolved_profs
 
-    industries_raw = result.get("industries") or []
-    industry_cats_raw = result.get("industry_category") or []
+    # process industry taxonomy
+    ind_raw = result.get("industry")
+    ind_cat_raw = result.get("industry_category")
 
-    resolved_inds, resolved_ind_cats = [], []
-    for ind, ind_cat in zip(industries_raw, industry_cats_raw):
+    if ind_raw:
         try:
             canonical, resolved_cat = unpack_taxonomy_resolve(
-                industries_store.resolve(ind, ind_cat), fallback_category=ind_cat,
+                industries_store.resolve(ind_raw, ind_cat_raw), fallback_category=ind_cat_raw,
             )
         except Exception as e:
-            log.warning(f"Industry taxonomy resolve failed for '{ind}': {e}, keeping raw value.")
-            canonical, resolved_cat = ind, ind_cat
-        if canonical:
-            resolved_inds.append(canonical)
-            resolved_ind_cats.append(resolved_cat)
-
-    if "industries" in result:
-        result["industries"] = resolved_inds
-        result["industry_category"] = resolved_ind_cats
+            log.warning(f"Industry taxonomy resolve failed for '{ind_raw}': {e}, keeping raw value.")
+            canonical, resolved_cat = ind_raw, ind_cat_raw
+        
+        result["industry"] = canonical
+        result["industry_category"] = resolved_cat
 
     return result
 
