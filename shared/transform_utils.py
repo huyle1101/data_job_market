@@ -302,6 +302,10 @@ city_name_enum = [
     "Dong Thap", "Ca Mau", "An Giang",
 ]
 
+
+skill_proficiency_enum = ["Basic", "Intermediate", "Advanced", "Expert", "Nice to have", "Not Mentioned"]
+
+
 def build_extract_prompt(profiles: list[dict], llm_fields: list[str],
                           skills_canonical_names: list[str],
                           industries_canonical_names: list[str],
