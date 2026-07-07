@@ -507,7 +507,7 @@ def parse_extract_response(raw: str, expected_len: int, llm_fields: list[str], l
         error = 'empty'
         return None, error
     json_str = extract_json_array(raw)
-    if not json_str:
+    if not json_str: # check if json_str is NOT None or 0 or empty data structure: "" / [] / {}
         log.error("Extract response contains an invalid JSON array")
         error = 'invalid'
         return None, error
