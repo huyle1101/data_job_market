@@ -501,7 +501,7 @@ def empty_result(llm_fields: list[str]) -> dict:
     return {field: None for field in llm_fields}
 
 
-def parse_extract_response(raw: str, expected_len: int, llm_fields: list[str], log: logging.Logger) -> Tuple[Optional[list[dict]], Optional[str]]:
+def parse_extract_response(raw: str, expected_len: int, llm_fields: list[str], log: logging.Logger) -> Tuple[Optional[list[dict]], Optional[Literal['empty', 'invalid', 'malformed']]]:
     if not raw or not raw.strip():
         log.error("Extract response is empty")
         error = 'empty'
