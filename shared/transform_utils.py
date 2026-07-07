@@ -163,11 +163,13 @@ def normalize_output_schema(df: pd.DataFrame) -> pd.DataFrame:
 # construct to_extract, fill_null_fields, llm_fields from the requested columns and df's columns
 def resolve_requested_fields(
     df: pd.DataFrame,
-    untouch_cols: list[str],
-    context_cols: list[str],
-    fill_null_cols: list[str],
+    config: json,
     log: logging.Logger,
 ) -> tuple[list[str], list[str], list[str]]:
+    
+    untouch_cols = config['untouch']
+    context_cols = config['context_cols']
+    fill_null_cols = config['fill_null_cols']
 
     handled = set(untouch_cols) | set(context_cols) | set(fill_null_cols)
     to_extract = ordered_stg_fields(set(stg_cols) - handled)
