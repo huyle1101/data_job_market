@@ -484,19 +484,32 @@ def unpack_skill_objects(raw_skills) -> tuple[list, list, list]:
 )
 '''
 
-
-
-
 def unpack_single_industry(raw_industry) -> tuple[str | None, str | None]:
+    WEIRD_CHAR_PATTERN = re.compile(r'[^a-zA-Z0-9\s\.,\-+#&]')
+    
     if isinstance(raw_industry, dict):
         name = raw_industry.get("name")
-        category = raw_industry.get("category") or "Uncategorized"
-        return str(name) if name else None, category
+        if not name:
+            return None, None
+        
+        name_str = WEIRD_CHAR_PATTERN.sub('', str(name)).strip()
+        cat_str = str(raw_industry.get("category") or "Uncategorized").strip()
+        
+        if not name_str:
+            return None, None
+            
+        return name_str, cat_str
+        
     elif isinstance(raw_industry, str) and raw_industry.strip():
-        return raw_industry, "Uncategorized"
+        name_str = WEIRD_CHAR_PATTERN.sub('', raw_industry).strip()
+        if not name_str:
+            return None, None
+            
+        return name_str, "Uncategorized"
+        
     return None, None
 
-# rteturn a dict with all llm_fields as keys and None as values, used to initialize a result dict for each profile
+# return a dict with all llm_fields as keys and None as values, used to initialize a result dict for each profile
 def empty_result(llm_fields: list[str]) -> dict:
     return {field: None for field in llm_fields}
 
