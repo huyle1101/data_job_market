@@ -202,7 +202,8 @@ def has_value(val) -> bool:
         pass
     return str(val).strip() not in ("", "[]")
 
-# turn a row into plain text for the model, only including context_cols + llm_fields that have values
+# turn a row into plain text for the model, only including context_cols + llm_fields
+# llm_fields is included here since model will be asked to return them, so they should be visible to the model
 def row_to_text(row: pd.Series, context_cols: list[str], llm_fields: list[str], log: logging.Logger) -> str:
     try:
         visible_cols = list(context_cols) + list(llm_fields)
