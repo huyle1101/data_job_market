@@ -168,8 +168,8 @@ def resolve_requested_fields(
 ) -> tuple[list[str], list[str], list[str]]:
     
     untouch_cols = config['untouch']
-    context_cols = config['context_cols']
-    fill_null_cols = config['fill_null_cols']
+    context_cols = config['context']
+    fill_null_cols = config['fill_null']
 
     handled = set(untouch_cols) | set(context_cols) | set(fill_null_cols)
     to_extract = ordered_stg_fields(set(stg_cols) - handled)
