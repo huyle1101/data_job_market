@@ -511,7 +511,8 @@ def parse_extract_response(raw: str, expected_len: int, llm_fields: list[str], l
         log.error("Extract response JSON is malformed", exc_info=True)
         return None
     if len(response_json) != expected_len:
-        log.error(f"Extract response length {len(response_json)} does not match expected {expected_len}")
+        response_json = response_json[:expected_len]  # truncate to expected length
+        log.error(f"Extract response length {len(response_json)} does not match expected {expected_len}, truncated to {expected_len}")
         return None
 
     results = []
