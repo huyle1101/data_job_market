@@ -87,7 +87,7 @@ def run():
     if added:
         log.info(f"Added missing staging columns with none: {added}")
     to_extract, fill_null_fields, llm_fields = tu.resolve_requested_fields(df, config, log)
-    check_job_relevance = tu.is_facebook_style_platform(PLATFORM)
+    check_job_relevance = tu.platform_is_facebook(PLATFORM)
 
     log.info(f"Platform={PLATFORM} | check_job_relevance={check_job_relevance}")
     log.info(f"Fill_null fields needing model: {fill_null_fields}")
