@@ -110,7 +110,7 @@ class TaxonomyStore:
         }
         
         '''
-        self.has_changes = False # check if there are any changes to the taxonomy
+        self._has_changes = False # check if there are any changes to the taxonomy
 
         if path and os.path.exists(path):
             self._load(path)
@@ -146,7 +146,7 @@ class TaxonomyStore:
         out = {sid: e.to_dict() for sid, e in sorted(self.entries.items())}
         with open(target, "w", encoding="utf-8") as f:
             json.dump(out, f, ensure_ascii=False, indent=2)
-        self.has_changes = False
+        self._has_changes = False
 
 
     # turn raw names into slugs
@@ -197,7 +197,7 @@ class TaxonomyStore:
         # make sure the entry doesn't have a category yet
         if sid and not self.entries[sid].category: # .category instead of ['category'] since TaxonomyEntry is an object
             self.entries[sid].category = category
-            self.has_changes = True
+            self._has_changes = True
 
 
     # add new entry to the self.entries
@@ -208,7 +208,7 @@ class TaxonomyStore:
                                status=status, note=note)
         self.entries[sid] = entry
         self._alias_index[normalize_key(entry.canonical)] = sid
-        self.has_changes = True
+        self._has_changes = True
         return entry
 
 
@@ -221,7 +221,7 @@ class TaxonomyStore:
         for a in [absorbed.canonical, *absorbed.aliases]: # * to unpack alias list so that for doesnt loop thru nested list
             if normalize_key(a) not in {normalize_key(x) for x in target.aliases}:
                 target.aliases.append(a)
-        self.has_changes = True
+        self._has_changes = True
         self._rebuild_index()
 
     # promotes status of entries that have occured more than self.MIN_OCCURRENCES_TO_PROMOTE times to confirmed
@@ -233,7 +233,7 @@ class TaxonomyStore:
                 entry.status = "confirmed"
                 promoted.append(entry)
         if promoted:
-            self.has_changes = True
+            self._has_changes = True
         return promoted
 
     # resolves a raw LLM-extracted term against the taxonomy, returns a tuple containing (term, is_new, match_tier)
@@ -252,7 +252,7 @@ class TaxonomyStore:
             entry = self.entries[sid]
             if entry.status == "pending_review":
                 entry.occurrence_count += 1
-                self.has_changes = True
+                self._has_changes = True
             return entry.canonical, False, "exact"
 
         # Tier 2 — fuzzy match
@@ -276,10 +276,10 @@ class TaxonomyStore:
                     if key not in {normalize_key(a) for a in entry.aliases}:
                         entry.aliases.append(raw)
                         self._alias_index[key] = sid
-                        self.has_changes = True
+                        self._has_changes = True
                     if entry.status == "pending_review":
                         entry.occurrence_count += 1
-                        self.has_changes = True
+                        self._has_changes = True
                     return entry.canonical, False, "fuzzy"
 
                 if score >= self.FUZZY_REVIEW_THRESHOLD:
@@ -301,7 +301,7 @@ class TaxonomyStore:
 
     @property
     def dirty(self) -> bool:
-        return self.has_changes
+        return self._has_changes
 
     def __len__(self):
         return len(self.entries)
