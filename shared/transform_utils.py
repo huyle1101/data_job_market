@@ -518,18 +518,15 @@ def empty_result(llm_fields: list[str]) -> dict:
 
 def parse_extract_response(raw: str, expected_len: int, llm_fields: list[str], log: logging.Logger) -> Tuple[Optional[list[dict]], Optional[Literal['empty', 'invalid', 'malformed']]]:
     if not raw or not raw.strip():
-        log.error("Extract response is empty")
         error = 'empty'
         return None, error
     json_str = extract_json_array(raw)
     if not json_str: # check if json_str is NOT None or 0 or empty data structure: "" / [] / {}
-        log.error("Extract response contains an invalid JSON array")
         error = 'invalid'
         return None, error
     try:
         response_json = json.loads(json_str)
     except json.JSONDecodeError:
-        log.error("Extract response JSON is malformed", exc_info=True)
         error = 'malformed'
         return None, error
     if len(response_json) != expected_len:
