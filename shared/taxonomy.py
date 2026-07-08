@@ -48,27 +48,20 @@ try:
 except ImportError:  # pragma: no cover - degrade gracefully without the dep
     _HAS_RAPIDFUZZ = False
 
-
+# normalize entry before
 def normalize_key(value: str) -> str:
-    """Diacritic-insensitive, case-insensitive, punctuation-insensitive key.
-
-    Shared normalization used both for exact-alias lookup and as the corpus
-    fuzzy matching runs against. Deliberately simpler than the company-name
-    normalizer (no business-suffix stripping — that's specific to company
-    names, not skills/industries).
-    """
     if not value:
         return ""
-    s = str(value).replace("đ", "d").replace("Đ", "D")
+    s = str(value).replace("đ", "d").replace("Đ", "D") # d and đ need special processing logic due to unicodedata's essence 
     s = unicodedata.normalize("NFKD", s)
-    s = "".join(c for c in s if not unicodedata.combining(c))
+    s = "".join(c for c in s if not unicodedata.combining(c)) # strip off punctuation using unicodedata.combining
     s = s.lower().strip()
-    s = re.sub(r"[^\w\s]", " ", s)
-    s = re.sub(r"\s+", " ", s).strip()
+    s = re.sub(r"[^\w\s]", " ", s) # delete characters that are not alphanumeric/whitespaces
+    s = re.sub(r"\s+", " ", s).strip() # collapse consecutive whitespaces into 1
     return s
 
 
-@dataclass
+@dataclass # help define a class faster
 class TaxonomyEntry:
     id: str
     canonical: str
@@ -91,6 +84,7 @@ class TaxonomyEntry:
             "occurrence_count": self.occurrence_count,
         }
 
+    # works without initiating an object
     @staticmethod
     def from_dict(sid: str, d: dict) -> "TaxonomyEntry":
         return TaxonomyEntry(
@@ -108,15 +102,17 @@ class TaxonomyStore:
     """Generic alias-aware canonical store. One instance per taxonomy
     (skills, industries, ...)."""
 
-    FUZZY_AUTO_MERGE_THRESHOLD = 92   # confident enough to silently merge
-    FUZZY_REVIEW_THRESHOLD = 80       # below this: treat as genuinely new (no hint)
-    MIN_FUZZY_LEN = 6                 # chars (normalized). Below this, fuzzy
+    FUZZY_AUTO_MERGE_THRESHOLD = 90 # if an entry has fuzzy score above this threshold, it gets merged automatically
+    FUZZY_REVIEW_THRESHOLD = 80 # below this: treat as genuinely new (no hint)
+    MIN_FUZZY_LEN = 6                 
+    # chars (normalized). Below this, fuzzy
     # scoring on short strings is unreliable — e.g. WRatio("R", "Ruby") = 90,
     # WRatio("Go", "Django") = 90, purely from sharing 1-2 letters. Short
     # abbreviation-style terms (R, Go, BA, SQL, Git...) must be resolved via
     # an exact alias instead of fuzzy guessing.
 
-    MIN_OCCURRENCES_TO_PROMOTE = 50   # a pending_review term with no strong
+    MIN_OCCURRENCES_TO_PROMOTE = 50
+    # a pending_review term with no strong
     # fuzzy match gets auto-confirmed once it's been independently produced
     # by the LLM this many times. Counts resolve() calls, not distinct job
     # postings — a posting listing the same term multiple times (e.g. several
@@ -128,27 +124,26 @@ class TaxonomyStore:
         self.path = path
         self.entries: dict[str, TaxonomyEntry] = {}
         self._alias_index: dict[str, str] = {}   # normalized alias/canonical -> id
-        self._dirty = False
+        self.has_changes = False # check if there are any changes to the taxonomy
 
         if path and os.path.exists(path):
-            self._load(path)
+            self.load(path)
         elif seed:
-            self._load_dict(seed)
-        self._rebuild_index()
+            self.load_dict(seed)
+        self.rebuild_index()
 
-    # ---------------------------------------------------------------
-    # Loading / persistence
-    # ---------------------------------------------------------------
-    def _load(self, path: str):
+
+    def load(self, path: str):
         with open(path, encoding="utf-8") as f:
             raw = json.load(f)
-        self._load_dict(raw)
+        self.load_dict(raw)
 
-    def _load_dict(self, raw: dict):
+    def load_dict(self, raw: dict):
         for sid, e in raw.items():
             self.entries[sid] = TaxonomyEntry.from_dict(sid, e)
-
-    def _rebuild_index(self):
+    
+    # delete old indices and use normalized name as new indices
+    def rebuild_index(self):
         self._alias_index.clear()
         for sid, e in self.entries.items():
             self._alias_index[normalize_key(e.canonical)] = sid
@@ -159,25 +154,25 @@ class TaxonomyStore:
         target = path or self.path
         if not target:
             return
-        out_dir = os.path.dirname(target)
+        out_dir = os.path.dirname(target) # get dirname
         if out_dir:
             os.makedirs(out_dir, exist_ok=True)
         out = {sid: e.to_dict() for sid, e in sorted(self.entries.items())}
         with open(target, "w", encoding="utf-8") as f:
             json.dump(out, f, ensure_ascii=False, indent=2)
-        self._dirty = False
+        self.has_changes = False
 
-    # ---------------------------------------------------------------
-    # Slug / id generation
-    # ---------------------------------------------------------------
+
+    # turn raw name into slug
     @staticmethod
-    def _slugify(name: str) -> str:
+    def slugify(name: str) -> str:
         key = normalize_key(name)
         slug = re.sub(r"\s+", "_", key).strip("_")
         return slug or "term"
 
-    def _unique_id(self, name: str) -> str:
-        base = self._slugify(name)
+    # create an id for a raw name after slugifying it
+    def unique_id(self, name: str) -> str:
+        base = self.slugify(name)
         sid = base
         n = 2
         while sid in self.entries:
@@ -189,47 +184,13 @@ class TaxonomyStore:
     # Public API
     # ---------------------------------------------------------------
     @property
-    def all_canonical_names(self) -> list[str]:
-        """All canonical names, including pending_review entries.
-
-        Use this for audit/review tooling only. Do not inject this full list
-        into LLM prompts, because pending_review entries can grow quickly and
-        dominate the prompt.
-        """
+    def load_all_canonical_names(self) -> list[str]:
         return sorted({e.canonical for e in self.entries.values()})
 
+
+    # get canonical name with status=confirmed only
     @property
-    def canonical_names(self) -> list[str]:
-        """Prompt-safe canonical names.
-
-        Historically this returned every entry. For the Kaggle/local-LLM
-        workflow, keep prompts small and clean by exposing only entries whose
-        status is "confirmed". The resolver still keeps the full taxonomy in
-        memory, so exact/fuzzy matching and pending_review persistence continue
-        to work after model output is produced.
-        """
-        return self.confirmed_canonical_names
-
-    @property
-    def confirmed_canonical_names(self) -> list[str]:
-        """Same as canonical_names, but excludes "pending_review" entries.
-
-        Prompts should use this instead of canonical_names. Unconfirmed
-        terms are unbounded and grow every time the LLM extracts a term
-        that didn't exist yet (add_new() defaults to status="pending_review"),
-        so canonical_names silently grows forever and can dominate prompt
-        size over time.
-
-        Example: a taxonomy with 1,672 total skill entries may have only
-        397 "confirmed" ones -> using this property instead of
-        canonical_names drops ~1,275 unreviewed names from the prompt.
-
-        Short terms (e.g. "AI", "SQL", "C#") are not specially prioritized
-        here on purpose: anything short enough to be fuzzy-match-unsafe
-        (see MIN_FUZZY_LEN) is also unlikely to get auto-confirmed without
-        review, so confirmed entries already tend to retain the short,
-        well-established terms naturally.
-        """
+    def get_confirmed_canonical_names(self) -> list[str]:
         return sorted({
             e.canonical for e in self.entries.values()
             if str(e.status).strip().lower() == "confirmed"
@@ -253,16 +214,16 @@ class TaxonomyStore:
         sid = self._alias_index.get(normalize_key(canonical_or_alias))
         if sid and not self.entries[sid].category:
             self.entries[sid].category = category
-            self._dirty = True
+            self.has_changes = True
 
     def add_new(self, name: str, category: Optional[str] = None,
                 status: str = "pending_review", note: Optional[str] = None) -> TaxonomyEntry:
-        sid = self._unique_id(name)
+        sid = self.unique_id(name)
         entry = TaxonomyEntry(id=sid, canonical=name.strip(), category=category,
                                status=status, note=note)
         self.entries[sid] = entry
         self._alias_index[normalize_key(entry.canonical)] = sid
-        self._dirty = True
+        self.has_changes = True
         return entry
 
     def merge(self, absorb_id: str, into_id: str):
@@ -275,8 +236,8 @@ class TaxonomyStore:
         for a in [absorbed.canonical, *absorbed.aliases]:
             if normalize_key(a) not in {normalize_key(x) for x in target.aliases}:
                 target.aliases.append(a)
-        self._dirty = True
-        self._rebuild_index()
+        self.has_changes = True
+        self.rebuild_index()
 
     def promote_frequent_pending(self, min_occurrences: Optional[int] = None) -> list[TaxonomyEntry]:
         """Auto-confirm pending_review entries that have proven themselves by
@@ -305,7 +266,7 @@ class TaxonomyStore:
                 entry.status = "confirmed"
                 promoted.append(entry)
         if promoted:
-            self._dirty = True
+            self.has_changes = True
         return promoted
 
     def resolve(self, raw: str, category_hint: Optional[str] = None) -> tuple[str, bool, str]:
@@ -328,7 +289,7 @@ class TaxonomyStore:
             entry = self.entries[sid]
             if entry.status == "pending_review":
                 entry.occurrence_count += 1
-                self._dirty = True
+                self.has_changes = True
             return entry.canonical, False, "exact"
 
         # Tier 2 — fuzzy match. WRatio (rapidfuzz's blended scorer) was picked
@@ -353,10 +314,10 @@ class TaxonomyStore:
                     if key not in {normalize_key(a) for a in entry.aliases}:
                         entry.aliases.append(raw)
                         self._alias_index[key] = sid
-                        self._dirty = True
+                        self.has_changes = True
                     if entry.status == "pending_review":
                         entry.occurrence_count += 1
-                        self._dirty = True
+                        self.has_changes = True
                     return entry.canonical, False, "fuzzy"
 
                 if score >= self.FUZZY_REVIEW_THRESHOLD:
@@ -378,7 +339,7 @@ class TaxonomyStore:
 
     @property
     def dirty(self) -> bool:
-        return self._dirty
+        return self.has_changes
 
     def __len__(self):
         return len(self.entries)
@@ -392,4 +353,4 @@ def load_confirmed_canonical_names(path: str) -> list[str]:
     prompt.
     """
     store = TaxonomyStore(path=path)
-    return store.confirmed_canonical_names
+    return store.get_confirmed_canonical_names
