@@ -254,7 +254,7 @@ async def main():
     browser = await uc.start(
         headless=False,
         browser_args=[
-            "--disable-blink-features=AutomationControlled",
+            # "--disable-blink-features=AutomationControlled",
             "--password-store=basic",
             "--disable-save-password-bubble",
             "--disable-features=PasswordManagerOnboarding,AutofillServerCommunication",
