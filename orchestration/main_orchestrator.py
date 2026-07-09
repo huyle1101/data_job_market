@@ -6,20 +6,19 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from shared.log_utils import setup_orchestration_log
 
-from prefect import flow, task, get_run_logger
-from prefect.task_runners import ThreadPoolTaskRunner
+from prefect import flow, task
+from prefect.task_runners import ThreadPoolTaskRunner # decides how tasks should run (consequently, in parrallel, etc.)
 
+log = setup_orchestration_log()
 
-# =====================
-# CONFIG
-# =====================
 
 ROOT_DIR = Path(r"F:\data_job_market_repo")
 SCRIPTS_DIR = ROOT_DIR / "nodriver_scripts"
 
 MAX_PARALLEL_SCRIPTS = 6
-SCRIPT_TIMEOUT_SECONDS = 2 * 60 * 60  # 2 tiếng/script
+SCRIPT_TIMEOUT_SECONDS = 6 * 60 * 60
 STOP_ON_FAILURE = False
 
 CRAWL_SCRIPTS = [
@@ -31,35 +30,23 @@ CRAWL_SCRIPTS = [
     "vnw_api.py",
 ]
 
-
-# =====================
-# HELPERS
-# =====================
-
 def kill_process_tree(pid: int) -> None:
-    if os.name == "nt":
-        subprocess.run(
-            ["taskkill", "/F", "/T", "/PID", str(pid)],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            check=False,
-        )
-    else:
-        os.killpg(os.getpgid(pid), signal.SIGTERM)
+    '''terminate a process and its sub-processes - used to terminate crawling scripts if they reach their timeout '''
+    subprocess.run(
+        ["taskkill", "/F", "/T", "/PID", str(pid)], # /F = forced kill, /T - kill process tree
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL, # hide outputs and errors of taskkill command
+        check=False, # don't raise error if taskkill fails
+    )
 
 
-# =====================
-# TASKS
-# =====================
-
+# define a task
 @task(
     name="Run crawler script",
-    log_prints=True,
     retries=0,
     timeout_seconds=SCRIPT_TIMEOUT_SECONDS + 300,
 )
 def run_crawler_script(script_name: str) -> dict:
-    logger = get_run_logger()
 
     script_path = SCRIPTS_DIR / script_name
 
@@ -71,16 +58,16 @@ def run_crawler_script(script_name: str) -> dict:
 
     command = [sys.executable, str(script_path)]
 
-    logger.info(f"Starting script: {script_name}")
-    logger.info(f"Command: {' '.join(command)}")
-    logger.info(f"CWD: {ROOT_DIR}")
+    log.info(f"Starting script: {script_name}")
+    log.info(f"Command: {' '.join(command)}")
+    log.info(f"CWD: {ROOT_DIR}")
 
-    print(f"\n========== START {script_name} ==========", flush=True)
+    log.info(f"\n========== START {script_name} ==========", flush=True)
 
     start_time = time.time()
 
-    creationflags = subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0
-    preexec_fn = None if os.name == "nt" else os.setsid
+    creationflags = subprocess.CREATE_NEW_PROCESS_GROUP
+    preexec_fn = None
 
     process = subprocess.Popen(
         command,
@@ -97,7 +84,7 @@ def run_crawler_script(script_name: str) -> dict:
     except subprocess.TimeoutExpired:
         elapsed = time.time() - start_time
 
-        logger.error(
+        log.error(
             f"Timeout: {script_name} exceeded "
             f"{SCRIPT_TIMEOUT_SECONDS / 60:.0f} minutes. Killing process tree..."
         )
@@ -110,7 +97,7 @@ def run_crawler_script(script_name: str) -> dict:
 
     elapsed = time.time() - start_time
 
-    print(f"========== END {script_name} ==========\n", flush=True)
+    log.info(f"========== END {script_name} ==========\n", flush=True)
 
     if return_code != 0:
         raise RuntimeError(
@@ -118,7 +105,7 @@ def run_crawler_script(script_name: str) -> dict:
             f"Elapsed: {elapsed:.1f}s"
         )
 
-    logger.info(f"Finished script: {script_name} in {elapsed:.1f}s")
+    log.info(f"Finished script: {script_name} in {elapsed:.1f}s")
 
     return {
         "script": script_name,
@@ -138,14 +125,14 @@ def run_crawler_script(script_name: str) -> dict:
     timeout_seconds=len(CRAWL_SCRIPTS) * (SCRIPT_TIMEOUT_SECONDS + 300),
 )
 def main_orchestrator() -> list[dict]:
-    logger = get_run_logger()
+    
 
     print("ENTERED MAIN ORCHESTRATOR", flush=True)
 
-    logger.info("Starting main orchestrator")
-    logger.info(f"Root dir: {ROOT_DIR}")
-    logger.info(f"Scripts dir: {SCRIPTS_DIR}")
-    logger.info(f"Max parallel scripts: {MAX_PARALLEL_SCRIPTS}")
+    log.info("Starting main orchestrator")
+    log.info(f"Root dir: {ROOT_DIR}")
+    log.info(f"Scripts dir: {SCRIPTS_DIR}")
+    log.info(f"Max parallel scripts: {MAX_PARALLEL_SCRIPTS}")
 
     futures = {}
 
@@ -161,7 +148,7 @@ def main_orchestrator() -> list[dict]:
             results.append(result)
 
         except Exception as e:
-            logger.error(f"Script failed: {script_name}. Error: {e}")
+            log.error(f"Script failed: {script_name}. Error: {e}")
 
             results.append(
                 {
@@ -177,13 +164,13 @@ def main_orchestrator() -> list[dict]:
     success_count = sum(1 for r in results if r["status"] == "success")
     failed_count = sum(1 for r in results if r["status"] == "failed")
 
-    logger.info(
+    log.info(
         f"Orchestrator finished. "
         f"Success: {success_count}, Failed: {failed_count}"
     )
 
     for result in results:
-        logger.info(result)
+        log.info(result)
 
     return results
 
