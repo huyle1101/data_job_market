@@ -106,7 +106,7 @@ def _process_one_date(pd, log, date_str, date_input_dir, date_export_base):
     if added:
         log.info(f"[{date_str}] Added missing staging columns with none: {added}")
     to_extract, fill_null_fields, llm_fields = tu.resolve_requested_fields(df, config, log)
-    check_job_relevance = tu.is_facebook_style_platform(PLATFORM)
+    check_job_relevance = tu.platform_is_facebook(PLATFORM)
 
     log.info(f"[{date_str}] Platform={PLATFORM} | check_job_relevance={check_job_relevance}")
     log.info(f"[{date_str}] Fill_null fields needing model: {fill_null_fields}")
