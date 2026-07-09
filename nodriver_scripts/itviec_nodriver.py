@@ -270,4 +270,5 @@ async def main():
     browser.stop()
 
 # use uc.loop() to run async functions since Python doesn't support async
-uc.loop().run_until_complete(main())
+if __name__ == "__main__":
+    uc.loop().run_until_complete(main())
