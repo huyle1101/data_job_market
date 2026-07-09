@@ -26,8 +26,8 @@ stg_cols = [
     "skills", "skill_category", "proficiency_level",
 ]
 
-# read prompt text from prompt file
 def load_prompt(name: str) -> str:
+    """Read prompt text from prompt file."""
     path = shared_dir / f"{name}.md"
     try:
         return path.read_text(encoding="utf-8")
@@ -35,8 +35,8 @@ def load_prompt(name: str) -> str:
         _logger.error(f"Failed to read prompt file '{path}'.", exc_info=True)
         return ""
 
-# extract header, field blocks + instructions and footer from a prompt file
 def load_prompt_parts() -> tuple[str, dict[str, str], str]:
+    """Extract header, field blocks + instructions and footer from a prompt file."""
     raw = load_prompt("batch_extract")
 
     field_block_re = re.compile(
@@ -74,9 +74,8 @@ field_groups: dict[str, set[str]] = {
     "industry": {"industry", "industry_category"},
 }
 
-# only include instructions of fields that are requested (llm_fields) in the prompt body
-# dont include column names since they r already in the prompt
 def select_field_blocks(blocks: dict[str, str], llm_fields: list[str]) -> list[str]:
+    """Only include instructions of fields that are requested (llm_fields) in the prompt body; don't include column names since they're already in the prompt."""
     requested = set(llm_fields)
     
     return [
@@ -87,13 +86,12 @@ def select_field_blocks(blocks: dict[str, str], llm_fields: list[str]) -> list[s
     ]
 
 
-# used in run_extraction notebook, remember the logging variable is named "log"
 def load_confirmed_canonical_names(
     taxonomy_path: str | Path,
     taxonomy_label: Literal["skill", "industries"],
     log,
 ) -> list[str]:
-    
+    """Used in run_extraction notebook, remember the logging variable is named "log"."""
     path = Path(taxonomy_path)
     data = json.loads(path.read_text(encoding="utf-8"))
 
@@ -121,14 +119,14 @@ def load_confirmed_canonical_names(
 
     return names
 
-# add missing columns (not in stg_cols + helper_cols) with None as value placeholder
 def add_missing_columns(df: pd.DataFrame, cols: list[str]) -> list[str]:
+    """Add missing columns (not in stg_cols + helper_cols) with None as value placeholder."""
     missing = [col for col in cols if col not in df.columns]
     for col in missing:
         df[col] = None
 
-# return column list in stg_col order, with helper cols appended
 def ordered_stg_fields(fields) -> list[str]:
+    """Return column list in stg_col order, with helper cols appended."""
     fields_to_place = set(fields)
     stg_cols_set = set(stg_cols)
 
@@ -142,8 +140,8 @@ def ordered_stg_fields(fields) -> list[str]:
 
     return result
 
-# detect if a column in linled fields, if yes -> expand a single column to a complete group
 def expand_linked_fields(fields: list[str]) -> list[str]:
+    """Detect if a column is in linked fields, if yes -> expand a single column to a complete group."""
     expanded = set(fields)
     for linked_group in field_groups.values():
         any_field_in_group_was_requested = bool(expanded & linked_group)
@@ -152,21 +150,20 @@ def expand_linked_fields(fields: list[str]) -> list[str]:
     return ordered_stg_fields(expanded)
 
 
-# guarantee that the output df has all staging + helper columns, in canonical order
 def normalize_output_schema(df: pd.DataFrame) -> pd.DataFrame:
+    """Guarantee that the output df has all staging + helper columns, in canonical order."""
     add_missing_columns(df, stg_cols + helper_cols)
     preferred = stg_cols + helper_cols
     preferred_set = set(preferred)
     extras = [col for col in df.columns if col not in preferred_set]
     return df[preferred + extras]
 
-# construct to_extract, fill_null_fields, llm_fields from the requested columns and df's columns
 def resolve_requested_fields(
     df: pd.DataFrame,
     config: json,
     log: logging.Logger,
 ) -> tuple[list[str], list[str], list[str]]:
-    
+    """Construct to_extract, fill_null_fields, llm_fields from the requested columns and df's columns."""
     untouch_cols = config['untouch']
     context_cols = config['context']
     fill_null_cols = config['fill_null']
@@ -186,12 +183,12 @@ def resolve_requested_fields(
     llm_fields = expand_linked_fields(requested)
     return to_extract, fill_null_fields, llm_fields
 
-# check if platform is Facebook -> decides whether to check job_relevant or not
 def platform_is_facebook(platform: str) -> bool:
+    """Check if platform is Facebook -> decides whether to check job_relevant or not."""
     return platform.strip().lower() == "facebook"
 
-# check if a col has a value or not
 def has_value(val) -> bool:
+    """Check if a col has a value or not."""
     if val is None:
         return False
     try:
@@ -204,9 +201,8 @@ def has_value(val) -> bool:
         pass
     return str(val).strip() not in ("", "[]")
 
-# turn a row into plain text for the model, only including context_cols + llm_fields
-# llm_fields is included here since model will be asked to return them, so they should be visible to the model
 def row_to_text(row: pd.Series, context_cols: list[str], llm_fields: list[str], log: logging.Logger) -> str:
+    """Turn a row into plain text for the model, only including context_cols + llm_fields; llm_fields is included here since model will be asked to return them, so they should be visible to the model."""
     try:
         visible_cols = list(context_cols) + list(llm_fields)
         lines = [
@@ -225,10 +221,9 @@ job_description: ......
 skills: (no data) <llm_fields>
 '''
 
-# Build a list of {"idx": <df index>, "raw_text": <serialized row>} for a
-# chunk of row indices. idx is preserved so results map back to the right row
 def build_profiles(chunk_idx: list, df: pd.DataFrame, context_cols: list[str],
                     llm_fields: list[str], log: logging.Logger) -> list[dict]:
+    """Build a list of {"idx": <df index>, "raw_text": <serialized row>} for a chunk of row indices; idx is preserved so results map back to the right row."""
     profiles = []
     for idx in chunk_idx:
         try:
@@ -344,8 +339,8 @@ def build_extract_prompt(profiles: list[dict], llm_fields: list[str],
         log.error("Failed to build extraction prompt.", exc_info=True)
         return ""
 
-# parse json array from raw model response, return None if not found or malformed
 def extract_json_array(raw: str) -> Optional[str]:
+    """Parse json array from raw model response, return None if not found or malformed."""
     start = raw.find("[") # find the first '[' in the raw string
     
     # return None if there is no [ (raw string is malformed)
@@ -418,9 +413,8 @@ def parse_relevance_response(raw_response: str, expected_len: int, check_job_rel
         for item in parsed
     ]
 
-# take raw skills array from model response and unpack into 3 flat arrays: names, categories, proficiencies
-# clean them also
 def unpack_skill_objects(raw_skills) -> tuple[list, list, list]:
+    """Take raw skills array from model response and unpack into 3 flat arrays: names, categories, proficiencies; clean them also."""
     names, categories, proficiencies = [], [], []
     
     MAX_NAME_LENGTH = 50 
@@ -511,8 +505,8 @@ def unpack_single_industry(raw_industry) -> tuple[str | None, str | None]:
         
     return None, None
 
-# return a dict with all llm_fields as keys and None as values, used to initialize a result dict for each profile
 def empty_result(llm_fields: list[str]) -> dict:
+    """Return a dict with all llm_fields as keys and None as values, used to initialize a result dict for each profile."""
     return {field: None for field in llm_fields}
 
 
