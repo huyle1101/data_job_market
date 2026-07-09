@@ -59,3 +59,33 @@ def setup_process_log(source_name: str) -> logging.Logger:
         # log.addHandler(stream_handler)
         
     return log
+
+
+def setup_orchestration_log(source_name='orchestration') -> logging.Logger:
+    base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+    date_str = datetime.now().strftime("%Y-%m-%d")
+    archive_dir = os.path.join(base_dir, "logs", "orchestration", date_str)
+    os.makedirs(archive_dir, exist_ok=True)
+
+    # logs/process/2026-06-25/topcv.log
+    log_file = os.path.join(archive_dir, f"{source_name}.log")
+    
+    log = logging.getLogger(source_name)
+    log.setLevel(logging.INFO)
+    
+    if not log.handlers:
+        formatter = logging.Formatter(
+            "[%(asctime)s] [%(levelname)s] -> %(message)s", 
+            datefmt="%Y-%m-%d %H:%M:%S"
+        )
+        
+        file_handler = logging.FileHandler(log_file, encoding="utf-8")
+        file_handler.setFormatter(formatter)
+        log.addHandler(file_handler)
+        
+        # stream_handler = logging.StreamHandler()
+        # stream_handler.setFormatter(formatter)
+        # log.addHandler(stream_handler)
+        
+    return log
