@@ -32,7 +32,7 @@ def load_prompt(name: str) -> str:
     try:
         return path.read_text(encoding="utf-8")
     except OSError:
-        _logger.error(f"Failed to read prompt file '{path}'.", exc_info=True)
+        _logger.error(f"Failed to read prompt file '{path}'", exc_info=True)
         return ""
 
 def load_prompt_parts() -> tuple[str, dict[str, str], str]:
@@ -112,7 +112,7 @@ def load_confirmed_canonical_names(
 
     message = (
         f"Loaded {len(names)} confirmed {taxonomy_label} taxonomy names "
-        f"from {path.name}; skipped {skipped_non_confirmed} non-confirmed entries."
+        f"from {path.name}; skipped {skipped_non_confirmed} non-confirmed entries"
     )
     
     log.info(message)
@@ -177,7 +177,7 @@ def resolve_requested_fields(
         if df[col].isna().any():
             fill_null_fields.append(col)
         else:
-            log.info(f"Column '{col}' has no nulls, treated as untouch, skipping model request.")
+            log.info(f"Column '{col}' has no nulls, treated as untouch, skipping model request")
 
     requested = ordered_stg_fields(set(to_extract) | set(fill_null_fields))
     llm_fields = expand_linked_fields(requested)
@@ -212,7 +212,7 @@ def row_to_text(row: pd.Series, context_cols: list[str], llm_fields: list[str], 
         ]
         return "\n".join(lines) if lines else "(no data)"
     except Exception as e:
-        log.warning(f"Row_to_text failed for row (index={getattr(row, 'name', '?')}): {e}, using fallback.")
+        log.warning(f"Row_to_text failed for row (index={getattr(row, 'name', '?')}): {e}, using fallback")
         return "(no data)"
 '''
 output example:
@@ -229,10 +229,10 @@ def build_profiles(chunk_idx: list, df: pd.DataFrame, context_cols: list[str],
         try:
             raw_text = row_to_text(df.loc[idx], context_cols, llm_fields, log)
         except KeyError:
-            log.warning(f"Build_profiles: index {idx} not found in df, skipping.")
+            log.warning(f"Build_profiles: index {idx} not found in df, skipping")
             continue
         except Exception as e:
-            log.warning(f"Build_profiles: failed to serialize row {idx}: {e}, using (no data) fallback.")
+            log.warning(f"Build_profiles: failed to serialize row {idx}: {e}, using (no data) fallback")
             raw_text = "(no data)"
         profiles.append({"idx": idx, "raw_text": raw_text})
     return profiles
@@ -336,7 +336,7 @@ def build_extract_prompt(profiles: list[dict], llm_fields: list[str],
             .replace("{profiles}", profile_blocks)
         )
     except Exception:
-        log.error("Failed to build extraction prompt.", exc_info=True)
+        log.error("Failed to build extraction prompt", exc_info=True)
         return ""
 
 def extract_json_array(raw: str) -> Optional[str]:
@@ -567,17 +567,15 @@ def unpack_taxonomy_resolve(resolve_result, fallback_category=None):
             or fallback_category
         )
         return canonical, category
-    if isinstance(resolve_result, (tuple, list)):
+    if isinstance(resolve_result, (tuple, list)): # check if resolve_result's type is either tuple or list
         canonical = resolve_result[0] if len(resolve_result) >= 1 else None
         return canonical, fallback_category
     return resolve_result, fallback_category
 
-
+ 
 def resolve_result_taxonomy(result: dict, skills_store, industries_store, log: logging.Logger) -> dict:
     """Resolve a single raw extraction result's skills array and single industry
-    against the local TaxonomyStore instances, in place logic returning a new dict.
-    Mutates skills_store/industries_store (may set .dirty = True) — caller is
-    responsible for calling .save() on them afterward."""
+    against the local TaxonomyStore instances, in place logic returning a new dict."""
     
     # process skill taxonomy
     skills_raw = result.get("skills") or []
@@ -591,7 +589,7 @@ def resolve_result_taxonomy(result: dict, skills_store, industries_store, log: l
                 skills_store.resolve(skill, cat), fallback_category=cat,
             )
         except Exception as e:
-            log.warning(f"Skill taxonomy resolve failed for '{skill}': {e}, keeping raw value.")
+            log.warning(f"Skill taxonomy resolve failed for '{skill}': {e}, keeping raw value")
             canonical, resolved_cat = skill, cat
         if canonical:
             resolved_skills.append(canonical)
@@ -602,6 +600,8 @@ def resolve_result_taxonomy(result: dict, skills_store, industries_store, log: l
         result["skills"] = resolved_skills
         result["skill_category"] = resolved_cats
         result["proficiency_level"] = resolved_profs
+        
+        log.info(f"Skill taxonomy resolve successful for '{skill}'")
 
     # process industry taxonomy
     ind_raw = result.get("industry")
@@ -613,10 +613,11 @@ def resolve_result_taxonomy(result: dict, skills_store, industries_store, log: l
                 industries_store.resolve(ind_raw, ind_cat_raw), fallback_category=ind_cat_raw,
             )
         except Exception as e:
-            log.warning(f"Industry taxonomy resolve failed for '{ind_raw}': {e}, keeping raw value.")
+            log.warning(f"Industry taxonomy resolve failed for '{ind_raw}': {e}, keeping raw value")
             canonical, resolved_cat = ind_raw, ind_cat_raw
         
         result["industry"] = canonical
         result["industry_category"] = resolved_cat
+        log.info(f"Industry taxonomy resolve successful for '{ind_raw}'")
 
     return result
