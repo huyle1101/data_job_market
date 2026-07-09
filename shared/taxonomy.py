@@ -7,8 +7,8 @@ from dataclasses import dataclass, field
 from typing import Optional
 from rapidfuzz import fuzz, process
 
-# normalize entry before
 def normalize_key(value: str) -> str:
+    """Normalize entry before comparison."""
     if not value:
         return ""
     s = str(value).replace("đ", "d").replace("Đ", "D") # d and đ need special processing logic due to unicodedata's essence 
@@ -43,9 +43,9 @@ class TaxonomyEntry:
             "occurrence_count": self.occurrence_count,
         }
 
-    # works without initiating an object
     @staticmethod
     def from_dict(sid: str, d: dict) -> "TaxonomyEntry":
+        """Works without initiating an object."""
         return TaxonomyEntry(
             id=sid,
             canonical=d["canonical"],
@@ -128,8 +128,8 @@ class TaxonomyStore:
         for sid, e in raw.items():
             self.entries[sid] = TaxonomyEntry.from_dict(sid, e)
     
-    # delete old indices and use normalized name as new indicesz
     def _rebuild_index(self):
+        """Delete old indices and use normalized name as new indices."""
         self._alias_index.clear()
         for sid, e in self.entries.items():
             self._alias_index[normalize_key(e.canonical)] = sid
@@ -149,15 +149,15 @@ class TaxonomyStore:
         self._has_changes = False
 
 
-    # turn raw names into slugs
     @staticmethod
     def _slugify(name: str) -> str:
+        """Turn raw names into slugs."""
         key = normalize_key(name)
         slug = re.sub(r"\s+", "_", key).strip("_")
         return slug or "term"
 
-    # create an id for a raw name after slugifying it
     def _create_unique_id(self, name: str) -> str:
+        """Create an id for a raw name after slugifying it."""
         base = self._slugify(name)
         sid = base
         n = 2
@@ -171,9 +171,9 @@ class TaxonomyStore:
     def load_all_canonical_names(self) -> list[str]:
         return sorted({e.canonical for e in self.entries.values()})
 
-    # get canonical name with status=confirmed only
     @property
     def get_confirmed_canonical_names(self) -> list[str]:
+        """Get canonical name with status=confirmed only."""
         return sorted({
             e.canonical for e in self.entries.values()
             if str(e.status).strip().lower() == "confirmed"
@@ -183,13 +183,13 @@ class TaxonomyStore:
     def get(self, sid: str) -> Optional[TaxonomyEntry]:
         return self.entries.get(sid)
 
-    # get a category of a canonical name/alias
     def category_of(self, canonical_or_alias: str) -> Optional[str]:
+        """Get a category of a canonical name/alias."""
         sid = self._alias_index.get(normalize_key(canonical_or_alias))
         return self.entries[sid].category if sid else None
 
-    # assign new entries to their categories
     def set_category(self, canonical_or_alias: str, category: Optional[str]):
+        """Assign new entries to their categories."""
         if not category:
             return
         sid = self._alias_index.get(normalize_key(canonical_or_alias))
@@ -200,9 +200,9 @@ class TaxonomyStore:
             self._has_changes = True
 
 
-    # add new entry to the self.entries
     def add_new(self, name: str, category: Optional[str] = None,
                 status: str = "pending_review", note: Optional[str] = None) -> TaxonomyEntry:
+        """Add new entry to the self.entries."""
         sid = self._create_unique_id(name)
         entry = TaxonomyEntry(id=sid, canonical=name.strip(), category=category,
                                status=status, note=note)
@@ -212,8 +212,8 @@ class TaxonomyStore:
         return entry
 
 
-    # make absorb_id entry an alias of into_id, used to clean the taxonomy file
     def merge(self, absorb_id: str, into_id: str):
+        """Make absorb_id entry an alias of into_id, used to clean the taxonomy file."""
         if absorb_id == into_id or absorb_id not in self.entries or into_id not in self.entries:
             return
         absorbed = self.entries.pop(absorb_id)
@@ -224,8 +224,8 @@ class TaxonomyStore:
         self._has_changes = True
         self._rebuild_index()
 
-    # promotes status of entries that have occured more than self.MIN_OCCURRENCES_TO_PROMOTE times to confirmed
     def promote_frequent_pending(self) -> list[TaxonomyEntry]:
+        """Promotes status of entries that have occurred more than self.MIN_OCCURRENCES_TO_PROMOTE times to confirmed."""
         threshold = self.MIN_OCCURRENCES_TO_PROMOTE
         promoted = []
         for entry in self.entries.values():
@@ -236,8 +236,8 @@ class TaxonomyStore:
             self._has_changes = True
         return promoted
 
-    # resolves a raw LLM-extracted term against the taxonomy, returns a tuple containing (term, is_new, match_tier)
     def resolve(self, raw: str, category_hint: Optional[str] = None) -> tuple[str, bool, str]:
+        """Resolves a raw LLM-extracted term against the taxonomy, returns a tuple containing (term, is_new, match_tier)."""
         if not raw or not str(raw).strip():
             return raw, False, "exact"
 
@@ -306,7 +306,7 @@ class TaxonomyStore:
     def __len__(self):
         return len(self.entries)
 
-# load only canonical names with confirmed status
 def load_confirmed_canonical_names(path: str) -> list[str]:
+    """Load only canonical names with confirmed status."""
     store = TaxonomyStore(path=path)
     return store.get_confirmed_canonical_names
