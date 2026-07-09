@@ -208,4 +208,5 @@ async def main():
 
     log.info(f"Scraper finished. Total jobs saved: {total_saved}")
 
-asyncio.run(main())
+if __name__ == '__main__':
+    asyncio.run(main())
