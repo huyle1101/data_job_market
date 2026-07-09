@@ -16,24 +16,34 @@ UNTOUCH_COLS = ["posted_date_key","due_date_key","benefits","job_url","platform"
 CONTEXT_COLS = ['job_description', 'title']
 FILL_NULL_COLS = ['city_name']
 
-
-def run():
-    log = setup_process_log(PLATFORM) 
-
-    target_date = max([d.name.split("=")[1] for d in input_base_dir.glob("date=*")])
-    log.info(f"Date found: {target_date}")
-    input_dir = input_base_dir / f"date={target_date}"
+def setup_dirs(recursive=False):
+    global target_date, input_dir, export_base
     kaggle_to_process_dir.mkdir(parents=True, exist_ok=True)
-    export_base = kaggle_to_process_dir / f"{PLATFORM}_{target_date}"
 
+    if recursive:
+        target_date = sorted(d.name.split("=")[1] for d in input_base_dir.glob("date=*"))
+        input_dir = [input_base_dir / f"date={d}" for d in target_date]
+        export_base = [kaggle_to_process_dir / f"{PLATFORM}_{d}" for d in target_date]
+    else:
+        target_date = max(d.name.split("=")[1] for d in input_base_dir.glob("date=*"))
+        input_dir = input_base_dir / f"date={target_date}"
+        export_base = kaggle_to_process_dir / f"{PLATFORM}_{target_date}"
+
+
+def _process_one_date(log, date_str, date_input_dir, date_export_base):
+    """Read/clean/normalize/export a single date's data. Returns (df_path, meta_path) or None."""
     records = []
-    for input_file in input_dir.glob("*.jsonl"):
+    for input_file in date_input_dir.glob("*.jsonl"):
         with open(input_file, encoding="utf-8") as f:
             for line in f:
                 line = line.strip()
                 if line:
                     records.append(json.loads(line))
 
+
+    if not records:
+        log.warning(f"No records found for {date_str}, nothing to export.")
+        return None
     df = pd.json_normalize(records)
 
     keep_rename = {
@@ -84,22 +94,22 @@ def run():
     df = tu.normalize_output_schema(df)
     added = tu.add_missing_columns(df, tu.stg_cols)
     if added:
-        log.info(f"Added missing staging columns with none: {added}")
+        log.info(f"[{date_str}] Added missing staging columns with none: {added}")
     to_extract, fill_null_fields, llm_fields = tu.resolve_requested_fields(df, config, log)
     check_job_relevance = tu.is_facebook_style_platform(PLATFORM)
 
-    log.info(f"Platform={PLATFORM} | check_job_relevance={check_job_relevance}")
-    log.info(f"Fill_null fields needing model: {fill_null_fields}")
-    log.info(f"To_extract columns: {to_extract}")
-    log.info(f"Model will be asked to return: {llm_fields}")
+    log.info(f"[{date_str}] Platform={PLATFORM} | check_job_relevance={check_job_relevance}")
+    log.info(f"[{date_str}] Fill_null fields needing model: {fill_null_fields}")
+    log.info(f"[{date_str}] To_extract columns: {to_extract}")
+    log.info(f"[{date_str}] Model will be asked to return: {llm_fields}")
 
     # export df to a file: parquet (data) + json (run metadata) sharing a base name
-    df_export_path = export_base.with_suffix(".parquet")
-    meta_export_path = export_base.with_suffix(".json")
+    df_export_path = date_export_base.with_suffix(".parquet")
+    meta_export_path = date_export_base.with_suffix(".json")
     df.to_parquet(df_export_path, index=False)
     metadata = {
         "platform": PLATFORM,
-        "target_date": target_date,
+        "target_date": date_str,
         "config": config,
         "llm_fields": llm_fields,
         "check_job_relevance": check_job_relevance,
@@ -108,8 +118,23 @@ def run():
     }
     meta_export_path.write_text(json.dumps(metadata, indent=2), encoding="utf-8")
 
-    log.info(f"Exported {len(df)} rows to {df_export_path}")
+    log.info(f"[{date_str}] Exported {len(df)} rows to {df_export_path}")
     return df_export_path, meta_export_path
+
+
+def run(recursive=False):
+    log = setup_process_log(PLATFORM)
+
+    # setup dir
+    setup_dirs(recursive=recursive)
+
+    if recursive:
+        results = {}
+        for date_str, date_input_dir, date_export_base in zip(target_date, input_dir, export_base):
+            results[date_str] = _process_one_date(log, date_str, date_input_dir, date_export_base)
+        return results
+    else:
+        return _process_one_date(log, target_date, input_dir, export_base)
 
 
 if __name__ == "__main__":
