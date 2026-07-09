@@ -55,7 +55,7 @@ def setup_dirs(recursive=False):
         export_base = kaggle_to_process_dir / f"{PLATFORM}_{target_date}"
 
 
-def _process_one_date(pd, log, date_str, date_input_dir, date_export_base):
+def _process_one_date(log, date_str, date_input_dir, date_export_base):
     """Read/clean/normalize/export a single date's data. Returns (df_path, meta_path) or None."""
     # read data
     records = []
@@ -140,10 +140,10 @@ def run(recursive=False):
     if recursive:
         results = {}
         for date_str, date_input_dir, date_export_base in zip(target_date, input_dir, export_base):
-            results[date_str] = _process_one_date(pd, log, date_str, date_input_dir, date_export_base)
+            results[date_str] = _process_one_date(log, date_str, date_input_dir, date_export_base)
         return results
     else:
-        return _process_one_date(pd, log, target_date, input_dir, export_base)
+        return _process_one_date(log, target_date, input_dir, export_base)
 
 
 if __name__ == "__main__":
