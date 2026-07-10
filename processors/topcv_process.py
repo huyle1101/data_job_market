@@ -51,11 +51,9 @@ def _process_one_date(log, date_str, date_input_dir, date_export_base):
         "description":                               "job_description",
         "datePosted":                                "posted_date_key",
         "validThrough":                              "due_date_key",
-        "industry":                                  "industries",
         "jobBenefits":                               "benefits",
         "job_url":                                   "job_url",
         "employmentType":                            "employment_type",
-        "general_information":                       "other_information",
         "platform":                                  "platform",
         "baseSalary.currency":                       "salary_currency",
         "baseSalary.value.unitText":                 "salary_unit_text",
@@ -72,6 +70,21 @@ def _process_one_date(log, date_str, date_input_dir, date_export_base):
     df = df.rename(columns=existing_cols)
     final_cols = [keep_rename[i] for i in keep_rename.keys()]
     df = df[final_cols]
+    df.drop_duplicates(subset=['job_url'], keep='first')
+    
+    # normalize schema + resolve which fields the model must return
+    config = {"untouch": UNTOUCH_COLS, "context": CONTEXT_COLS, "fill_null": FILL_NULL_COLS}
+    df = tu.normalize_output_schema(df)
+    added = tu.add_missing_columns(df, tu.stg_cols)
+    if added:
+        log.info(f"[{date_str}] Added missing staging columns with none: {added}")
+    to_extract, fill_null_fields, llm_fields = tu.resolve_requested_fields(df, config, log)
+    check_job_relevance = tu.platform_is_facebook(PLATFORM)
+
+    log.info(f"[{date_str}] Platform={PLATFORM} | check_job_relevance={check_job_relevance}")
+    log.info(f"[{date_str}] Fill_null fields needing model: {fill_null_fields}")
+    log.info(f"[{date_str}] To_extract columns: {to_extract}")
+    log.info(f"[{date_str}] Model will be asked to return: {llm_fields}")
 
     # extract job id as characters before .html
     df["external_id"] = df["job_url"].str.extract(r"(\w+)\.html$")
@@ -86,22 +99,8 @@ def _process_one_date(log, date_str, date_input_dir, date_export_base):
 
     for i in range(len(df)):
         df.loc[i, 'employment_type'] = None
-        df.loc[i, 'industries'] = None
-        
-    config = {"untouch": UNTOUCH_COLS, "context": CONTEXT_COLS, "fill_null": FILL_NULL_COLS}
+        df.loc[i, 'industry'] = None
 
-    # normalize schema + resolve which fields the model must return
-    df = tu.normalize_output_schema(df)
-    added = tu.add_missing_columns(df, tu.stg_cols)
-    if added:
-        log.info(f"[{date_str}] Added missing staging columns with none: {added}")
-    to_extract, fill_null_fields, llm_fields = tu.resolve_requested_fields(df, config, log)
-    check_job_relevance = tu.platform_is_facebook(PLATFORM)
-
-    log.info(f"[{date_str}] Platform={PLATFORM} | check_job_relevance={check_job_relevance}")
-    log.info(f"[{date_str}] Fill_null fields needing model: {fill_null_fields}")
-    log.info(f"[{date_str}] To_extract columns: {to_extract}")
-    log.info(f"[{date_str}] Model will be asked to return: {llm_fields}")
 
     # export df to a file: parquet (data) + json (run metadata) sharing a base name
     df_export_path = date_export_base.with_suffix(".parquet")
