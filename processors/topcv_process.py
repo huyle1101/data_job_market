@@ -69,6 +69,7 @@ def _process_one_date(log, date_str, date_input_dir, date_export_base):
         "jobLocation.address.addressRegion":         "city_name",
     }
 
+    df['city_name'] = city_mapping(df['city_name'])
     existing_cols   = {src: dst for src, dst in keep_rename.items() if src in df.columns}
     df = df.rename(columns=existing_cols)
     final_cols = [keep_rename[i] for i in keep_rename.keys()]
@@ -91,13 +92,11 @@ def _process_one_date(log, date_str, date_input_dir, date_export_base):
 
     # extract job id as characters before .html
     df["external_id"] = df["job_url"].str.extract(r"(\w+)\.html$")
-
     df["job_description"] = df["job_description"].apply(remove_html_tags)
     df["benefits"]        = df["benefits"].apply(remove_html_tags)
     df["posted_date_key"] = df["posted_date_key"].apply(parse_date)
     df["due_date_key"]    = df["due_date_key"].apply(parse_date)
     df['is_salary_negotiable'] = df['min_salary'].isna() & df['max_salary'].isna()
-    df['city_name'] = city_mapping(df['city_name'])
 
 
     for i in range(len(df)):
