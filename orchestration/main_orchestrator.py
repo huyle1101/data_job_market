@@ -17,7 +17,7 @@ log = setup_orchestration_log()
 ROOT_DIR = Path(r"F:\data_job_market_repo")
 
 MAX_PARALLEL_SCRIPTS = 6
-SCRIPT_TIMEOUT_SECONDS = 6 * 60 * 60
+CRAWL_SCRIPT_TIMEOUT_SECONDS = 6 * 60 * 60
 STOP_ON_FAILURE = False
 
 
@@ -46,7 +46,7 @@ CRAWL_SCRIPTS = [
 @task(
     name="Run crawler scripts",
     retries=0,
-    timeout_seconds=SCRIPT_TIMEOUT_SECONDS + 300, # 300s extra time is for the sub-processes to be thoroughly killed and cleaned
+    timeout_seconds=CRAWL_SCRIPT_TIMEOUT_SECONDS + 300, # 300s extra time is for the sub-processes to be thoroughly killed and cleaned
 )
 def run_crawler_script(crawl_script_name: str) -> dict:
 
@@ -80,15 +80,15 @@ def run_crawler_script(crawl_script_name: str) -> dict:
     )
 
     try:
-        return_code = process.wait(timeout=SCRIPT_TIMEOUT_SECONDS) # wait for 6 crawling scripts to finish their run before returning exit code, would return exit code right after make a process run if not waits
+        return_code = process.wait(timeout=CRAWL_SCRIPT_TIMEOUT_SECONDS) # wait for 6 crawling scripts to finish their run before returning exit code, would return exit code right after make a process run if not waits
 
-    # prevent the script from running for more than SCRIPT_TIMEOUT_SECONDS
+    # prevent the script from running for more than CRAWL_SCRIPT_TIMEOUT_SECONDS
     except subprocess.TimeoutExpired:
         elapsed = time.time() - start_time
 
         log.error(
             f"Timeout: {crawl_script_name} exceeded "
-            f"{SCRIPT_TIMEOUT_SECONDS / 60:.0f} minutes. Killing process tree..."
+            f"{CRAWL_SCRIPT_TIMEOUT_SECONDS / 60:.0f} minutes. Killing process tree..."
         )
 
         kill_process_tree(process.pid)
@@ -135,80 +135,14 @@ PROCESS_SCRIPTS = [
     retries=0
 )
 def run_process_scripts(process_script_name: str) -> dict:
-    script_path = CRAWL_SCRIPTS_DIR / process_script_name
-
-    if not script_path.exists():
-        raise FileNotFoundError(f"Script not found: {script_path}")
-
-    env = os.environ.copy() # copy environment variables for the child script
-    env["PYTHONUNBUFFERED"] = "1" # force a sub script to stream their log in real-time
-
-    command = [sys.executable, str(script_path)] # make sure the script in script_path is executed by the right interpreter
-
-    log.info(f"Starting script: {process_script_name}")
-    log.info(f"Command: {' '.join(command)}")
-    log.info(f"CWD: {ROOT_DIR}")
-
-    log.info(f"\n========== START {process_script_name} ==========", flush=True) # flush=True forces the script to stream their log in real-time
-
-    start_time = time.time()
-
-    creationflags = subprocess.CREATE_NEW_PROCESS_GROUP # gather a process and its sub-processes to form a group so that kill_process_tree can work better
-
-    # Popen used to run other Python scripts, terminal commands, or independent child processes
-    process = subprocess.Popen(
-        command,
-        cwd=str(ROOT_DIR),
-        env=env,
-        text=True,
-        creationflags=creationflags,
-    )
-
-    try:
-        return_code = process.wait(timeout=SCRIPT_TIMEOUT_SECONDS) # wait for 6 crawling scripts to finish their run before returning exit code, would return exit code right after make a process run if not waits
-
-    # prevent the script from running for more than SCRIPT_TIMEOUT_SECONDS
-    except subprocess.TimeoutExpired:
-        elapsed = time.time() - start_time
-
-        log.error(
-            f"Timeout: {process_script_name} exceeded "
-            f"{SCRIPT_TIMEOUT_SECONDS / 60:.0f} minutes. Killing process tree..."
-        )
-
-        kill_process_tree(process.pid)
-
-        return {
-            "script": process_script_name,
-            "status": "success",
-            "message": "Reached maximum allowed runtime, terminated by the user",
-            "elapsed_seconds": round(elapsed, 1),
-        }
-
-    elapsed = time.time() - start_time
-
-    log.info(f"========== END {process_script_name} ==========\n", flush=True)
-
-    if return_code != 0:
-        raise RuntimeError(
-            f"{process_script_name} failed with return code {return_code}"
-            f"Elapsed: {elapsed:.1f}s"
-        )
-
-    log.info(f"Finished script: {process_script_name} in {elapsed:.1f}s")
-
-    return {
-        "script": process_script_name,
-        "status": "success",
-        "elapsed_seconds": round(elapsed, 1),
-    }
+    pass
 
 
 @flow(
     name="data-job-market-main-orchestrator",
     log_prints=True,
     task_runner=ThreadPoolTaskRunner(max_workers=MAX_PARALLEL_SCRIPTS),
-    timeout_seconds=len(CRAWL_SCRIPTS) * (SCRIPT_TIMEOUT_SECONDS + 300), # each crawling script is given 6 hrs to run and 300s extra time to stop
+    timeout_seconds=len(CRAWL_SCRIPTS) * (CRAWL_SCRIPT_TIMEOUT_SECONDS + 300), # each crawling script is given 6 hrs to run and 300s extra time to stop
 )
 def main_orchestrator() -> list[dict]:
     
