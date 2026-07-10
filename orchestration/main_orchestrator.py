@@ -50,15 +50,15 @@ CRAWL_SCRIPTS = [
 )
 def run_crawler_script(crawl_script_name: str) -> dict:
 
-    script_path = CRAWL_SCRIPTS_DIR / crawl_script_name
+    crawl_script_paht = CRAWL_SCRIPTS_DIR / crawl_script_name
 
-    if not script_path.exists():
-        raise FileNotFoundError(f"Script not found: {script_path}")
+    if not crawl_script_paht.exists():
+        raise FileNotFoundError(f"Script not found: {crawl_script_paht}")
 
     env = os.environ.copy() # copy environment variables for the child script
     env["PYTHONUNBUFFERED"] = "1" # force a sub script to stream their log in real-time
 
-    command = [sys.executable, str(script_path)] # make sure the script in script_path is executed by the right interpreter
+    command = [sys.executable, str(crawl_script_paht)] # make sure the script in crawl_script_paht is executed by the right interpreter
 
     log.info(f"Starting script: {crawl_script_name}")
     log.info(f"Command: {' '.join(command)}")
@@ -135,74 +135,73 @@ PROCESS_SCRIPTS = [
     retries=0
 )
 def run_process_scripts(process_script_name: str) -> dict:
-    # script_path = CRAWL_SCRIPTS_DIR / process_script_name
+    script_path = CRAWL_SCRIPTS_DIR / process_script_name
 
-    # if not script_path.exists():
-    #     raise FileNotFoundError(f"Script not found: {script_path}")
+    if not script_path.exists():
+        raise FileNotFoundError(f"Script not found: {script_path}")
 
-    # env = os.environ.copy() # copy environment variables for the child script
-    # env["PYTHONUNBUFFERED"] = "1" # force a sub script to stream their log in real-time
+    env = os.environ.copy() # copy environment variables for the child script
+    env["PYTHONUNBUFFERED"] = "1" # force a sub script to stream their log in real-time
 
-    # command = [sys.executable, str(script_path)] # make sure the script in script_path is executed by the right interpreter
+    command = [sys.executable, str(script_path)] # make sure the script in script_path is executed by the right interpreter
 
-    # log.info(f"Starting script: {process_script_name}")
-    # log.info(f"Command: {' '.join(command)}")
-    # log.info(f"CWD: {ROOT_DIR}")
+    log.info(f"Starting script: {process_script_name}")
+    log.info(f"Command: {' '.join(command)}")
+    log.info(f"CWD: {ROOT_DIR}")
 
-    # log.info(f"\n========== START {process_script_name} ==========", flush=True) # flush=True forces the script to stream their log in real-time
+    log.info(f"\n========== START {process_script_name} ==========", flush=True) # flush=True forces the script to stream their log in real-time
 
-    # start_time = time.time()
+    start_time = time.time()
 
-    # creationflags = subprocess.CREATE_NEW_PROCESS_GROUP # gather a process and its sub-processes to form a group so that kill_process_tree can work better
+    creationflags = subprocess.CREATE_NEW_PROCESS_GROUP # gather a process and its sub-processes to form a group so that kill_process_tree can work better
 
-    # # Popen used to run other Python scripts, terminal commands, or independent child processes
-    # process = subprocess.Popen(
-    #     command,
-    #     cwd=str(ROOT_DIR),
-    #     env=env,
-    #     text=True,
-    #     creationflags=creationflags,
-    # )
+    # Popen used to run other Python scripts, terminal commands, or independent child processes
+    process = subprocess.Popen(
+        command,
+        cwd=str(ROOT_DIR),
+        env=env,
+        text=True,
+        creationflags=creationflags,
+    )
 
-    # try:
-    #     return_code = process.wait(timeout=SCRIPT_TIMEOUT_SECONDS) # wait for 6 crawling scripts to finish their run before returning exit code, would return exit code right after make a process run if not waits
+    try:
+        return_code = process.wait(timeout=SCRIPT_TIMEOUT_SECONDS) # wait for 6 crawling scripts to finish their run before returning exit code, would return exit code right after make a process run if not waits
 
-    # # prevent the script from running for more than SCRIPT_TIMEOUT_SECONDS
-    # except subprocess.TimeoutExpired:
-    #     elapsed = time.time() - start_time
+    # prevent the script from running for more than SCRIPT_TIMEOUT_SECONDS
+    except subprocess.TimeoutExpired:
+        elapsed = time.time() - start_time
 
-    #     log.error(
-    #         f"Timeout: {process_script_name} exceeded "
-    #         f"{SCRIPT_TIMEOUT_SECONDS / 60:.0f} minutes. Killing process tree..."
-    #     )
+        log.error(
+            f"Timeout: {process_script_name} exceeded "
+            f"{SCRIPT_TIMEOUT_SECONDS / 60:.0f} minutes. Killing process tree..."
+        )
 
-    #     kill_process_tree(process.pid)
+        kill_process_tree(process.pid)
 
-    #     return {
-    #         "script": process_script_name,
-    #         "status": "success",
-    #         "message": "Reached maximum allowed runtime, terminated by the user",
-    #         "elapsed_seconds": round(elapsed, 1),
-    #     }
+        return {
+            "script": process_script_name,
+            "status": "success",
+            "message": "Reached maximum allowed runtime, terminated by the user",
+            "elapsed_seconds": round(elapsed, 1),
+        }
 
-    # elapsed = time.time() - start_time
+    elapsed = time.time() - start_time
 
-    # log.info(f"========== END {process_script_name} ==========\n", flush=True)
+    log.info(f"========== END {process_script_name} ==========\n", flush=True)
 
-    # if return_code != 0:
-    #     raise RuntimeError(
-    #         f"{process_script_name} failed with return code {return_code}"
-    #         f"Elapsed: {elapsed:.1f}s"
-    #     )
+    if return_code != 0:
+        raise RuntimeError(
+            f"{process_script_name} failed with return code {return_code}"
+            f"Elapsed: {elapsed:.1f}s"
+        )
 
-    # log.info(f"Finished script: {process_script_name} in {elapsed:.1f}s")
+    log.info(f"Finished script: {process_script_name} in {elapsed:.1f}s")
 
-    # return {
-    #     "script": process_script_name,
-    #     "status": "success",
-    #     "elapsed_seconds": round(elapsed, 1),
-    # }
-    pass
+    return {
+        "script": process_script_name,
+        "status": "success",
+        "elapsed_seconds": round(elapsed, 1),
+    }
 
 
 @flow(
