@@ -44,12 +44,12 @@ def setup_dirs(recursive=False):
 
     if recursive:
         target_date = sorted(d.name.split("=")[1] for d in input_base_dir.glob("date=*"))
+        log.info(f"Date found: {' '.join(target_date)}")
         input_dir = [input_base_dir / f"date={d}" for d in target_date]
-        log.info(f'Date found: {' '.join(target_date)}')
         export_base = [kaggle_to_process_dir / f"{PLATFORM}_{d}" for d in target_date]
     else:
         target_date = max(d.name.split("=")[1] for d in input_base_dir.glob("date=*"))
-        log.info(f'Date found: {target_date}')
+        log.info(f"Date found: {' '.join(target_date)}")
         input_dir = input_base_dir / f"date={target_date}"
         export_base = kaggle_to_process_dir / f"{PLATFORM}_{target_date}"
 
