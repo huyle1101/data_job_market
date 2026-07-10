@@ -63,7 +63,7 @@ DATASET_UPLOAD_ACCEPTED_MARKERS = (
 )
 
 POLL_INTERVAL_SECONDS = 30
-POLL_TIMEOUT_SECONDS = 60 * 60 * 4
+POLL_TIMEOUT_SECONDS = 60 * 60 * 5
 
 
 # =============================================================================
