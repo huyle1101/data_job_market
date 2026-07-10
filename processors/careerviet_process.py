@@ -10,7 +10,7 @@ from shared.log_utils import setup_process_log
 from shared import transform_utils as tu
 
 PLATFORM = "careerviet"
-
+log = setup_process_log(PLATFORM)
 input_base_dir = Path("/data_job_market_repo/data/bronze/careerviet")
 kaggle_to_process_dir = Path("/data_job_market_repo/kaggle_to_process")
 
@@ -47,10 +47,12 @@ def setup_dirs(recursive=False):
 
     if recursive:
         target_date = sorted(d.name.split("=")[1] for d in input_base_dir.glob("date=*"))
+        log.info(f'Date found: {' '.join(target_date)}')
         input_dir = [input_base_dir / f"date={d}" for d in target_date]
         export_base = [kaggle_to_process_dir / f"{PLATFORM}_{d}" for d in target_date]
     else:
         target_date = max(d.name.split("=")[1] for d in input_base_dir.glob("date=*"))
+        log.info(f'Date found: {target_date}')
         input_dir = input_base_dir / f"date={target_date}"
         export_base = kaggle_to_process_dir / f"{PLATFORM}_{target_date}"
 
@@ -95,6 +97,7 @@ def _process_one_date(log, date_str, date_input_dir, date_export_base):
     log.info(f"[{date_str}] Model will be asked to return: {llm_fields}")
     
 
+    # preprocess
     df["jobLocation"] = job_location_raw
     df["external_id"] = df["job_url"].str.extract(r"(\w+)\.html$")
     df["job_description"] = df["job_description"].apply(remove_html_tags)
@@ -132,10 +135,6 @@ def _process_one_date(log, date_str, date_input_dir, date_export_base):
 
 
 def run(recursive=False):
-
-    log = setup_process_log(PLATFORM)
-
-    # setup dir
     setup_dirs(recursive=recursive)
 
     if recursive:
