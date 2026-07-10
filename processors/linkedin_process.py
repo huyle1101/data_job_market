@@ -55,6 +55,7 @@ def _process_one_date(log, date_str, date_input_dir, date_export_base):
         log.warning(f"No records found for {date_str}, nothing to export.")
         return None
     df = pd.json_normalize(records)
+    df.drop_duplicates(subset=['job_url'], keep='first', inplace=True)
 
     df.rename(columns={
         'job_title':'title',
