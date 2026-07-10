@@ -18,8 +18,6 @@ ROOT_DIR = Path(r"F:\data_job_market_repo")
 
 MAX_PARALLEL_SCRIPTS = 6
 CRAWL_SCRIPT_TIMEOUT_SECONDS = 6 * 60 * 60
-STOP_ON_FAILURE = False
-
 
 
 def kill_process_tree(pid: int) -> None:
@@ -48,20 +46,20 @@ CRAWL_SCRIPTS = [
     retries=0,
     timeout_seconds=CRAWL_SCRIPT_TIMEOUT_SECONDS + 300, # 300s extra time is for the sub-processes to be thoroughly killed and cleaned
 )
-def run_crawler_script(crawl_script_name: str) -> dict:
+def run_crawler_scripts(crawl_script_name: str) -> dict:
 
     crawl_script_path = CRAWL_SCRIPT_DIR / crawl_script_name
 
     env = os.environ.copy() # copy environment variables for the child script
     env["PYTHONUNBUFFERED"] = "1" # force a sub script to stream their log in real-time
 
-    command = [sys.executable, str(crawl_script_path)] # make sure the script in crawl_script_paht is executed by the right interpreter
+    command = [sys.executable, str(crawl_script_path)] # make sure scripts in crawl_script_path is executed by the right interpreter
 
     log.info(f"Starting script: {crawl_script_name}")
     log.info(f"Command: {' '.join(command)}")
     log.info(f"CWD: {ROOT_DIR}")
 
-    log.info(f"\n========== START {crawl_script_name} ==========", flush=True) # flush=True forces the script to stream their log in real-time
+    log.info(f"\n========== START {crawl_script_name} ==========") # flush=True forces the script to stream their log in real-time
 
     start_time = time.time()
 
@@ -90,30 +88,37 @@ def run_crawler_script(crawl_script_name: str) -> dict:
 
         kill_process_tree(process.pid)
 
-        return {
+        
+        crawl_result = {
             "script": crawl_script_name,
-            "status": "success",
-            "message": "Reached maximum allowed runtime, terminated by the user",
+            "status": "timeout",
+            "message": "Reached maximum allowed runtime, auto termination triggered",
             "elapsed_seconds": round(elapsed, 1),
         }
+        
+        return crawl_result
 
     elapsed = time.time() - start_time
 
-    log.info(f"========== END {crawl_script_name} ==========\n", flush=True)
+    log.info(f"========== END {crawl_script_name} ==========\n")
 
     if return_code != 0:
         raise RuntimeError(
             f"{crawl_script_name} failed with return code {return_code}"
-            f"Elapsed: {elapsed:.1f}s"
+            f". Elapsed: {elapsed:.1f}s"
         )
-
+    # this error is packed into the Future object and will explode when future.result() is called
+    
+     
     log.info(f"Finished script: {crawl_script_name} in {elapsed:.1f}s")
 
-    return {
+    crawl_result = {
         "script": crawl_script_name,
         "status": "success",
         "elapsed_seconds": round(elapsed, 1),
     }
+    
+    return crawl_result
 
 
 PROCESS_SCRIPT_DIR = ROOT_DIR / "processors"
@@ -127,9 +132,13 @@ PROCESS_SCRIPTS = [
     "vietnamworks_process.py",
 ]
 
+PROCESS_SCRIPT_TIMEOUT_SECONDS = 10 * 60
+
+
 @task(
     name="Run process scripts",
-    retries=0
+    retries=0,
+    timeout_seconds=PROCESS_SCRIPT_TIMEOUT_SECONDS + 120
 )
 def run_process_scripts(process_script_name: str) -> dict:
     process_script_path = PROCESS_SCRIPT_DIR / process_script_name
@@ -143,7 +152,7 @@ def run_process_scripts(process_script_name: str) -> dict:
     log.info(f"Command: {' '.join(command)}")
     log.info(f"CWD: {ROOT_DIR}")
 
-    log.info(f"\n========== START {process_script_name} ==========", flush=True)
+    log.info(f"\n========== START {process_script_name} ==========")
 
     start_time = time.time()
 
@@ -157,59 +166,86 @@ def run_process_scripts(process_script_name: str) -> dict:
         creationflags=creationflags,
     )
 
-    return_code = process.wait() # without timeout means wait until the script finishes
+    try:
+        return_code = process.wait(timeout=PROCESS_SCRIPT_TIMEOUT_SECONDS)
+    except subprocess.TimeoutExpired:
+        elapsed = time.time() - start_time
+        log.error(f"Timeout: {process_script_name} exceeded {PROCESS_SCRIPT_TIMEOUT_SECONDS/60:.0f} minutes. Killing...")
+        kill_process_tree(process.pid)
+        process_result = {
+            "script": process_script_name,
+            "status": "timeout",
+            "message": "Reached maximum allowed runtime, auto termination triggered",
+            "elapsed_seconds": round(elapsed, 1),
+        }
+        
+        return process_result
 
     elapsed = time.time() - start_time
 
-    log.info(f"========== END {process_script_name} ==========\n", flush=True)
+    log.info(f"========== END {process_script_name} ==========\n")
 
     if return_code != 0:
         raise RuntimeError(
             f"{process_script_name} failed with return code {return_code}"
-            f"Elapsed: {elapsed:.1f}s"
+            f". Elapsed: {elapsed:.1f}s"
         )
 
     log.info(f"Finished process script: {process_script_name} in {elapsed:.1f}s")
 
-    return {
+    process_result = {
         "script": process_script_name,
         "status": "success",
         "elapsed_seconds": round(elapsed, 1),
     }
+    
+    return process_result
 
 
 @flow(
     name="data-job-market-main-orchestrator",
     log_prints=True,
     task_runner=ThreadPoolTaskRunner(max_workers=MAX_PARALLEL_SCRIPTS),
-    timeout_seconds=len(CRAWL_SCRIPTS) * (CRAWL_SCRIPT_TIMEOUT_SECONDS + 300), # each crawling script is given 6 hrs to run and 300s extra time to stop
 )
 def main_orchestrator() -> list[dict]:
 
-    log.info("ENTERED MAIN ORCHESTRATOR", flush=True)
+    log.info("ENTERED MAIN ORCHESTRATOR")
 
     log.info("Starting main orchestrator")
     log.info(f"Root dir: {ROOT_DIR}")
     log.info(f"Scripts dir: {CRAWL_SCRIPT_DIR}")
     log.info(f"Max parallel scripts: {MAX_PARALLEL_SCRIPTS}")
 
-    futures = {}
+    crawl_futures = {}
 
     for crawl_script_name in CRAWL_SCRIPTS:
-        log.info(f"Submitting: {crawl_script_name}", flush=True)
-        futures[crawl_script_name] = run_crawler_script.submit(crawl_script_name) # .submit to run multiple scripts in parrallel
+        log.info(f"Submitting: {crawl_script_name}")
+        crawl_futures[crawl_script_name] = run_crawler_scripts.submit(crawl_script_name) # .submit to run multiple scripts in parrallel
 
-    results = []
+    '''
+    example of crawl_futures:
+    {
+    "careerviet_nodriver.py": <PrefectFuture at 0x1a2b3c, state=Running>,
+    "facebook_nodriver.py": <PrefectFuture at 0x4d5e6f, state=Running>,
+    "itviec_nodriver.py": <PrefectFuture at 0x7g8h9i, state=Running>,
+    "topcv_nodriver.py": <PrefectFuture at 0x1j2k3l, state=Running>,
+    "vietnamworks_api.py": <PrefectFuture at 0x9m8n7p, state=Running>
+    }
+    '''
+    
+    
+    crawl_results = [] # stores returned dict in run_crawler_scripts
 
-    for crawl_script_name, future in futures.items(): # future stores the running state of a sub-process
+    for crawl_script_name, future in crawl_futures.items(): # future stores the running state of a sub-process
         try:
-            result = future.result()
-            results.append(result)
+            result = future.result() # future.result() gets the returned dict in run_crawler_scripts once it finishes running
+            # .result() could throw an error from the associated task so this should be wrapped in a try-except block
+            crawl_results.append(result)
 
         except Exception as e:
             log.error(f"Script failed: {crawl_script_name}. Error: {e}")
 
-            results.append(
+            crawl_results.append(
                 {
                     "script": crawl_script_name,
                     "status": "failed",
@@ -217,21 +253,58 @@ def main_orchestrator() -> list[dict]:
                 }
             )
 
-            if STOP_ON_FAILURE:
-                raise
-
-    success_count = sum(1 for r in results if r["status"] == "success")
-    failed_count = sum(1 for r in results if r["status"] == "failed")
+    crawl_success_count = sum(1 for r in crawl_results if r["status"] == "success")
+    crawl_failed_count = sum(1 for r in crawl_results if r["status"] == "failed")
+    crawl_timeout_count = sum(1 for r in crawl_results if r["status"] == "timeout")
 
     log.info(
-        f"Orchestrator finished. "
-        f"Success: {success_count}, Failed: {failed_count}"
+        f"Crawling finished"
+        f". Success: {crawl_success_count}, Failed: {crawl_failed_count}, Timeout: {crawl_timeout_count}"
     )
+    
+    for result in crawl_results:
+        log.info(f"Crawling's explicit result: {result}")
+    
+    process_futures = {}
 
-    for result in results:
-        log.info(result)
+    for process_script_name in PROCESS_SCRIPTS:
+        log.info(f"Submitting: {process_script_name}")
+        process_futures[process_script_name] = run_process_scripts.submit(process_script_name) # .submit to run multiple scripts in parrallel
 
-    return results
+    process_results = []
+
+    for process_script_name, future in process_futures.items():
+        try:
+            result = future.result()
+            process_results.append(result)
+
+        except Exception as e:
+            log.error(f"Script failed: {process_script_name}. Error: {e}")
+
+            process_results.append(
+                {
+                    "script": process_script_name,
+                    "status": "failed",
+                    "error": str(e),
+                }
+            )
+
+    process_success_count = sum(1 for r in process_results if r["status"] == "success")
+    process_failed_count = sum(1 for r in process_results if r["status"] == "failed")
+    process_timeout_count = sum(1 for r in process_results if r["status"] == "timeout")
+
+    log.info(
+        f"Process finished"
+        f". Success: {process_success_count}, Failed: {process_failed_count}, Timeout: {process_timeout_count}"
+    )
+    
+    for result in process_results:
+        log.info(f"Process' explicit result: {result}")
+
+    # for result in results:
+    #     log.info(result)
+
+    # return results
 
 
 if __name__ == "__main__":
