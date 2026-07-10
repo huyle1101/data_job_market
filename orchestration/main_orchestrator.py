@@ -67,7 +67,7 @@ def run_crawler_scripts(crawl_script_name: str) -> dict:
     log.info(f"Command: {' '.join(command)}")
     log.info(f"CWD: {ROOT_DIR}")
 
-    log.info(f"\n========== START {crawl_script_name} ==========") # flush=True forces the script to stream their log in real-time
+    log.info(f"START {crawl_script_name}") # flush=True forces the script to stream their log in real-time
 
     start_time = time.time()
 
@@ -108,7 +108,7 @@ def run_crawler_scripts(crawl_script_name: str) -> dict:
 
     elapsed = time.time() - start_time
 
-    log.info(f"========== END {crawl_script_name} ==========\n")
+    log.info(f"END {crawl_script_name}")
 
     if return_code != 0:
         raise RuntimeError(
@@ -160,7 +160,7 @@ def run_process_scripts(process_script_name: str) -> dict:
     log.info(f"Command: {' '.join(command)}")
     log.info(f"CWD: {ROOT_DIR}")
 
-    log.info(f"\n========== START {process_script_name} ==========")
+    log.info(f"START {process_script_name}")
 
     start_time = time.time()
 
@@ -191,7 +191,7 @@ def run_process_scripts(process_script_name: str) -> dict:
 
     elapsed = time.time() - start_time
 
-    log.info(f"========== END {process_script_name} ==========\n")
+    log.info(f"END {process_script_name}")
 
     if return_code != 0:
         raise RuntimeError(
