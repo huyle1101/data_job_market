@@ -69,12 +69,12 @@ def _process_one_date(log, date_str, date_input_dir, date_export_base):
         "jobLocation.address.addressRegion":         "city_name",
     }
 
-    df['city_name'] = city_mapping(df['city_name'])
     existing_cols   = {src: dst for src, dst in keep_rename.items() if src in df.columns}
     df = df.rename(columns=existing_cols)
     final_cols = [keep_rename[i] for i in keep_rename.keys()]
     df = df[final_cols]
     df.drop_duplicates(subset=['job_url'], keep='first', inplace=True)
+    df['city_name'] = city_mapping(df['city_name'])
     
     # normalize schema + resolve which fields the model must return
     config = {"untouch": UNTOUCH_COLS, "context": CONTEXT_COLS, "fill_null": FILL_NULL_COLS}
