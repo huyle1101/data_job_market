@@ -19,24 +19,6 @@ UNTOUCH_COLS = ["posted_date_key","due_date_key","benefits","job_url","platform"
 CONTEXT_COLS = ['job_description', 'title']
 FILL_NULL_COLS = ['city_name']
 
-keep_rename = {
-    "title":                                     "title",
-    "description":                               "job_description",
-    "datePosted":                                "posted_date_key",
-    "validThrough":                              "due_date_key",
-    "jobBenefits":                               "benefits",
-    "job_url":                                   "job_url",
-    "baseSalary.currency":                       "salary_currency",
-    "baseSalary.value.unitText":                 "salary_unit_text",
-    "baseSalary.value.minValue":                 "min_salary",
-    "baseSalary.value.maxValue":                 "max_salary",
-    "experienceRequirements.monthsOfExperience": "months_of_experience",
-    "hiringOrganization.name":                   "company_name",
-    "hiringOrganization.logo":                   "company_logo_url",
-    "platform": "platform",
-    "city_name": "city_name"
-}
-
 
 def setup_dirs(recursive=False):
     global target_date, input_dir, export_base
@@ -79,6 +61,23 @@ def _process_one_date(log, date_str, date_input_dir, date_export_base):
 
     df['city_name'] = city_mapping(df['city_name'])
 
+    keep_rename = {
+        "title":                                     "title",
+        "description":                               "job_description",
+        "datePosted":                                "posted_date_key",
+        "validThrough":                              "due_date_key",
+        "jobBenefits":                               "benefits",
+        "job_url":                                   "job_url",
+        "baseSalary.currency":                       "salary_currency",
+        "baseSalary.value.unitText":                 "salary_unit_text",
+        "baseSalary.value.minValue":                 "min_salary",
+        "baseSalary.value.maxValue":                 "max_salary",
+        "experienceRequirements.monthsOfExperience": "months_of_experience",
+        "hiringOrganization.name":                   "company_name",
+        "hiringOrganization.logo":                   "company_logo_url",
+        "platform": "platform",
+        "city_name": "city_name"
+    }
 
     existing_cols = {src: dst for src, dst in keep_rename.items() if src in df.columns}
     df = df.rename(columns=existing_cols)

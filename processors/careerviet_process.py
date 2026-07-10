@@ -21,26 +21,6 @@ UNTOUCH_COLS = ["posted_date_key", "due_date_key", "benefits", "job_url", "platf
 CONTEXT_COLS = ["job_description", "title"]
 FILL_NULL_COLS = ["city_name"]
 
-keep_rename = {
-    "title": "title",
-    "description": "job_description",
-    "datePosted": "posted_date_key",
-    "validThrough": "due_date_key",
-    "jobBenefits": "benefits",
-    "url": "job_url",
-    "platform": "platform",
-    "baseSalary.currency": "salary_currency",
-    "baseSalary.value.unitText": "salary_unit_text",
-    "baseSalary.value.minValue": "min_salary",
-    "baseSalary.value.maxValue": "max_salary",
-    "experienceRequirements.monthsOfExperience": "months_of_experience",
-    "educationRequirements.alternateName": "education_level",
-    "hiringOrganization.name": "company_name",
-    "hiringOrganization.logo": "company_logo_url",
-    "jobLocation": "jobLocation",
-}
-
-
 def setup_dirs(recursive=False):
     global target_date, input_dir, export_base
     kaggle_to_process_dir.mkdir(parents=True, exist_ok=True)
@@ -76,6 +56,26 @@ def _process_one_date(log, date_str, date_input_dir, date_export_base):
     df = pd.json_normalize(records)
 
     # preprocess data
+    
+    keep_rename = {
+        "title": "title",
+        "description": "job_description",
+        "datePosted": "posted_date_key",
+        "validThrough": "due_date_key",
+        "jobBenefits": "benefits",
+        "url": "job_url",
+        "platform": "platform",
+        "baseSalary.currency": "salary_currency",
+        "baseSalary.value.unitText": "salary_unit_text",
+        "baseSalary.value.minValue": "min_salary",
+        "baseSalary.value.maxValue": "max_salary",
+        "experienceRequirements.monthsOfExperience": "months_of_experience",
+        "educationRequirements.alternateName": "education_level",
+        "hiringOrganization.name": "company_name",
+        "hiringOrganization.logo": "company_logo_url",
+        "jobLocation": "jobLocation",
+    }
+
     existing_cols = {src: dst for src, dst in keep_rename.items() if src in df.columns}
     df = df.rename(columns=existing_cols)
     final_cols = [keep_rename[i] for i in keep_rename.keys() if i in existing_cols]
