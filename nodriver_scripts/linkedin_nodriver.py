@@ -56,7 +56,8 @@ async def wait_for_cloudflare(tab, timeout=30):
     return False
 
 # click on the search bar and search keyword
-async def search_jobs(tab, keyword) -> None:
+async def search_jobs(tab, keyword) -> bool:
+    first_time_search_box = None
     try:
         first_time_search_box = await tab.select('[componentkey="jobSearchBox"]')
         await human_sleep(0.5, 1)
@@ -73,6 +74,7 @@ async def search_jobs(tab, keyword) -> None:
         """)
 
         await human_sleep(5, 8)
+        return True
     
     # if a search box is already filled with keywords, its component key changes
     else:
@@ -93,8 +95,10 @@ async def search_jobs(tab, keyword) -> None:
             """)
 
             await human_sleep(5, 8)
+            return True
         except Exception as e:
             log.error(f"second time search box error {e}", exc_info=True)
+            return False
 
 
 async def scrape_job_details(tab, container) -> dict:
@@ -136,7 +140,7 @@ async def scrape_job_details(tab, container) -> dict:
         else:
             work_type = None
         
-        if len(work_type) >=3:
+        if work_type and len(work_type) >=3:
             salary_range=work_type.pop(0)
         else:
             salary_range=None
@@ -146,37 +150,6 @@ async def scrape_job_details(tab, container) -> dict:
         company_avt_url = None
         work_type = None
         salary_range=None
-
-
-    # # salary range - also the 3rd 
-    # try:
-    #     href_el = await tab.evaluate("""
-    #         (() => {
-    #             const img = document.querySelector('img[alt^="Company logo for,"]');
-    #             if (!img) return null;
-
-    #             const allLinks = Array.from(document.querySelectorAll('a'));
-    #             const imgLinkIndex = allLinks.findIndex(a => a.contains(img) || img.closest('a') === a);
-
-    #             const results = [];
-    #             for (let i = imgLinkIndex + 3; i < allLinks.length; i++) {
-    #                 const text = allLinks[i].innerText.trim();
-    #                 if (text.toLowerCase().includes('apply')) break;
-    #                 if (text) results.push(text);
-    #             }
-
-    #             return results.length > 0 ? results : null;
-    #         })()
-    #     """)
-        
-    #     if href_el:
-    #         salary_range = [item["value"] for item in href_el]
-    #     else:
-    #         salary_range = None
-    
-    # except Exception as e:
-    #     log.error(f"salary_range error {e}", exc_info=True)
-    #     salary_range=None
 
     location=None
     posted_time=None
@@ -338,7 +311,10 @@ async def main():
             await human_sleep(30, 90)
 
         log.info(f"Searching: {keyword}")
-        await search_jobs(tab, keyword)
+        success = await search_jobs(tab, keyword)
+        if not success:
+            log.warning(f"Search failed for keyword '{keyword}' due to search box not found, skipping")
+            continue
         await wait_for_cloudflare(tab)
         await human_sleep(2, 4)
         
@@ -373,24 +349,27 @@ async def main():
                 await container.scroll_into_view()
                 await human_sleep(0.5, 2)
                 
-                title_link = await container.query_selector('a[href*="/jobs/view/"]')
-                if title_link:
-                    await title_link.click()
-                else:
-                    await container.click()  # fallback
+                try:
+                    title_link = await container.query_selector('a[href*="/jobs/view/"]')
+                    if title_link:
+                        await title_link.click()
+                    else:
+                        await container.click()  # fallback
 
-                await human_sleep(4, 7)
+                    await human_sleep(4, 7)
 
-                job_url = None
-                # get job_url first to check
-                a = await tab.select('a[href*="/jobs/view/"]', timeout=0)
-                if a:
-                    job_url = a["href"]
-                if not job_url:
-                    job_url = tab.url
-                job_url_normalized = await normalize_job_url(job_url)
-                match = re.search(r'/jobs/view/(\d+)', job_url_normalized)
-                id_extracted = match.group(1) if match else None
+                    job_url = None
+                    a = await tab.select('a[href*="/jobs/view/"]', timeout=0)
+                    if a:
+                        job_url = a["href"]
+                    if not job_url:
+                        job_url = tab.url
+                    job_url_normalized = await normalize_job_url(job_url)
+                    match = re.search(r'/jobs/view/(\d+)', job_url_normalized)
+                    id_extracted = match.group(1) if match else None
+                except Exception as e:
+                    log.error(f"Error getting job_url: {e}", exc_info=True)
+                    continue
                 
                 try: # catch extreme errors not in scrape_job_details function (timeout, network error, etc.)
                     # check if url is scraped or not
