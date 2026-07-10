@@ -10,6 +10,7 @@ from shared.log_utils import setup_process_log
 from shared import transform_utils as tu
 
 PLATFORM = "vietnamworks"
+log = setup_process_log(PLATFORM)
 input_base_dir = Path(f"/data_job_market_repo/data/bronze/{PLATFORM}")
 kaggle_to_process_dir = Path("/data_job_market_repo/kaggle_to_process")
 UNTOUCH_COLS = ["posted_date_key","due_date_key","benefits","job_url","platform","salary_currency","salary_unit_text","months_of_experience","company_logo_url", "min_salary","max_salary", "external_id", "is_salary_negotiable","company_name", "company_external_id"]
@@ -22,10 +23,12 @@ def setup_dirs(recursive=False):
 
     if recursive:
         target_date = sorted(d.name.split("=")[1] for d in input_base_dir.glob("date=*"))
+        log.info(f"Date found: {' '.join(target_date)}")
         input_dir = [input_base_dir / f"date={d}" for d in target_date]
         export_base = [kaggle_to_process_dir / f"{PLATFORM}_{d}" for d in target_date]
     else:
         target_date = max(d.name.split("=")[1] for d in input_base_dir.glob("date=*"))
+        log.info(f"Date found: {target_date}")
         input_dir = input_base_dir / f"date={target_date}"
         export_base = kaggle_to_process_dir / f"{PLATFORM}_{target_date}"
 
@@ -133,9 +136,6 @@ def _process_one_date(log, date_str, date_input_dir, date_export_base):
 
 
 def run(recursive=False):
-    log = setup_process_log(PLATFORM)
-
-    # setup dir
     setup_dirs(recursive=recursive)
 
     if recursive:
