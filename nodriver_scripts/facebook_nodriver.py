@@ -202,6 +202,7 @@ async def scrape_post_details(tab, detail_post, link) -> dict:
     data['platform'] = 'Facebook'
     data['scraped_at'] =  datetime.now(tz=TZ).strftime("%Y-%m-%d %H:%M:%S")
     
+    data['job_post_detail'] = None
     try:
         story_message_el = await detail_post.query_selector('[data-ad-rendering-role="story_message"]')
         if story_message_el:
@@ -212,11 +213,11 @@ async def scrape_post_details(tab, detail_post, link) -> dict:
     
     await human_sleep(2,3)
     
-    # get posted time
     posted_at = None
+    data['relative_posted_time'] = None
     time_link = await tab.select('a[role="link"][href*="multi_permalinks"]')
-    data['relative_posted_time'] = await time_link.apply('el => el.getAttribute("aria-label")')
     if time_link:
+        data['relative_posted_time'] = await time_link.apply('el => el.getAttribute("aria-label")')
         await time_link.scroll_into_view()
         await human_sleep(0.5, 1)
 
@@ -247,6 +248,7 @@ async def scrape_post_details(tab, detail_post, link) -> dict:
     """)
     if has_no_comments:
         log.info("No comments found, returning")
+        data['comments'] = []
         return data
     
     
