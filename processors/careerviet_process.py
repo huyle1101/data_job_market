@@ -80,8 +80,6 @@ def _process_one_date(log, date_str, date_input_dir, date_export_base):
     df = df.rename(columns=existing_cols)
     final_cols = [keep_rename[i] for i in keep_rename.keys() if i in existing_cols]
     df = df[final_cols]
-    df.drop_duplicates(subset=['job_url'], keep='first', inplace=True)
-
     
     df["jobLocation"] = job_location_raw
     extract_cities = lambda jl: [
@@ -93,6 +91,8 @@ def _process_one_date(log, date_str, date_input_dir, date_export_base):
     df["city_name"] = city_mapping_array(
         df["city_name_original"].apply(lambda x: ", ".join(x) if isinstance(x, list) and x else None)
     )
+    
+    df.drop_duplicates(subset=['job_url'], keep='first', inplace=True)
     
     # normalize schema + resolve which fields the model must return
     config = {"untouch": UNTOUCH_COLS, "context": CONTEXT_COLS, "fill_null": FILL_NULL_COLS}
