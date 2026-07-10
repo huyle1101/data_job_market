@@ -10,6 +10,7 @@ from shared import transform_utils as tu
 import hashlib
 
 PLATFORM = "facebook"
+log = setup_process_log(PLATFORM)
 input_base_dir = Path(f"/data_job_market_repo/data/bronze/{PLATFORM}")
 kaggle_to_process_dir = Path("/data_job_market_repo/kaggle_to_process")
 UNTOUCH_COLS = [
@@ -27,10 +28,12 @@ def setup_dirs(recursive=False):
 
     if recursive:
         target_date = sorted(d.name.split("=")[1] for d in input_base_dir.glob("date=*"))
+        log.info(f"Date found: {' '.join(target_date)}")
         input_dir = [input_base_dir / f"date={d}" for d in target_date]
         export_base = [kaggle_to_process_dir / f"{PLATFORM}_{d}" for d in target_date]
     else:
         target_date = max(d.name.split("=")[1] for d in input_base_dir.glob("date=*"))
+        log.info(f"Date found: {target_date}")
         input_dir = input_base_dir / f"date={target_date}"
         export_base = kaggle_to_process_dir / f"{PLATFORM}_{target_date}"
 
@@ -131,11 +134,6 @@ def _process_one_date(log, date_str, date_input_dir, date_export_base):
 
 
 def run(recursive=False):
-    pd.set_option('display.max_colwidth', None)
-
-    log = setup_process_log(PLATFORM)
-
-    # setup dir
     setup_dirs(recursive=recursive)
 
     if recursive:
