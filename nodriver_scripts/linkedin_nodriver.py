@@ -157,14 +157,14 @@ async def scrape_job_details(tab, container) -> dict:
     try:
         raw_container_text = await container.apply("""
             (el) => {
-                const title = el.querySelector('span._4ab588a1')?.innerText.trim() || null;
+                const title = el.querySelector('span')?.innerText.trim() || null;
                 const paras = Array.from(el.querySelectorAll('p'))
                     .map(p => p.innerText.trim())
                     .filter(t => t && t !== '·');
                     
-                // find the _4ab588a1 span that contains "Posted", then get its next sibling aria-hidden span
+                // find the span whose text starts with "Posted", then get its next sibling aria-hidden span
                 let posted = null;
-                const candidateSpans = el.querySelectorAll('span._4ab588a1');
+                const candidateSpans = el.querySelectorAll('span');
                 for (const span of candidateSpans) {
                     if (span.innerText.trim().toLowerCase().startsWith('posted')) {
                         const sibling = span.nextElementSibling;
@@ -422,81 +422,80 @@ async def main():
     browser.stop()
 
 
-async def test():
-    browser = await uc.start(
-            headless=False,
-            user_data_dir="f:/data_job_market_repo/user_profile/linkedin",
-            browser_args=[
-                "--lang=en-US",
-                "--accept-lang=en,en-US",
-                # "--disable-blink-features=AutomationControlled",
-                "--password-store=basic",
-                "--disable-save-password-bubble",
-                "--disable-features=PasswordManagerOnboarding,AutofillServerCommunication",
-                "--disable-backgrounding-occluded-windows",  # still render when minimized
-                "--disable-renderer-backgrounding", # still render when on another tab
-            ],
-            lang="en-US",
-        )
-    record={}
+# async def test():
+#     browser = await uc.start(
+#             headless=False,
+#             user_data_dir="f:/data_job_market_repo/user_profile/linkedin",
+#             browser_args=[
+#                 "--lang=en-US",
+#                 "--accept-lang=en,en-US",
+#                 # "--disable-blink-features=AutomationControlled",
+#                 "--password-store=basic",
+#                 "--disable-save-password-bubble",
+#                 "--disable-features=PasswordManagerOnboarding,AutofillServerCommunication",
+#                 "--disable-backgrounding-occluded-windows",  # still render when minimized
+#                 "--disable-renderer-backgrounding", # still render when on another tab
+#             ],
+#             lang="en-US",
+#         )
+#     record={}
 
-    tab = browser.main_tab
+#     tab = browser.main_tab
     
-    await tab.get("https://www.linkedin.com/jobs/")
-    await human_sleep(1.0, 4.0)
+#     await tab.get("https://www.linkedin.com/jobs/")
+#     await human_sleep(1.0, 4.0)
 
-    await search_jobs(tab, 'data-analyst')
+#     await search_jobs(tab, 'data-analyst')
 
-    while 1:
-        all_containers = await tab.select_all('[componentkey^="job-card-component-ref-"]') # found all job containers on a page using job-card-component-ref-{job_id}
+#     while 1:
+#         all_containers = await tab.select_all('[componentkey^="job-card-component-ref-"]') # found all job containers on a page using job-card-component-ref-{job_id}
             
-        for idx, container in enumerate(all_containers):
-            print(f"Scraping job {idx + 1}/{len(all_containers)}...")
-            record = {}
-            await container.scroll_into_view()
-            await human_sleep(0.5, 2)
+#         for idx, container in enumerate(all_containers):
+#             print(f"Scraping job {idx + 1}/{len(all_containers)}...")
+#             record = {}
+#             await container.scroll_into_view()
+#             await human_sleep(0.5, 2)
             
-            title_link = await container.query_selector('a[href*="/jobs/view/"]')
-            if title_link:
-                await title_link.click()
-            else:
-                await container.click()  # fallback
+#             title_link = await container.query_selector('a[href*="/jobs/view/"]')
+#             if title_link:
+#                 await title_link.click()
+#             else:
+#                 await container.click()  # fallback
 
-            await human_sleep(4, 7)
+#             await human_sleep(4, 7)
 
-            job_url = None
-            # get job_url first to check
-            a = await tab.select('a[href*="/jobs/view/"]', timeout=0)
-            if a:
-                job_url = a["href"]
-            if not job_url:
-                job_url = tab.url
-            job_url_normalized = await normalize_job_url(job_url)
-            match = re.search(r'/jobs/view/(\d+)', job_url_normalized)
-            id_extracted = match.group(1) if match else None
+#             job_url = None
+#             # get job_url first to check
+#             a = await tab.select('a[href*="/jobs/view/"]', timeout=0)
+#             if a:
+#                 job_url = a["href"]
+#             if not job_url:
+#                 job_url = tab.url
+#             job_url_normalized = await normalize_job_url(job_url)
+#             match = re.search(r'/jobs/view/(\d+)', job_url_normalized)
+#             id_extracted = match.group(1) if match else None
             
-            try: # catch extreme errors not in scrape_job_details function (timeout, network error, etc.)
-                # check if url is scraped or not
-                if await is_visited(id_extracted):
-                    print(f"Skip: {job_url_normalized}")
-                    continue
-                else:
-                    record['job_url'] = job_url_normalized
-                    job_data = await scrape_job_details(tab, container)
-                    if job_data is not None:
-                        record.update(job_data)
-                        with open('f:/data_job_market_repo/test/linkedin/raw_data/linkedin_test_data_20260628.jsonl', "a", encoding="utf-8") as f:
-                            f.write(json.dumps(record, ensure_ascii=False) + "\n")
-                            f.flush()
-                        print(f"Saved: {record['job_title']} @ {record['company_name']}")
-                        await mark_visited(id_extracted)
-                    else:
-                        print(f"job_data is None {job_url_normalized}")
+#             try: # catch extreme errors not in scrape_job_details function (timeout, network error, etc.)
+#                 # check if url is scraped or not
+#                 if await is_visited(id_extracted):
+#                     print(f"Skip: {job_url_normalized}")
+#                     continue
+#                 else:
+#                     record['job_url'] = job_url_normalized
+#                     job_data = await scrape_job_details(tab, container)
+#                     if job_data is not None:
+#                         record.update(job_data)
+#                         with open('f:/data_job_market_repo/test/linkedin/raw_data/linkedin_test_data_20260628.jsonl', "a", encoding="utf-8") as f:
+#                             f.write(json.dumps(record, ensure_ascii=False) + "\n")
+#                             f.flush()
+#                         print(f"Saved: {record['job_title']} @ {record['company_name']}")
+#                         await mark_visited(id_extracted)
+#                     else:
+#                         print(f"job_data is None {job_url_normalized}")
             
-            except Exception as e:
-                print(f"Error scraping job: {e}")
-                print(job_url_normalized)
-
+#             except Exception as e:
+#                 print(f"Error scraping job: {e}")
+#                 print(job_url_normalized)
     
 
 if __name__ == '__main__':
