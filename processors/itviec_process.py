@@ -82,7 +82,8 @@ def _process_one_date(log, date_str, date_input_dir, date_export_base):
     existing_cols = {src: dst for src, dst in keep_rename.items() if src in df.columns}
     df = df.rename(columns=existing_cols)
     df = df[list(existing_cols.values())]
-    df.drop_duplicates(subset=['job_url'], keep='first')
+    df.drop_duplicates(subset=['job_url'], keep='first', inplace=True)
+
     
     # normalize schema + resolve which fields the model must return
     config = {"untouch": UNTOUCH_COLS, "context": CONTEXT_COLS, "fill_null": FILL_NULL_COLS}

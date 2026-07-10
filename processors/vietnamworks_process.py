@@ -95,6 +95,8 @@ def _process_one_date(log, date_str, date_input_dir, date_export_base):
         })
 
     df = pd.DataFrame(rows)
+    df.drop_duplicates(subset=['job_url'], keep='first', inplace=True)
+    
 
     df["posted_date_key"] = df["posted_date_key"].apply(parse_date)
     df["due_date_key"]    = df["due_date_key"].apply(parse_date)

@@ -80,7 +80,8 @@ def _process_one_date(log, date_str, date_input_dir, date_export_base):
     df = df.rename(columns=existing_cols)
     final_cols = [keep_rename[i] for i in keep_rename.keys() if i in existing_cols]
     df = df[final_cols]
-    df.drop_duplicates(subset=['job_url'], keep='first')
+    df.drop_duplicates(subset=['job_url'], keep='first', inplace=True)
+
     
     df["jobLocation"] = job_location_raw
     extract_cities = lambda jl: [
