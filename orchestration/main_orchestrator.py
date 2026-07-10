@@ -31,7 +31,7 @@ def kill_process_tree(pid: int) -> None:
         check=False, # don't raise error if taskkill fails
     )
 
-CRAWL_SCRIPTS_DIR = ROOT_DIR / "nodriver_scripts"
+CRAWL_SCRIPT_DIR = ROOT_DIR / "nodriver_scripts"
 
 CRAWL_SCRIPTS = [
     "careerviet_nodriver.py",
@@ -50,10 +50,7 @@ CRAWL_SCRIPTS = [
 )
 def run_crawler_script(crawl_script_name: str) -> dict:
 
-    crawl_script_path = CRAWL_SCRIPTS_DIR / crawl_script_name
-
-    if not crawl_script_path.exists():
-        raise FileNotFoundError(f"Script not found: {crawl_script_path}")
+    crawl_script_path = CRAWL_SCRIPT_DIR / crawl_script_name
 
     env = os.environ.copy() # copy environment variables for the child script
     env["PYTHONUNBUFFERED"] = "1" # force a sub script to stream their log in real-time
@@ -122,12 +119,12 @@ def run_crawler_script(crawl_script_name: str) -> dict:
 PROCESS_SCRIPT_DIR = ROOT_DIR / "processors"
 
 PROCESS_SCRIPTS = [
-    "careerviet_nodriver.py",
-    "facebook_nodriver.py",
-    "itviec_nodriver.py",
-    "linkedin_nodriver.py",
-    "topcv_nodriver.py",
-    "vnw_api.py",
+    "careeerviet_process.py",
+    "facebook_process.py",
+    "itviec_process.py",
+    "linkedin_process.py",
+    "topcv_process.py",
+    "vietnamworks_process.py",
 ]
 
 @task(
@@ -135,7 +132,50 @@ PROCESS_SCRIPTS = [
     retries=0
 )
 def run_process_scripts(process_script_name: str) -> dict:
-    pass
+    process_script_path = PROCESS_SCRIPT_DIR / process_script_name
+
+    env = os.environ.copy() 
+    env["PYTHONUNBUFFERED"] = "1" 
+
+    command = [sys.executable, str(process_script_path)]
+
+    log.info(f"Starting script: {process_script_name}")
+    log.info(f"Command: {' '.join(command)}")
+    log.info(f"CWD: {ROOT_DIR}")
+
+    log.info(f"\n========== START {process_script_name} ==========", flush=True)
+
+    start_time = time.time()
+
+    creationflags = subprocess.CREATE_NEW_PROCESS_GROUP
+
+    process = subprocess.Popen(
+        command,
+        cwd=str(ROOT_DIR),
+        env=env,
+        text=True,
+        creationflags=creationflags,
+    )
+
+    return_code = process.wait() # without timeout means wait until the script finishes
+
+    elapsed = time.time() - start_time
+
+    log.info(f"========== END {process_script_name} ==========\n", flush=True)
+
+    if return_code != 0:
+        raise RuntimeError(
+            f"{process_script_name} failed with return code {return_code}"
+            f"Elapsed: {elapsed:.1f}s"
+        )
+
+    log.info(f"Finished process script: {process_script_name} in {elapsed:.1f}s")
+
+    return {
+        "script": process_script_name,
+        "status": "success",
+        "elapsed_seconds": round(elapsed, 1),
+    }
 
 
 @flow(
@@ -145,13 +185,12 @@ def run_process_scripts(process_script_name: str) -> dict:
     timeout_seconds=len(CRAWL_SCRIPTS) * (CRAWL_SCRIPT_TIMEOUT_SECONDS + 300), # each crawling script is given 6 hrs to run and 300s extra time to stop
 )
 def main_orchestrator() -> list[dict]:
-    
 
     log.info("ENTERED MAIN ORCHESTRATOR", flush=True)
 
     log.info("Starting main orchestrator")
     log.info(f"Root dir: {ROOT_DIR}")
-    log.info(f"Scripts dir: {CRAWL_SCRIPTS_DIR}")
+    log.info(f"Scripts dir: {CRAWL_SCRIPT_DIR}")
     log.info(f"Max parallel scripts: {MAX_PARALLEL_SCRIPTS}")
 
     futures = {}
