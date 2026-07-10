@@ -11,11 +11,32 @@ from shared.log_utils import setup_process_log
 from shared import transform_utils as tu
 
 PLATFORM = "itviec"
+log = setup_process_log(PLATFORM)
+
 input_base_dir = Path(f"/data_job_market_repo/data/bronze/{PLATFORM}")
 kaggle_to_process_dir = Path("/data_job_market_repo/kaggle_to_process")
 UNTOUCH_COLS = ["posted_date_key","due_date_key","benefits","job_url","platform","salary_currency","salary_unit_text","months_of_experience","company_logo_url", "min_salary","max_salary", "external_id", "is_salary_negotiable","company_name", "company_external_id"]
 CONTEXT_COLS = ['job_description', 'title']
 FILL_NULL_COLS = ['city_name']
+
+keep_rename = {
+    "title":                                     "title",
+    "description":                               "job_description",
+    "datePosted":                                "posted_date_key",
+    "validThrough":                              "due_date_key",
+    "jobBenefits":                               "benefits",
+    "job_url":                                   "job_url",
+    "baseSalary.currency":                       "salary_currency",
+    "baseSalary.value.unitText":                 "salary_unit_text",
+    "baseSalary.value.minValue":                 "min_salary",
+    "baseSalary.value.maxValue":                 "max_salary",
+    "experienceRequirements.monthsOfExperience": "months_of_experience",
+    "hiringOrganization.name":                   "company_name",
+    "hiringOrganization.logo":                   "company_logo_url",
+    "platform": "platform",
+    "city_name": "city_name"
+}
+
 
 def setup_dirs(recursive=False):
     global target_date, input_dir, export_base
@@ -24,9 +45,11 @@ def setup_dirs(recursive=False):
     if recursive:
         target_date = sorted(d.name.split("=")[1] for d in input_base_dir.glob("date=*"))
         input_dir = [input_base_dir / f"date={d}" for d in target_date]
+        log.info(f'Date found: {' '.join(target_date)}')
         export_base = [kaggle_to_process_dir / f"{PLATFORM}_{d}" for d in target_date]
     else:
         target_date = max(d.name.split("=")[1] for d in input_base_dir.glob("date=*"))
+        log.info(f'Date found: {target_date}')
         input_dir = input_base_dir / f"date={target_date}"
         export_base = kaggle_to_process_dir / f"{PLATFORM}_{target_date}"
 
@@ -56,42 +79,14 @@ def _process_one_date(log, date_str, date_input_dir, date_export_base):
 
     df['city_name'] = city_mapping(df['city_name'])
 
-    keep_rename = {
-        "title":                                     "title",
-        "description":                               "job_description",
-        "datePosted":                                "posted_date_key",
-        "validThrough":                              "due_date_key",
-        "jobBenefits":                               "benefits",
-        "job_url":                                   "job_url",
-        "baseSalary.currency":                       "salary_currency",
-        "baseSalary.value.unitText":                 "salary_unit_text",
-        "baseSalary.value.minValue":                 "min_salary",
-        "baseSalary.value.maxValue":                 "max_salary",
-        "experienceRequirements.monthsOfExperience": "months_of_experience",
-        "hiringOrganization.name":                   "company_name",
-        "hiringOrganization.logo":                   "company_logo_url",
-        "platform": "platform",
-        "city_name": "city_name"
-    }
 
     existing_cols = {src: dst for src, dst in keep_rename.items() if src in df.columns}
     df = df.rename(columns=existing_cols)
     df = df[list(existing_cols.values())]
-
-    df["job_description"] = df["job_description"].apply(remove_html_tags)
-    df["benefits"]        = df["benefits"].apply(remove_html_tags)
-    df["posted_date_key"] = df["posted_date_key"].apply(parse_date)
-    df["due_date_key"]    = df["due_date_key"].apply(parse_date)
-
-    df['is_salary_negotiable'] = df['min_salary'].isna() & df['max_salary'].isna()
-
-    # extract job_id as the last 4 digits of the url
-    df["external_id"] = df["job_url"].str.extract(r"(\d{4,})$")
-
-
-    config = {"untouch": UNTOUCH_COLS, "context": CONTEXT_COLS, "fill_null": FILL_NULL_COLS}
-
+    df.drop_duplicates(subset=['job_url'], keep='first')
+    
     # normalize schema + resolve which fields the model must return
+    config = {"untouch": UNTOUCH_COLS, "context": CONTEXT_COLS, "fill_null": FILL_NULL_COLS}
     df = tu.normalize_output_schema(df)
     added = tu.add_missing_columns(df, tu.stg_cols)
     if added:
@@ -103,6 +98,17 @@ def _process_one_date(log, date_str, date_input_dir, date_export_base):
     log.info(f"[{date_str}] Fill_null fields needing model: {fill_null_fields}")
     log.info(f"[{date_str}] To_extract columns: {to_extract}")
     log.info(f"[{date_str}] Model will be asked to return: {llm_fields}")
+
+    # preprocess
+    df["job_description"] = df["job_description"].apply(remove_html_tags)
+    df["benefits"]        = df["benefits"].apply(remove_html_tags)
+    df["posted_date_key"] = df["posted_date_key"].apply(parse_date)
+    df["due_date_key"]    = df["due_date_key"].apply(parse_date)
+
+    df['is_salary_negotiable'] = df['min_salary'].isna() & df['max_salary'].isna()
+
+    # extract job_id as the last 4 digits of the url
+    df["external_id"] = df["job_url"].str.extract(r"(\d{4,})$")
 
     # export df to a file: parquet (data) + json (run metadata) sharing a base name
     df_export_path = date_export_base.with_suffix(".parquet")
@@ -122,7 +128,6 @@ def _process_one_date(log, date_str, date_input_dir, date_export_base):
 
 
 def run(recursive=False):
-    log = setup_process_log(PLATFORM)
 
     # setup dir
     setup_dirs(recursive=recursive)
