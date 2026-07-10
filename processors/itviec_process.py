@@ -114,8 +114,6 @@ def _process_one_date(log, date_str, date_input_dir, date_export_base):
         "config": config,
         "llm_fields": llm_fields,
         "check_job_relevance": check_job_relevance,
-        "batch_size": 2,
-        "relevance_batch_size": 2,
     }
     meta_export_path.write_text(json.dumps(metadata, indent=2), encoding="utf-8")
 
