@@ -82,6 +82,17 @@ def _process_one_date(log, date_str, date_input_dir, date_export_base):
     df = df[final_cols]
     df.drop_duplicates(subset=['job_url'], keep='first')
     
+    df["jobLocation"] = job_location_raw
+    extract_cities = lambda jl: [
+        loc.get("address", {}).get("addressLocality")
+        for loc in (jl if isinstance(jl, list) else [jl] if isinstance(jl, dict) else [])
+        if isinstance(loc, dict) and loc.get("address", {}).get("addressLocality")
+    ]
+    df["city_name_original"] = df["jobLocation"].apply(extract_cities)
+    df["city_name"] = city_mapping_array(
+        df["city_name_original"].apply(lambda x: ", ".join(x) if isinstance(x, list) and x else None)
+    )
+    
     # normalize schema + resolve which fields the model must return
     config = {"untouch": UNTOUCH_COLS, "context": CONTEXT_COLS, "fill_null": FILL_NULL_COLS}
     df = tu.normalize_output_schema(df)
@@ -98,21 +109,11 @@ def _process_one_date(log, date_str, date_input_dir, date_export_base):
     
 
     # preprocess
-    df["jobLocation"] = job_location_raw
     df["external_id"] = df["job_url"].str.extract(r"(\w+)\.html$")
     df["job_description"] = df["job_description"].apply(remove_html_tags)
     df["posted_date_key"] = df["posted_date_key"].apply(parse_date)
     df["due_date_key"] = df["due_date_key"].apply(parse_date)
 
-    extract_cities = lambda jl: [
-        loc.get("address", {}).get("addressLocality")
-        for loc in (jl if isinstance(jl, list) else [jl] if isinstance(jl, dict) else [])
-        if isinstance(loc, dict) and loc.get("address", {}).get("addressLocality")
-    ]
-    df["city_name_original"] = df["jobLocation"].apply(extract_cities)
-    df["city_name"] = city_mapping_array(
-        df["city_name_original"].apply(lambda x: ", ".join(x) if isinstance(x, list) and x else None)
-    )
     df["is_salary_negotiable"] = df["min_salary"].isna() & df["max_salary"].isna()
     df = df.drop(["city_name_original", "jobLocation"], axis=1)
 
