@@ -78,6 +78,22 @@ def _process_one_date(log, date_str, date_input_dir, date_export_base):
     df = df.rename(columns=existing_cols)
     final_cols = [keep_rename[i] for i in keep_rename.keys() if i in existing_cols]
     df = df[final_cols]
+    df.drop_duplicates(subset=['job_url'], keep='first')
+    
+    # normalize schema + resolve which fields the model must return
+    config = {"untouch": UNTOUCH_COLS, "context": CONTEXT_COLS, "fill_null": FILL_NULL_COLS}
+    df = tu.normalize_output_schema(df)
+    added = tu.add_missing_columns(df, tu.stg_cols)
+    if added:
+        log.info(f"[{date_str}] Added missing staging columns with none: {added}")
+    to_extract, fill_null_fields, llm_fields = tu.resolve_requested_fields(df, config, log)
+    check_job_relevance = tu.platform_is_facebook(PLATFORM)
+
+    log.info(f"[{date_str}] Platform={PLATFORM} | check_job_relevance={check_job_relevance}")
+    log.info(f"[{date_str}] Fill_null fields needing model: {fill_null_fields}")
+    log.info(f"[{date_str}] To_extract columns: {to_extract}")
+    log.info(f"[{date_str}] Model will be asked to return: {llm_fields}")
+    
 
     df["jobLocation"] = job_location_raw
     df["external_id"] = df["job_url"].str.extract(r"(\w+)\.html$")
@@ -97,21 +113,6 @@ def _process_one_date(log, date_str, date_input_dir, date_export_base):
     df["is_salary_negotiable"] = df["min_salary"].isna() & df["max_salary"].isna()
     df = df.drop(["city_name_original", "jobLocation"], axis=1)
 
-    # config: untouch, context, fill_null
-    config = {"untouch": UNTOUCH_COLS, "context": CONTEXT_COLS, "fill_null": FILL_NULL_COLS}
-
-    # normalize schema + resolve which fields the model must return
-    df = tu.normalize_output_schema(df)
-    added = tu.add_missing_columns(df, tu.stg_cols)
-    if added:
-        log.info(f"[{date_str}] Added missing staging columns with none: {added}")
-    to_extract, fill_null_fields, llm_fields = tu.resolve_requested_fields(df, config, log)
-    check_job_relevance = tu.platform_is_facebook(PLATFORM)
-
-    log.info(f"[{date_str}] Platform={PLATFORM} | check_job_relevance={check_job_relevance}")
-    log.info(f"[{date_str}] Fill_null fields needing model: {fill_null_fields}")
-    log.info(f"[{date_str}] To_extract columns: {to_extract}")
-    log.info(f"[{date_str}] Model will be asked to return: {llm_fields}")
 
     # export df to a file: parquet (data) + json (run metadata) sharing a base name
     df_export_path = date_export_base.with_suffix(".parquet")
