@@ -147,4 +147,4 @@ def run(recursive=False):
 
 
 if __name__ == "__main__":
-    run()
+    run(recursive=True)
