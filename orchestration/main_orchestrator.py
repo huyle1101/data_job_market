@@ -50,15 +50,15 @@ CRAWL_SCRIPTS = [
 )
 def run_crawler_script(crawl_script_name: str) -> dict:
 
-    crawl_script_paht = CRAWL_SCRIPTS_DIR / crawl_script_name
+    crawl_script_path = CRAWL_SCRIPTS_DIR / crawl_script_name
 
-    if not crawl_script_paht.exists():
-        raise FileNotFoundError(f"Script not found: {crawl_script_paht}")
+    if not crawl_script_path.exists():
+        raise FileNotFoundError(f"Script not found: {crawl_script_path}")
 
     env = os.environ.copy() # copy environment variables for the child script
     env["PYTHONUNBUFFERED"] = "1" # force a sub script to stream their log in real-time
 
-    command = [sys.executable, str(crawl_script_paht)] # make sure the script in crawl_script_paht is executed by the right interpreter
+    command = [sys.executable, str(crawl_script_path)] # make sure the script in crawl_script_paht is executed by the right interpreter
 
     log.info(f"Starting script: {crawl_script_name}")
     log.info(f"Command: {' '.join(command)}")
