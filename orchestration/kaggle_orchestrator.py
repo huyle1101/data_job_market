@@ -20,7 +20,6 @@ Important:
 from __future__ import annotations
 
 import json
-import logging
 import os
 import queue
 import re
@@ -33,6 +32,9 @@ from pathlib import Path
 from typing import Any
 
 from prefect import task
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from shared.log_utils import setup_orchestration_log
 
 
 # =============================================================================
@@ -70,12 +72,7 @@ POLL_TIMEOUT_SECONDS = 60 * 60 * 5
 # Logging
 # =============================================================================
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="[%(asctime)s] [%(levelname)s] -> %(message)s",
-)
-
-logger = logging.getLogger(__name__)
+log = setup_orchestration_log()
 
 
 # =============================================================================
@@ -152,9 +149,9 @@ clear
     """
     command_text = " ".join(command)
 
-    logger.info("Running Kaggle Dataset upload command: %s", command_text)
-    print("\n[kaggle_tasks] DATASET UPLOAD STEP", flush=True)
-    print(f"[kaggle_tasks] Command: {command_text}", flush=True)
+    log.info("Running Kaggle Dataset upload command: %s", command_text)
+    log.info("[kaggle_tasks] DATASET UPLOAD STEP")
+    log.info("[kaggle_tasks] Command: %s", command_text)
 
     creationflags = 0
     if os.name == "nt":
@@ -197,11 +194,11 @@ clear
                         f"{command_text}\nLast output:\n{output_buffer[-2000:]}"
                     )
 
-                logger.info("Kaggle Dataset upload command exited successfully.")
-                print(
-                    f"\n[kaggle_tasks] Upload command exited. Waiting "
-                    f"{WAIT_AFTER_UPLOAD_ACCEPTED_SECONDS}s before pushing kernel.",
-                    flush=True,
+                log.info("Kaggle Dataset upload command exited successfully.")
+                log.info("[kaggle_tasks] Full command output:\n%s", output_buffer)
+                log.info(
+                    "[kaggle_tasks] Upload command exited. Waiting %ss before pushing kernel.",
+                    WAIT_AFTER_UPLOAD_ACCEPTED_SECONDS,
                 )
                 time.sleep(WAIT_AFTER_UPLOAD_ACCEPTED_SECONDS)
                 return
@@ -217,15 +214,18 @@ clear
                     f"{command_text}\nLast output:\n{output_buffer[-2000:]}"
                 )
 
-            logger.info("Kaggle Dataset upload command exited successfully.")
-            print(
-                f"\n[kaggle_tasks] Upload command exited. Waiting "
-                f"{WAIT_AFTER_UPLOAD_ACCEPTED_SECONDS}s before pushing kernel.",
-                flush=True,
+            log.info("Kaggle Dataset upload command exited successfully.")
+            log.info("[kaggle_tasks] Full command output:\n%s", output_buffer)
+            log.info(
+                "[kaggle_tasks] Upload command exited. Waiting %ss before pushing kernel.",
+                WAIT_AFTER_UPLOAD_ACCEPTED_SECONDS,
             )
             time.sleep(WAIT_AFTER_UPLOAD_ACCEPTED_SECONDS)
             return
 
+        # In vào console theo từng ký tự để giữ hiệu ứng progress-bar real-time
+        # của Kaggle CLI; nội dung đầy đủ vẫn được gom vào output_buffer và
+        # ghi vào file log (qua log.info) ở các mốc quan trọng bên dưới.
         print(char, end="", flush=True)
         output_buffer += char
 
@@ -233,19 +233,16 @@ clear
             output_buffer = output_buffer[-5000:]
 
         if any(marker in output_buffer for marker in DATASET_UPLOAD_ACCEPTED_MARKERS):
-            print(
-                f"\n[kaggle_tasks] Upload accepted by Kaggle. Waiting "
-                f"{WAIT_AFTER_UPLOAD_ACCEPTED_SECONDS}s before pushing kernel.",
-                flush=True,
+            log.info(
+                "[kaggle_tasks] Upload accepted by Kaggle. Waiting %ss before pushing kernel.",
+                WAIT_AFTER_UPLOAD_ACCEPTED_SECONDS,
             )
+            log.info("[kaggle_tasks] Output so far:\n%s", output_buffer)
 
             time.sleep(WAIT_AFTER_UPLOAD_ACCEPTED_SECONDS)
 
             if process.poll() is None:
-                print(
-                    "[kaggle_tasks] Stopping local Kaggle CLI process and continuing.",
-                    flush=True,
-                )
+                log.info("[kaggle_tasks] Stopping local Kaggle CLI process and continuing.")
                 stop_process_tree(process)
 
             return
@@ -253,7 +250,7 @@ clear
 
 def run_kaggle_cli(command: list[str], label: str) -> str:
     """Run a kaggle CLI command to completion and return combined stdout/stderr."""
-    logger.info("Running: %s", " ".join(command))
+    log.info("Running: %s", " ".join(command))
     result = subprocess.run(
         command,
         stdout=subprocess.PIPE,
@@ -263,7 +260,7 @@ def run_kaggle_cli(command: list[str], label: str) -> str:
         errors="replace",
         timeout=600,  # tránh treo vô hạn
     )
-    print(result.stdout, flush=True)
+    log.info("[%s] output:\n%s", label, result.stdout)
     if result.returncode != 0:
         raise RuntimeError(f"{label} failed (exit {result.returncode}):\n{result.stdout[-2000:]}")
     return result.stdout
@@ -331,8 +328,8 @@ def copy_source_to_staging() -> None:
         ignore=ignore,
     )
 
-    logger.info("Copied input data from %s.", KAGGLE_TO_PROCESS_DIR)
-    logger.info("Built local_utils from %s and %s.", SHARED_SRC, PROCESSORS_SRC)
+    log.info("Copied input data from %s.", KAGGLE_TO_PROCESS_DIR)
+    log.info("Built local_utils from %s and %s.", SHARED_SRC, PROCESSORS_SRC)
 
 
 def write_dataset_metadata() -> None:
@@ -354,12 +351,12 @@ def write_dataset_metadata() -> None:
         encoding="utf-8",
     )
 
-    logger.info("Wrote dataset metadata to %s.", metadata_path)
+    log.info("Wrote dataset metadata to %s.", metadata_path)
 
 
 def clear_kaggle_to_process_dir() -> None:
     clean_dir(KAGGLE_TO_PROCESS_DIR)
-    logger.info("Cleared %s for the next run.", KAGGLE_TO_PROCESS_DIR)
+    log.info("Cleared %s for the next run.", KAGGLE_TO_PROCESS_DIR)
 
 
 # =============================================================================
@@ -405,9 +402,9 @@ def sync_kernel_dataset_source(dataset_slug: str) -> str:
     if dataset_sources != [dataset_slug]:
         metadata["dataset_sources"] = [dataset_slug]
         write_kernel_metadata(metadata)
-        logger.info("Set kernel metadata dataset source to %s.", dataset_slug)
+        log.info("Set kernel metadata dataset source to %s.", dataset_slug)
     else:
-        logger.info("Kernel metadata already references dataset source %s.", dataset_slug)
+        log.info("Kernel metadata already references dataset source %s.", dataset_slug)
 
     return kernel_slug
 
@@ -459,7 +456,7 @@ def upload_dataset_task() -> str:
     write_dataset_metadata()
 
     if dataset_exists(DATASET_SLUG):
-        logger.info("Dataset %s exists. Creating a new version...", DATASET_SLUG)
+        log.info("Dataset %s exists. Creating a new version...", DATASET_SLUG)
         command = [
             get_kaggle_executable(),
             "datasets",
@@ -472,7 +469,7 @@ def upload_dataset_task() -> str:
             "zip",
         ]
     else:
-        logger.info("Dataset %s does not exist. Creating it...", DATASET_SLUG)
+        log.info("Dataset %s does not exist. Creating it...", DATASET_SLUG)
         command = [
             get_kaggle_executable(),
             "datasets",
@@ -485,7 +482,7 @@ def upload_dataset_task() -> str:
 
     run_kaggle_upload_until_accepted(command)
 
-    logger.info("Dataset upload step finished/accepted for %s.", DATASET_SLUG)
+    log.info("Dataset upload step finished/accepted for %s.", DATASET_SLUG)
 
     clear_kaggle_to_process_dir()
 
@@ -500,13 +497,13 @@ def push_kernel_task(dataset_slug: str) -> str:
 
     kernel_slug = sync_kernel_dataset_source(dataset_slug)
 
-    logger.info("Pushing Kaggle kernel from %s...", KERNEL_DIR)
+    log.info("Pushing Kaggle kernel from %s...", KERNEL_DIR)
     run_kaggle_cli(
         [get_kaggle_executable(), "kernels", "push", "-p", str(KERNEL_DIR)],
         "Kernel push",
     )
 
-    logger.info("Pushed Kaggle kernel: %s", kernel_slug)
+    log.info("Pushed Kaggle kernel: %s", kernel_slug)
 
     return kernel_slug
 
@@ -539,10 +536,10 @@ def poll_status_task(kernel_slug: str) -> str:
         )
         status = parse_kernel_status_from_cli(output)
 
-        logger.info("Kernel status: %s | elapsed=%ss", status, elapsed)
+        log.info("Kernel status: %s | elapsed=%ss", status, elapsed)
 
         if status == "complete":
-            logger.info("Kaggle kernel completed successfully: %s", kernel_slug)
+            log.info("Kaggle kernel completed successfully: %s", kernel_slug)
             return status
 
         if "error" in status or "cancel" in status:
@@ -566,13 +563,13 @@ def pull_output_task(kernel_slug: str) -> Path:
     """Download the Kaggle kernel output to local kaggle_results/."""
     clean_dir(DOWNLOAD_ROOT)
 
-    logger.info("Pulling Kaggle kernel output for %s...", kernel_slug)
+    log.info("Pulling Kaggle kernel output for %s...", kernel_slug)
     run_kaggle_cli(
         [get_kaggle_executable(), "kernels", "output", kernel_slug, "-p", str(DOWNLOAD_ROOT)],
         "Kernel output pull",
     )
 
-    logger.info("Pulled Kaggle kernel output to %s.", DOWNLOAD_ROOT)
+    log.info("Pulled Kaggle kernel output to %s.", DOWNLOAD_ROOT)
 
     return DOWNLOAD_ROOT
 
@@ -598,4 +595,4 @@ def run_kaggle_tasks_once() -> Path:
 
 if __name__ == "__main__":
     result_dir = run_kaggle_tasks_once()
-    logger.info("Kaggle tasks finished. Output directory: %s", result_dir)
+    log.info("Kaggle tasks finished. Output directory: %s", result_dir)
