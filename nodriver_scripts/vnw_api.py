@@ -51,25 +51,8 @@ PAGE_HEADERS = {
 }
 
 
-# strip HTML tags and unescape entities, return plain text
-async def clean_html(raw_html):
-    if not raw_html:
-        return None
-    try:
-        decoded = re.sub(
-            r'\\u([0-9a-fA-F]{4})',
-            lambda m: chr(int(m.group(1), 16)),
-            raw_html
-        )
-        decoded = decoded.replace('\\"', '"').replace('\\n', '\n').replace('\\/', '/')
-        soup = BeautifulSoup(decoded, 'html.parser')
-        return soup.get_text(separator='\n', strip=True)
-    except Exception as e:
-        log.info(f"clean_html error: {e}")
-        return None
-
 # 100 hits per page is the server's cap
-async def search_jobs(keyword, start_page=0, hits_per_page=100):
+def search_jobs(keyword, start_page=0, hits_per_page=100):
     # send POST to VietnamWorks search API and return raw JSON or None on error
     payload = {
         'query': keyword,
@@ -100,57 +83,111 @@ async def search_jobs(keyword, start_page=0, hits_per_page=100):
         return None
 
 # GET the job page HTML and use regex to extract jobDescription and jobRequirement, and put it in the record based on jobid
-async def fetch_job_jd_and_jr(job_url):
+def clean_html(raw_html):
+    if not raw_html:
+        return None
+    try:
+        decoded = re.sub(
+            r'\\u([0-9a-fA-F]{4})',
+            lambda m: chr(int(m.group(1), 16)),
+            raw_html
+        )
+        decoded = decoded.replace('\\"', '"').replace('\\n', '\n').replace('\\/', '/')
+        soup = BeautifulSoup(decoded, 'html.parser')
+        text = soup.get_text(separator='\n', strip=True)
+
+        # Recursively strip dict/list-like structures, innermost first,
+        # so nested structures like {"a": [1, {"b": 2}]} get fully removed
+        prev = None
+        while prev != text:
+            prev = text
+            text = re.sub(r'[\{\[][^{}\[\]]*[\}\]]', '', text)
+
+        # Remove non-printable / control characters (keep normal text, punctuation, unicode letters)
+        text = re.sub(r'[^\S\n]*[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]+', ' ', text)
+
+        # Remove characters that aren't letters, numbers, whitespace, or common punctuation
+        text = re.sub(r'[^\w\s.,!?;:\'"()\-–—/%&\u00C0-\u1EF9]', '', text, flags=re.UNICODE)
+
+        # Collapse multiple consecutive newlines (with optional whitespace between) into a single newline
+        text = re.sub(r'\n\s*\n+', '\n', text)
+
+        # Collapse multiple spaces/tabs into one
+        text = re.sub(r'[ \t]+', ' ', text)
+
+        # Trim leading/trailing whitespace on each line and remove empty lines
+        lines = [line.strip() for line in text.split('\n')]
+        text = '\n'.join(line for line in lines if line)
+
+        return text if text else None
+    except Exception as e:
+        return None
+    
+
+def _stitch(html):
+    # join content split across multiple self.__next_f.push(...) script tags
+    # NOTE: each push call closes with `"])` (quote, then close-bracket, then
+    # close-paren) -- the previous regex only matched `")` and so never fired,
+    # leaving chunk refs like "$26" unresolved.
+    return re.sub(r'"\]\)\s*</script>\s*<script[^>]*>\s*self\.__next_f\.push\(\[1,"', '', html)
+
+
+def _unescape(s):
+    s = re.sub(r'\\u([0-9a-fA-F]{4})', lambda m: chr(int(m.group(1), 16)), s)
+    return s.replace('\\"', '"').replace('\\n', '\n').replace('\\/', '/')
+
+
+def _chunk_end(text, pos):
+    # find next chunk header ("id:T/[/{"), skipping false hits inside a \uXXXX tail
+    for m in re.finditer(r'(?=([0-9a-fA-F]{1,4}:[T\[{]))', text[pos:]):
+        i = pos + m.start()
+        prev = text[i - 1] if i else ''
+        if prev not in '0123456789abcdefABCDEF' or re.fullmatch(r'\\u[0-9a-fA-F]{4}', text[i - 6:i]):
+            return i
+    return len(text)
+
+
+def extract_field(name, stitched):
+    # value is inline ("field":"...") or a ref to another chunk ("field":"$2a")
+    m = re.search(rf'\\"{name}\\"\s*:\s*\\"(.*?)\\"(?=,|\}})', stitched)
+    if not m:
+        return None
+    val = m.group(1)
+    ref = re.match(r'^\$([a-zA-Z0-9]+)$', val)
+    if ref:
+        # only exclude a preceding digit (to avoid matching "26" inside "126"):
+        # chunks are packed back-to-back with no delimiter, so the char right
+        # before a valid header can legitimately be a letter (e.g. the "e" in
+        # an escaped "\u003e" from the previous chunk's content).
+        cm = re.search(rf'(?<!\d){re.escape(ref.group(1))}:T[0-9a-fA-F]+,', stitched)
+        if not cm:
+            return None
+        val = stitched[cm.end():_chunk_end(stitched, cm.end())]
+    return _unescape(val)
+
+def fetch_job_jd_and_jr(job_url):
     if not job_url:
         return None, None
-
     try:
         response = requests.get(job_url, headers=PAGE_HEADERS, timeout=30)
         if response.status_code != 200:
-            log.info(f"Detail page failed [{response.status_code}] url={job_url}")
             return None, None
         html_text = response.text
-    except Exception as e:
-        log.info(f"Detail page request error: {e}")
+    except Exception:
         return None, None
 
-    redirect_match = re.search(r'NEXT_REDIRECT;replace;(https://[^;]+);', html_text)
-    if redirect_match:
-        correct_url = redirect_match.group(1)
-        log.info(f"Redirect detected, following: {correct_url}")
-        return await fetch_job_jd_and_jr(correct_url)
+    redirect = re.search(r'NEXT_REDIRECT;replace;(https://[^;]+);', html_text)
+    if redirect:
+        return fetch_job_jd_and_jr(redirect.group(1))
 
-    stitched = re.sub(
-        r'"\]\)\s*</script>\s*<script[^>]*>\s*self\.__next_f\.push\(\[1,"',
-        '',
-        html_text
+    stitched = _stitch(html_text)
+    return (
+        clean_html(extract_field('jobDescription', stitched)),
+        clean_html(extract_field('jobRequirement', stitched)),
     )
 
-    def extract_field(field_name, text):
-        match = re.search(rf'\\"{field_name}\\"\s*:\s*\\"(.*?)\\"', text)
-        if not match:
-            return None
-
-        value = match.group(1)
-
-        ref_match = re.match(r'^\$([a-zA-Z0-9]+)$', value)
-        if ref_match:
-            var_id = ref_match.group(1)
-            # find the actual content stored under that variable id
-            content_match = re.search(rf'{var_id}:[^,]+,(.*?)"\]\)', text)
-            if content_match:
-                return content_match.group(1).lstrip('"')
-            return None
-
-        return value
-
-    raw_jd = extract_field('jobDescription', stitched)
-    raw_jr = extract_field('jobRequirement', stitched)
-
-    return await clean_html(raw_jd), await clean_html(raw_jr)
-
 # append job record to output files
-async def save_job(job_data):
+def save_job(job_data):
     with open(OUTPUT_FILE, 'a', encoding='utf-8') as f:
         f.write(json.dumps(job_data, ensure_ascii=False) + '\n')
         f.flush()
@@ -170,7 +207,7 @@ async def main():
 
         while True:
             log.info(f"Fetching page {page} for '{keyword}'...")
-            result = await search_jobs(keyword, start_page=page)
+            result = search_jobs(keyword, start_page=page)
 
             if not result:
                 log.info(f"No result returned, skipping keyword.")
@@ -191,12 +228,12 @@ async def main():
                 
                 # fetch full description and requirement from detail page and save them into the job record based on jobUrl
                 job_url = job.get('jobUrl')
-                jd, jr = await fetch_job_jd_and_jr(job_url)
+                jd, jr = fetch_job_jd_and_jr(job_url)
                 job['jobDescription'] = jd
                 job['jobRequirement'] = jr
 
                 # write to JSONL
-                await save_job(job)
+                save_job(job)
                 await mark_visited(str(job.get('jobId')))
                 log.info(f"  Saved: {job['jobTitle']} @ {job['companyName']}")
 
