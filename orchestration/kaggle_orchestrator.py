@@ -60,7 +60,7 @@ WAIT_AFTER_UPLOAD_ACCEPTED_SECONDS = 10
 DATASET_UPLOAD_ACCEPTED_MARKERS = (
     "Dataset version is being created",
     "Dataset version created",
-    "Dataset is being created",  # output khi dùng `kaggle datasets create` (dataset mới)
+    "Dataset is being created",
     "Dataset created",
 )
 
@@ -223,9 +223,7 @@ clear
             time.sleep(WAIT_AFTER_UPLOAD_ACCEPTED_SECONDS)
             return
 
-        # In vào console theo từng ký tự để giữ hiệu ứng progress-bar real-time
-        # của Kaggle CLI; nội dung đầy đủ vẫn được gom vào output_buffer và
-        # ghi vào file log (qua log.info) ở các mốc quan trọng bên dưới.
+
         print(char, end="", flush=True)
         output_buffer += char
 
@@ -258,7 +256,7 @@ def run_kaggle_cli(command: list[str], label: str) -> str:
         text=True,
         encoding="utf-8",
         errors="replace",
-        timeout=600,  # tránh treo vô hạn
+        timeout=600,
     )
     log.info("[%s] output:\n%s", label, result.stdout)
     if result.returncode != 0:
