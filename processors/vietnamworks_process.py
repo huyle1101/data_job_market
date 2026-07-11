@@ -77,7 +77,7 @@ def _process_one_date(log, date_str, date_input_dir, date_export_base):
             "title":            r.get("jobTitle"),
             "job_description": (
                  (r.get("jobDescription") or "") +
-        ("\n" + r.get("jobRequirement") if r.get("jobRequirement") else "")).strip(), # merge job requirements into job description
+        ("\n" + "\n" + r.get("jobRequirement") if r.get("jobRequirement") else "")).strip(), # merge job requirements into job description
             "job_url":          r.get("jobUrl"),
             "posted_date_key":  r.get("approvedOn"),
             "due_date_key":     r.get("expiredOn"),
