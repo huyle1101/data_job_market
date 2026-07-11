@@ -132,12 +132,12 @@ def run_crawler_scripts(crawl_script_name: str) -> dict:
 PROCESS_SCRIPT_DIR = ROOT_DIR / "processors"
 
 PROCESS_SCRIPTS = [
-    "careerviet_process.py",
-    "facebook_process.py",
+    # "careerviet_process.py",
+    # "facebook_process.py",
     "itviec_process.py",
-    "linkedin_process.py",
-    "topcv_process.py",
-    "vietnamworks_process.py",
+    # "linkedin_process.py",
+    # "topcv_process.py",
+    # "vietnamworks_process.py",
 ]
 
 PROCESS_SCRIPT_TIMEOUT_SECONDS = 10 * 60
