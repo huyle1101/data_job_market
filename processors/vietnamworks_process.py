@@ -150,4 +150,4 @@ def run(recursive=False):
 
 
 if __name__ == "__main__":
-    run(recursive=True)
+    run()
