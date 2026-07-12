@@ -75,7 +75,6 @@ def setup_orchestration_log(source_name='orchestration') -> logging.Logger:
     
     log = logging.getLogger(source_name)
     log.setLevel(logging.INFO)
-    log.propagate = False
     
     if not log.handlers:
         formatter = logging.Formatter(
