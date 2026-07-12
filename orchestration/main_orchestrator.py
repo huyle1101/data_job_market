@@ -60,6 +60,8 @@ def run_crawler_scripts(crawl_script_name: str) -> dict:
 
     env = os.environ.copy() # copy environment variables for the child script
     env["PYTHONUNBUFFERED"] = "1" # force a sub script to stream their log in real-time
+    env["PYTHONUTF8"] = "1"
+    env["PYTHONIOENCODING"] = "utf-8"
 
     command = [sys.executable, str(crawl_script_path)] # make sure scripts in crawl_script_path is executed by the right interpreter
 
@@ -152,7 +154,10 @@ def run_process_scripts(process_script_name: str) -> dict:
     process_script_path = PROCESS_SCRIPT_DIR / process_script_name
 
     env = os.environ.copy() 
-    env["PYTHONUNBUFFERED"] = "1" 
+    env["PYTHONUNBUFFERED"] = "1"
+    env["PYTHONUTF8"] = "1"
+    env["PYTHONIOENCODING"] = "utf-8"
+
 
     command = [sys.executable, str(process_script_path)]
 
