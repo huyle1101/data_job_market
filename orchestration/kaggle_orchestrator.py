@@ -74,6 +74,9 @@ POLL_TIMEOUT_SECONDS = 60 * 60 * 5
 
 log = setup_orchestration_log()
 
+env = os.environ.copy()
+env["PYTHONUTF8"] = "1"
+env["PYTHONIOENCODING"] = "utf-8"
 
 # =============================================================================
 # Kaggle/API helpers
@@ -167,6 +170,7 @@ clear
         errors="replace",
         bufsize=0,
         creationflags=creationflags,
+        env=env,
     )
 
     assert process.stdout is not None
@@ -257,6 +261,7 @@ def run_kaggle_cli(command: list[str], label: str) -> str:
         encoding="utf-8",
         errors="replace",
         timeout=600,
+        env=env,
     )
     log.info("[%s] output:\n%s", label, result.stdout)
     if result.returncode != 0:
@@ -434,6 +439,7 @@ def dataset_exists(dataset_slug: str) -> bool:
         encoding="utf-8",
         errors="replace",
         timeout=60,
+        env=env,
     )
     return result.returncode == 0
 
