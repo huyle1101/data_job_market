@@ -45,7 +45,7 @@ DATASET_UPLOAD_ACCEPTED_MARKERS = (
 )
 
 POLL_INTERVAL_SECONDS = 30
-POLL_TIMEOUT_SECONDS = 60 * 60 * 5
+POLL_TIMEOUT_SECONDS = 60 * 60 * 5 # maximum 5 hours allowed for processing step
 
 
 log = setup_orchestration_log()
@@ -373,21 +373,21 @@ def sync_kernel_dataset_source(dataset_slug: str) -> str:
 
     Return the kernel slug from metadata["id"].
     """
-    metadata = read_kernel_metadata()
+    kernel_metadata = read_kernel_metadata()
 
-    kernel_slug = metadata.get("id")
+    kernel_slug = kernel_metadata.get("id")
 
     if not kernel_slug:
         raise ValueError(
             f"Missing 'id' in {KERNEL_METADATA_PATH}. "
-            "Set it to something like '{username}/your-kernel-name'."
+            "Set it to something like '<username>/your-kernel-name'."
         )
 
-    dataset_sources = metadata.get("dataset_sources") or []
+    dataset_sources = kernel_metadata.get("dataset_sources") or []
 
     if dataset_sources != [dataset_slug]:
-        metadata["dataset_sources"] = [dataset_slug]
-        write_kernel_metadata(metadata)
+        kernel_metadata["dataset_sources"] = [dataset_slug]
+        write_kernel_metadata(kernel_metadata)
         log.info("Set kernel metadata dataset source to %s.", dataset_slug)
     else:
         log.info("Kernel metadata already references dataset source %s.", dataset_slug)
@@ -402,9 +402,7 @@ def get_kernel_status_value(response: Any) -> str | None:
     return getattr(response, "status", None)
 
 
-# =============================================================================
-# Prefect tasks
-# =============================================================================
+# define prefect tasks 
 
 def dataset_exists(dataset_slug: str) -> bool:
     """
@@ -415,7 +413,8 @@ def dataset_exists(dataset_slug: str) -> bool:
     if the dataset exists, and fails (non-zero exit / 404) if it doesn't.
     """
     result = subprocess.run(
-        [get_kaggle_executable(), "datasets", "files", dataset_slug],
+        [get_kaggle_executable(), "datasets", "files", dataset_slug], 
+        # kaggle datasets files <dataset_slug> returns a list of files in the data
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
@@ -447,13 +446,13 @@ def upload_dataset_task() -> str:
         command = [
             get_kaggle_executable(),
             "datasets",
-            "version",
-            "-p",
+            "version", # create a new version for an existing dataset
+            "-p", # -p = --path
             str(KAGGLE_STAGING_DIR),
             "-m",
             "Automated nightly data upload",
             "--dir-mode",
-            "zip",
+            "zip", # zip the to-be-uploaded dir before pushing
         ]
     else:
         log.info("Dataset %s does not exist. Creating it...", DATASET_SLUG)
@@ -478,7 +477,7 @@ def upload_dataset_task() -> str:
 
 @task(name="push_kernel")
 def push_kernel_task(dataset_slug: str) -> str:
-    """Push the Kaggle kernel after ensuring metadata references the dataset."""
+    """Push and run the Kaggle kernel after ensuring metadata references the dataset."""
     require_path_exists(KERNEL_DIR, "Kernel directory")
     require_path_exists(KERNEL_METADATA_PATH, "Kernel metadata file")
 
@@ -510,7 +509,7 @@ def parse_kernel_status_from_cli(output: str) -> str:
     # "KernelWorkerStatus.RUNNING" -> "running"; "complete" -> "complete"
     return raw_status.split(".")[-1].lower()
 
-
+# poll = continuously check
 @task(name="poll_kernel_status", retries=0)
 def poll_status_task(kernel_slug: str) -> str:
     """Poll the Kaggle kernel until it completes, errors, gets cancelled, or times out."""
@@ -561,10 +560,7 @@ def pull_output_task(kernel_slug: str) -> Path:
     return DOWNLOAD_ROOT
 
 
-# =============================================================================
-# Manual runner
-# =============================================================================
-
+# manual runner - used for testing
 def run_kaggle_tasks_once() -> Path:
     """
     Run all tasks once without requiring a Prefect flow.
@@ -572,7 +568,7 @@ def run_kaggle_tasks_once() -> Path:
     Useful for local testing:
         python orchestration/kaggle_tasks.py
     """
-    dataset_slug = upload_dataset_task.fn()
+    dataset_slug = upload_dataset_task.fn() # .fn() runs a Python function defined as a Prefect like a normal function
     kernel_slug = push_kernel_task.fn(dataset_slug)
     poll_status_task.fn(kernel_slug)
     output_dir = pull_output_task.fn(kernel_slug)
