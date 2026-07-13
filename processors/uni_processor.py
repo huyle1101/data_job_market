@@ -44,8 +44,8 @@ def read_input(platform: str, recursive: bool = False) -> pd.DataFrame:
 platforms = ["careerviet", "facebook", "itviec", "linkedin", "topcv", "vietnamworks"]
 
 for platform in platforms:
-    df = read_input(platform)
-    if df.empty:
+    df = read_input(platform, recursive=True)
+    if not df.empty:
         continue
     globals()[platform] = df # turn platform string into a global var 
     
@@ -55,6 +55,23 @@ itviec = globals().get("itviec", pd.DataFrame())
 linkedin = globals().get("linkedin", pd.DataFrame())
 topcv = globals().get("topcv", pd.DataFrame())
 vietnamworks = globals().get("vietnamworks", pd.DataFrame())
+
+def filter_relevant_data(df: pd.DataFrame) -> pd.DataFrame:
+    mask = (df['is_data_relevant'] == True) & (df['is_processed'] == True)
+
+    if df.loc[0, 'platform'] == 'Facebook':
+        mask = mask & (df['is_job_relevant'] == True)
+
+    return df[mask]
+
+
+careerviet    = filter_relevant_data(careerviet)
+facebook      = filter_relevant_data(facebook)
+itviec        = filter_relevant_data(itviec)
+linkedin      = filter_relevant_data(linkedin)
+topcv         = filter_relevant_data(topcv)
+vietnamworks  = filter_relevant_data(vietnamworks)
+
 
 STG_COLS = [
     'platform', 'keyword', 'external_id', 'job_url',
@@ -79,15 +96,6 @@ STG_COLS = [
     'extracted_at',
 ]
 
-print(len(STG_COLS))
-
-
-# careerviet   = careerviet[(careerviet['is_data_relevant'] == True) & (careerviet['is_processed'] == True)]
-# facebook     = facebook[(facebook['is_data_relevant'] == True) & (facebook['is_processed'] == True) & (facebook['is_job_relevant'] == True)]
-# itviec       = itviec[(itviec['is_data_relevant'] == True) & (itviec['is_processed'] == True)]
-# linkedin     = linkedin[(linkedin['is_data_relevant'] == True) & (linkedin['is_processed'] == True)]
-# topcv        = topcv[(topcv['is_data_relevant'] == True) & (topcv['is_processed'] == True)]
-# vietnamworks = vietnamworks[(vietnamworks['is_data_relevant'] == True) & (vietnamworks['is_processed'] == True)]
 
 # # only get columns in STG_COLS, redundant columns (in original df) are dropped, extra columns in STG_COLS are defaulted to None
 # careerviet   = careerviet.reindex(columns=STG_COLS)
