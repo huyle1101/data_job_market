@@ -8,6 +8,7 @@ import numpy as np
 
 _logger = logging.getLogger(__name__)
 shared_dir = Path(__file__).resolve().parent
+from shared.config import STG_COLS as stg_cols
 
 # helper cols are always present in df but never sent to the model
 helper_cols = ["is_job_relevant", "is_data_relevant", "is_processed", "error_log", "extracted_at"]
@@ -19,7 +20,7 @@ stg_cols = [
     "job_description", "benefits",
     "employment_type", "seniority_level", "education_level", "work_type",
     "posted_date_key", "due_date_key",
-    "min_salary", "max_salary", "is_salary_negotiable",
+    "min_salary", "max_salary", "is_salary_disclosed",
     "salary_currency", "salary_unit_text",
     "min_experience", "max_experience",
     "city_name", "company_name", "company_logo_url",
