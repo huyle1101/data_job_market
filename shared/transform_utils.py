@@ -4,6 +4,7 @@ import logging
 from pathlib import Path
 from typing import Optional, Literal, Tuple
 import pandas as pd
+import numpy as np
 
 _logger = logging.getLogger(__name__)
 shared_dir = Path(__file__).resolve().parent
@@ -573,14 +574,32 @@ def unpack_taxonomy_resolve(resolve_result, fallback_category=None):
     return resolve_result, fallback_category
 
  
+def _as_list(value):
+    """Coerce a raw column value into a plain Python list.
+    Handles None, NaN/pd.NA, numpy arrays, and existing lists/tuples safely
+    (avoids `value or []`, which raises ValueError on multi-element arrays)."""
+    if value is None:
+        return []
+    if isinstance(value, np.ndarray):
+        return value.tolist()
+    if isinstance(value, (list, tuple)):
+        return list(value)
+    try:
+        if pd.isna(value):
+            return []
+    except (TypeError, ValueError):
+        pass
+    return [value] 
+ 
+ 
 def resolve_result_taxonomy(result: dict, skills_store, industries_store, log: logging.Logger) -> dict:
     """Resolve a single raw extraction result's skills array and single industry
     against the local TaxonomyStore instances, in place logic returning a new dict."""
     
     # process skill taxonomy
-    skills_raw = result.get("skills") or []
-    cats_raw = result.get("skill_category") or []
-    profs_raw = result.get("proficiency_level") or []
+    skills_raw = _as_list(result.get("skills"))
+    cats_raw = _as_list(result.get("skill_category"))
+    profs_raw = _as_list(result.get("proficiency_level"))
 
     resolved_skills, resolved_cats, resolved_profs = [], [], []
     for skill, cat, prof in zip(skills_raw, cats_raw, profs_raw):
