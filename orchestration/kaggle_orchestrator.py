@@ -1,22 +1,3 @@
-"""
-kaggle_tasks.py — Kaggle upload then push kernel
-===============================================
-
-Pipeline:
-1. Stage local data + local utils into kaggle_staging/
-2. Upload kaggle_staging/ to an existing Kaggle Dataset
-3. As soon as Kaggle accepts the dataset version, wait 10 seconds
-4. Push the Kaggle kernel
-5. Poll kernel status until complete/error/timeout
-6. Pull kernel output back to kaggle_results/
-
-Important:
-- This file still uploads the dataset.
-- This file does NOT confirm/check dataset version after upload.
-- This file does NOT call api.dataset_create_version().
-- This file does NOT call api.dataset_create_new().
-"""
-
 from __future__ import annotations
 
 import json
@@ -37,10 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from shared.log_utils import setup_orchestration_log
 
 
-# =============================================================================
-# Config
-# =============================================================================
-
+# config
 DATASET_SLUG = "quanghuylt/to-process"
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -68,19 +46,13 @@ POLL_INTERVAL_SECONDS = 30
 POLL_TIMEOUT_SECONDS = 60 * 60 * 5
 
 
-# =============================================================================
-# Logging
-# =============================================================================
-
 log = setup_orchestration_log()
 
 env = os.environ.copy()
 env["PYTHONUTF8"] = "1"
 env["PYTHONIOENCODING"] = "utf-8"
 
-# =============================================================================
-# Kaggle/API helpers
-# =============================================================================
+# kaggle/api helper functions
 
 def get_kaggle_api():
     """Return authenticated Kaggle API for kernel push/status/output steps."""
@@ -93,11 +65,14 @@ def get_kaggle_api():
 
 def get_kaggle_executable() -> str:
     """Prefer kaggle.exe from the active virtual environment."""
+
+    
     kaggle_exe = Path(sys.executable).with_name("kaggle.exe")
+    # sys.executable returns the cwd of the current Python script
+    # .with_name("kaggle.exe") substitues python.exe with kaggle.exe
 
     if kaggle_exe.exists():
         return str(kaggle_exe)
-
     return "kaggle"
 
 
@@ -114,14 +89,6 @@ def stop_process_tree(process: subprocess.Popen) -> None:
             check=False,
         )
         return
-
-    process.terminate()
-
-    try:
-        process.wait(timeout=5)
-    except subprocess.TimeoutExpired:
-        process.kill()
-        process.wait(timeout=5)
 
 
 def read_stdout_chars(stdout, output_queue: queue.Queue[str]) -> None:
@@ -162,18 +129,18 @@ clear
 
     process = subprocess.Popen(
         command,
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
+        stdin=subprocess.DEVNULL, # wont wait for user input, DEVNULL discards process input/output
+        stdout=subprocess.PIPE, # pipe output to another place
+        stderr=subprocess.STDOUT, # merge error logging to normal logging
+        text=True, # force Python to return output in text type instead of binary type
         encoding="utf-8",
-        errors="replace",
-        bufsize=0,
-        creationflags=creationflags,
+        errors="replace", # replace error character with "?"
+        bufsize=0, # not allow buffing so that logging can appear in the local right away
+        creationflags=creationflags, # create a process group for kaggle tasks
         env=env,
     )
 
-    assert process.stdout is not None
+    assert process.stdout is not None # ensures that process.stdout exists
 
     output_queue: queue.Queue[str] = queue.Queue()
     thread = threading.Thread(
@@ -181,6 +148,7 @@ clear
         args=(process.stdout, output_queue),
         daemon=True,
     )
+    
     thread.start()
 
     output_buffer = ""
@@ -249,24 +217,43 @@ clear
 
             return
 
-
-def run_kaggle_cli(command: list[str], label: str) -> str:
+def run_kaggle_cli(command: list[str], label: str, max_retries: int = 3, backoff_seconds: int = 15) -> str:
     """Run a kaggle CLI command to completion and return combined stdout/stderr."""
     log.info("Running: %s", " ".join(command))
-    result = subprocess.run(
-        command,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        timeout=600,
-        env=env,
-    )
-    log.info("[%s] output:\n%s", label, result.stdout)
-    if result.returncode != 0:
-        raise RuntimeError(f"{label} failed (exit {result.returncode}):\n{result.stdout[-2000:]}")
-    return result.stdout
+
+    last_error = None
+
+    for attempt in range(1, max_retries + 1):
+        try:
+            result = subprocess.run(
+                command,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=600,
+                env=env,
+            )
+            log.info("[%s] output:\n%s", label, result.stdout)
+
+            if result.returncode != 0:
+                raise RuntimeError(f"{label} failed (exit {result.returncode}):\n{result.stdout[-2000:]}")
+
+            return result.stdout
+
+        except Exception as e:
+            last_error = e
+            if attempt < max_retries:
+                log.warning(
+                    f"[{label}] attempt {attempt}/{max_retries} failed: {e}. "
+                    f"Retrying in {backoff_seconds}s..."
+                )
+                time.sleep(backoff_seconds)
+            else:
+                log.error(f"[{label}] failed after {max_retries} attempts.")
+
+    raise last_error
 
 
 # =============================================================================
