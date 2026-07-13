@@ -7,6 +7,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from shared.log_utils import setup_process_log
 from shared.processor_utils import parse_date
+from shared.config import STG_COLS
 import numpy as np
 # from ydata_profiling import ProfileReport
 
@@ -57,95 +58,111 @@ topcv = globals().get("topcv", pd.DataFrame())
 vietnamworks = globals().get("vietnamworks", pd.DataFrame())
 
 def filter_relevant_data(df: pd.DataFrame) -> pd.DataFrame:
+    '''filter out processed, data-relevant rows, only get columns in STG_COLS'''
     mask = (df['is_data_relevant'] == True) & (df['is_processed'] == True)
 
     if df.loc[0, 'platform'] == 'Facebook':
         mask = mask & (df['is_job_relevant'] == True)
 
-    return df[mask]
+    return df[mask][~df['keyword'].isna()].reindex(columns=STG_COLS)
+    # only get columns in STG_COLS, redundant columns (in original df) are dropped, extra columns in STG_COLS are defaulted to None
 
+def cast_column_types(df: pd.DataFrame) -> pd.DataFrame:
+    '''cast all columns in STG_COLS to their appropriate types, used after merging'''
+    int_cols = {
+        'min_experience',
+        'max_experience',
+        'min_salary',
+        'max_salary',
+        'months_of_experience'
+    }
+    datetime_cols = {'extracted_at'}
+    bool_cols = {'is_salary_negotiable'}
+
+    for col in STG_COLS:
+        if col not in df.columns:
+            df[col] = pd.NA  # add missing columns with NA values
+        if col in int_cols:
+            df[col] = pd.to_numeric(df[col], errors='coerce').astype('Int64')
+        elif col in datetime_cols:
+            df[col] = pd.to_datetime(df[col], errors='coerce')
+        elif col in bool_cols:
+            df[col] = df[col].astype('boolean')
+        else: # array columns will be cast later
+            df[col] = df[col].astype('string')
+
+    return df
 
 careerviet    = filter_relevant_data(careerviet)
 facebook      = filter_relevant_data(facebook)
+facebook['due_date_key'] = facebook['due_date_key'].apply(lambda x: parse_date(x))
 itviec        = filter_relevant_data(itviec)
 linkedin      = filter_relevant_data(linkedin)
+linkedin['due_date_key'] = linkedin['due_date_key'].apply(lambda x: parse_date(x))
 topcv         = filter_relevant_data(topcv)
 vietnamworks  = filter_relevant_data(vietnamworks)
 
+# union them all
+stg_df = pd.concat([
+    careerviet,
+    facebook,
+    itviec,
+    linkedin,
+    topcv,
+    vietnamworks,
+], ignore_index=True)
 
-STG_COLS = [
-    'platform', 'keyword', 'external_id', 'job_url',
+stg_df = cast_column_types(stg_df)
 
-    'title', 'job_description', 'benefits',
-    'employment_type', 'seniority_level', 'education_level', 'work_type',
+stg_df.rename(columns={
+    'company_external_id':'external_company_id'
+}, inplace=True)
 
-    'posted_date_key', 'due_date_key',
+def process_range_pair(df: pd.DataFrame, min_col: str, max_col: str) -> pd.DataFrame:
+    """Process a min/max column pair (shared logic for salary, experience, etc.).
+    If the pair is salary, additionally set is_salary_disclosed and salary_currency.
+    """
+    
+    # get the label for logging purposes
+    label = min_col.replace('min_', '')
+ 
+    min_null = df[min_col].isna()
+    max_null = df[max_col].isna()
+    both_null = min_null & max_null
+ 
+    # shared logic: fix case min > max
+    
+    # check for rows where min > max, and not both null
+    invalid_range = (~min_null) & (~max_null) & (df[min_col] > df[max_col])
+ 
+    # if max is 0, set it to None
+    zero_max = invalid_range & (df[max_col] == 0)
+    df.loc[zero_max, max_col] = None
+ 
+    # if max is not 0, swap min and max
+    swap_case = invalid_range & (df[max_col] > 0)
+    df.loc[swap_case, [min_col, max_col]] = df.loc[swap_case, [max_col, min_col]].values
+ 
+    log.info(f"[{label}] both_null: {both_null.sum()}")
+    log.info(f"[{label}] invalid_range (min>max): {invalid_range.sum()}")
+    log.info(f"[{label}] zero_max fixed (set None): {zero_max.sum()}")
+    log.info(f"[{label}] swapped min/max: {swap_case.sum()}")
+ 
+    if min_col == 'min_salary':
+        df.loc[both_null, 'is_salary_disclosed'] = False
+        df.loc[both_null, 'salary_currency'] = None
+        df.loc[~both_null, 'is_salary_disclosed'] = True
+ 
+    return df
 
-    'min_salary', 'max_salary', 'is_salary_negotiable',
-    'salary_currency', 'salary_unit_text',
+stg_df = process_range_pair(stg_df, 'min_salary', 'max_salary')
+stg_df = process_range_pair(stg_df, 'min_experience', 'max_experience')
 
-    'min_experience', 'max_experience', 'months_of_experience',
-
-    'city_name',
-
-    'company_name', 'company_logo_url', 'company_external_id',
-
-    'industries', 'industry_category',
-    'skills', 'skill_category', 'proficiency_level',
-
-    'extracted_at',
-]
-
-
-# # only get columns in STG_COLS, redundant columns (in original df) are dropped, extra columns in STG_COLS are defaulted to None
-# careerviet   = careerviet.reindex(columns=STG_COLS)
-# facebook     = facebook.reindex(columns=STG_COLS)
-# itviec       = itviec.reindex(columns=STG_COLS)
-# linkedin     = linkedin.reindex(columns=STG_COLS)
-# topcv        = topcv.reindex(columns=STG_COLS)
-# vietnamworks = vietnamworks.reindex(columns=STG_COLS)
-
-# # print(careerviet.head())
-
-# # union them all
-# stg_df = pd.concat([
-#     careerviet,
-#     facebook,
-#     itviec,
-#     linkedin,
-#     topcv,
-#     vietnamworks,
-# ], ignore_index=True)
-
-# stg_df.rename(columns={
-#     'company_external_id':'external_company_id'
-# }, inplace=True)
-
-
-# for col in stg_df.columns:
-#     with open('null_report.txt', 'a') as f:
-#         f.write(f'{col}: {stg_df[col].isna().sum()}')
-#         f.write('\n')
-#         f.write('======================================')
-#         f.write('\n')
-        
-
-# print(stg_df.dtypes)
-# print(stg_df.groupby('platform')[['platform', 'due_date_key']].head())
 
 # print(stg_df[stg_df['city_name'].isna() & (stg_df['platform']=='Linkedin')].head(2))
 
 
 # filtered_df = stg_df[stg_df['min_salary'].notnull() | stg_df['max_salary'].notnull()]
-
-
-
-
-# # dedup using platform + external_id
-# before = len(stg_df)
-# stg_df = stg_df.drop_duplicates(subset=["platform", "external_id"], keep="first")
-# after = len(stg_df)
-# log.info(f"[1] Dedup on platform + external_id: {before} rows → {after} rows (removed {before - after} duplicates)")
 
 # # cast column types
 # # external_id → str
