@@ -12,7 +12,7 @@ import numpy as np
 
 log = setup_process_log("uni_process")
 
-def read_input(platform: str) -> pd.DataFrame:
+def read_input(platform: str, recursive: bool = False) -> pd.DataFrame:
     input_dir = Path(f"f:/data_job_market_repo/data/silver/{platform}")
 
     parquet_files = list(input_dir.glob("data_*.parquet"))
@@ -20,12 +20,24 @@ def read_input(platform: str) -> pd.DataFrame:
         log.warning(f"[{platform}] No parquet files found in {input_dir}")
         return pd.DataFrame()
 
-    target_date = max(f.stem.split("_")[1] for f in parquet_files)
-    target_file = input_dir / f"data_{target_date}.parquet"
-    log.info(f"[{platform}] Date found: {target_date}")
+    if recursive:
+        # file parquet files of all dates
+        log.info(f"[{platform}] Recursive mode: reading all {len(parquet_files)} files")
+        dfs = []
+        for f in parquet_files:
+            date_str = f.stem.split("_")[1]
+            df_part = pd.read_parquet(f)
+            log.info(f"[{platform}] Read {len(df_part)} rows from {f.name}")
+            dfs.append(df_part)
+        df = pd.concat(dfs, ignore_index=True)
+        log.info(f"[{platform}] Total rows after concat: {len(df)}")
+    else:
+        target_date = max(f.stem.split("_")[1] for f in parquet_files)
+        target_file = input_dir / f"data_{target_date}.parquet"
+        log.info(f"[{platform}] Date found: {target_date}")
 
-    df = pd.read_parquet(target_file)
-    log.info(f"[{platform}] Read {len(df)} rows from {target_file.name}")
+        df = pd.read_parquet(target_file)
+        log.info(f"[{platform}] Read {len(df)} rows from {target_file.name}")
 
     return df
 
@@ -67,36 +79,39 @@ STG_COLS = [
     'extracted_at',
 ]
 
-careerviet   = careerviet[(careerviet['is_data_relevant'] == True) & (careerviet['is_processed'] == True)]
-facebook     = facebook[(facebook['is_data_relevant'] == True) & (facebook['is_processed'] == True) & (facebook['is_job_relevant'] == True)]
-itviec       = itviec[(itviec['is_data_relevant'] == True) & (itviec['is_processed'] == True)]
-linkedin     = linkedin[(linkedin['is_data_relevant'] == True) & (linkedin['is_processed'] == True)]
-topcv        = topcv[(topcv['is_data_relevant'] == True) & (topcv['is_processed'] == True)]
-vietnamworks = vietnamworks[(vietnamworks['is_data_relevant'] == True) & (vietnamworks['is_processed'] == True)]
+print(len(STG_COLS))
 
-# only get columns in STG_COLS, redundant columns (in original df) are dropped, extra columns in STG_COLS are defaulted to None
-careerviet   = careerviet.reindex(columns=STG_COLS)
-facebook     = facebook.reindex(columns=STG_COLS)
-itviec       = itviec.reindex(columns=STG_COLS)
-linkedin     = linkedin.reindex(columns=STG_COLS)
-topcv        = topcv.reindex(columns=STG_COLS)
-vietnamworks = vietnamworks.reindex(columns=STG_COLS)
 
-# print(careerviet.head())
+# careerviet   = careerviet[(careerviet['is_data_relevant'] == True) & (careerviet['is_processed'] == True)]
+# facebook     = facebook[(facebook['is_data_relevant'] == True) & (facebook['is_processed'] == True) & (facebook['is_job_relevant'] == True)]
+# itviec       = itviec[(itviec['is_data_relevant'] == True) & (itviec['is_processed'] == True)]
+# linkedin     = linkedin[(linkedin['is_data_relevant'] == True) & (linkedin['is_processed'] == True)]
+# topcv        = topcv[(topcv['is_data_relevant'] == True) & (topcv['is_processed'] == True)]
+# vietnamworks = vietnamworks[(vietnamworks['is_data_relevant'] == True) & (vietnamworks['is_processed'] == True)]
 
-# union them all
-stg_df = pd.concat([
-    careerviet,
-    facebook,
-    itviec,
-    linkedin,
-    topcv,
-    vietnamworks,
-], ignore_index=True)
+# # only get columns in STG_COLS, redundant columns (in original df) are dropped, extra columns in STG_COLS are defaulted to None
+# careerviet   = careerviet.reindex(columns=STG_COLS)
+# facebook     = facebook.reindex(columns=STG_COLS)
+# itviec       = itviec.reindex(columns=STG_COLS)
+# linkedin     = linkedin.reindex(columns=STG_COLS)
+# topcv        = topcv.reindex(columns=STG_COLS)
+# vietnamworks = vietnamworks.reindex(columns=STG_COLS)
 
-stg_df.rename(columns={
-    'company_external_id':'external_company_id'
-}, inplace=True)
+# # print(careerviet.head())
+
+# # union them all
+# stg_df = pd.concat([
+#     careerviet,
+#     facebook,
+#     itviec,
+#     linkedin,
+#     topcv,
+#     vietnamworks,
+# ], ignore_index=True)
+
+# stg_df.rename(columns={
+#     'company_external_id':'external_company_id'
+# }, inplace=True)
 
 
 # for col in stg_df.columns:
@@ -113,15 +128,8 @@ stg_df.rename(columns={
 # print(stg_df[stg_df['city_name'].isna() & (stg_df['platform']=='Linkedin')].head(2))
 
 
-filtered_df = stg_df[stg_df['min_salary'].notnull() | stg_df['max_salary'].notnull()]
+# filtered_df = stg_df[stg_df['min_salary'].notnull() | stg_df['max_salary'].notnull()]
 
-print(filtered_df[filtered_df['salary_currency'].isna() | filtered_df['salary_unit_text'].isna() ][['min_salary', 'max_salary', 'salary_currency', 'salary_unit_text']].head())
-
-
-print(stg_df[stg_df['min_salary'] == str(88000000)]['job_url'])
-# also try checking if it exists at all
-print((stg_df['min_salary'] == '88000000').sum())
-print(stg_df['min_salary'].value_counts().sort_index(ascending=False).head(10))
 
 
 
