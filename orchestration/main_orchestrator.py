@@ -18,6 +18,7 @@ from kaggle_orchestrator import (
     poll_status_task,
     pull_output_task,
 )
+from finalize import run as run_finalize
 
 log = setup_orchestration_log()
 
@@ -214,6 +215,20 @@ def run_process_scripts(process_script_name: str) -> dict:
     
     return process_result
 
+@task(
+    name="Run finalize",
+    retries=0,
+)
+def run_finalize_task() -> dict:
+    log.info("Starting finalize (silver write + log archiving)")
+    try:
+        num_files = run_finalize()
+        log.info(f"Finalize finished. Processed {num_files} result files")
+        return {"stage": "finalize", "status": "success", "processed_files": num_files}
+    except Exception as e:
+        log.error(f"Finalize failed. Error: {e}")
+        return {"stage": "finalize", "status": "failed", "error": str(e)}
+
 
 @flow(
     name="data-job-market-main-orchestrator",
@@ -314,6 +329,7 @@ def main_orchestrator() -> list[dict]:
     for result in process_results:
         log.info(f"Process' explicit result: {result}")
 
+    # kaggle orchestration starts
     log.info("Starting Kaggle pipeline (upload dataset -> push kernel -> poll status -> pull output)")
 
     kaggle_results = []
@@ -349,6 +365,9 @@ def main_orchestrator() -> list[dict]:
 
     for result in kaggle_results:
         log.info(f"Kaggle pipeline's explicit result: {result}")
+        
+    finalize_result = run_finalize_task.submit().result()
+    log.info(f"Finalize's explicit result: {finalize_result}")
 
     # for result in results:
     #     log.info(result)
