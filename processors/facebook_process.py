@@ -80,7 +80,7 @@ def _process_one_date(log, date_str, date_input_dir, date_export_base):
         df['scraped_at'] - df['relative_posted_time'].apply(parse_relative_time)
     )
 
-    df['posted_date_key'] = df['posted_at'].apply(parse_date).astype(int)
+    df['posted_date_key'] = df['posted_at'].apply(parse_date)
 
     # filter comments that are potentially job description (more than 50 words)
     df['comments'] = df['comments'].apply(

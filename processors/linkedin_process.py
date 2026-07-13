@@ -63,7 +63,7 @@ def _process_one_date(log, date_str, date_input_dir, date_export_base):
         'work_type': 'work_type_context'
     }, inplace=True)
 
-    df['posted_date_key'] = df['posted_date'].apply(parse_date).astype(int)
+    df['posted_date_key'] = df['posted_date'].apply(parse_date)
     df['external_id'] = df["job_url"].str.extract(r'(\d+)/?$')
 
     df = df[['platform', 'job_description', 'company_name', 'posted_date_key', 'job_url', 'external_id', 'company_logo_url', 'location', 'title', 'work_type_context', 'salary_range']]
