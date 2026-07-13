@@ -72,7 +72,7 @@ STG_COLS = [
     'min_salary', 'max_salary', 'is_salary_disclosed',
     'salary_currency', 'salary_unit_text',
 
-    'min_experience', 'max_experience', 'months_of_experience',
+    'min_experience', 'max_experience',
 
     'city_name',
 
