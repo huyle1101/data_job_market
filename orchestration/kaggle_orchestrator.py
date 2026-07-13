@@ -24,11 +24,10 @@ DATASET_SLUG = "quanghuylt/to-process"
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 KAGGLE_TO_PROCESS_DIR = REPO_ROOT / "kaggle_to_process"
-STAGING_DIR = REPO_ROOT / "kaggle_staging"
+KAGGLE_STAGING_DIR = REPO_ROOT / "kaggle_staging"
 DOWNLOAD_ROOT = REPO_ROOT / "kaggle_results"
 
 SHARED_SRC = REPO_ROOT / "shared"
-PROCESSORS_SRC = REPO_ROOT / "processors"
 
 KERNEL_DIR = REPO_ROOT / "kaggle"
 KERNEL_METADATA_PATH = KERNEL_DIR / "kernel-metadata.json"
@@ -65,7 +64,6 @@ def get_kaggle_api():
 
 def get_kaggle_executable() -> str:
     """Prefer kaggle.exe from the active virtual environment."""
-
     
     kaggle_exe = Path(sys.executable).with_name("kaggle.exe")
     # sys.executable returns the cwd of the current Python script
@@ -97,12 +95,12 @@ def read_stdout_chars(stdout, output_queue: queue.Queue[str]) -> None:
         while True:
             char = stdout.read(1)
 
-            if char == "":
+            if char == "": # end of file
                 break
 
             output_queue.put(char)
     finally:
-        output_queue.put("__EOF__")
+        output_queue.put("__EOF__") # put __EOF__ at the end of file if there is no more data from stdout
 
 
 def run_kaggle_upload_until_accepted(command: list[str]) -> None:
@@ -124,8 +122,7 @@ clear
     log.info("[kaggle_tasks] Command: %s", command_text)
 
     creationflags = 0
-    if os.name == "nt":
-        creationflags = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+    creationflags = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
 
     process = subprocess.Popen(
         command,
@@ -140,9 +137,11 @@ clear
         env=env,
     )
 
-    assert process.stdout is not None # ensures that process.stdout exists
+    assert process.stdout is not None
 
-    output_queue: queue.Queue[str] = queue.Queue()
+    output_queue: queue.Queue[str] = queue.Queue() # save data from stdout
+    
+    # a thread processes task sequentially
     thread = threading.Thread(
         target=read_stdout_chars,
         args=(process.stdout, output_queue),
@@ -153,14 +152,18 @@ clear
 
     output_buffer = ""
 
+    # continuously get output from Kaggle and process
     while True:
         try:
             char = output_queue.get(timeout=0.1)
-        except queue.Empty:
-            if process.poll() is not None and not thread.is_alive():
+            
+        except queue.Empty: # if there is no new data in stdout
+            if process.poll() is not None and not thread.is_alive(): # check if the process has stopped
+                # process.poll() is None means its still running
+                # thread.is_alive() = still reading output from kaggle cli
                 return_code = process.wait(timeout=5)
 
-                if return_code != 0:
+                if return_code != 0: # fail
                     raise RuntimeError(
                         f"Kaggle dataset upload failed with exit code {return_code}: "
                         f"{command_text}\nLast output:\n{output_buffer[-2000:]}"
@@ -195,8 +198,7 @@ clear
             time.sleep(WAIT_AFTER_UPLOAD_ACCEPTED_SECONDS)
             return
 
-
-        print(char, end="", flush=True)
+        print(char, end="", flush=True) 
         output_buffer += char
 
         if len(output_buffer) > 5000:
@@ -242,6 +244,7 @@ def run_kaggle_cli(command: list[str], label: str, max_retries: int = 3, backoff
 
             return result.stdout
 
+        # guard against https error
         except Exception as e:
             last_error = e
             if attempt < max_retries:
@@ -256,9 +259,7 @@ def run_kaggle_cli(command: list[str], label: str, max_retries: int = 3, backoff
     raise last_error
 
 
-# =============================================================================
-# File helpers
-# =============================================================================
+# file and folder helper functions
 
 def require_path_exists(path: Path, label: str) -> None:
     if not path.exists():
@@ -285,9 +286,8 @@ def copy_source_to_staging() -> None:
     """Build the Kaggle Dataset upload folder."""
     require_dir_has_files(KAGGLE_TO_PROCESS_DIR, "Kaggle input directory")
     require_path_exists(SHARED_SRC, "Shared source directory")
-    require_path_exists(PROCESSORS_SRC, "Processors source directory")
 
-    clean_dir(STAGING_DIR)
+    clean_dir(KAGGLE_STAGING_DIR)
 
     ignore = shutil.ignore_patterns(
         "__pycache__",
@@ -298,13 +298,14 @@ def copy_source_to_staging() -> None:
         ".ipynb_checkpoints",
     )
 
+    destination_dir = KAGGLE_STAGING_DIR / "kaggle_to_process"
     shutil.copytree(
         KAGGLE_TO_PROCESS_DIR,
-        STAGING_DIR / "kaggle_to_process",
+        destination_dir,
         ignore=ignore,
     )
 
-    local_utils_dir = STAGING_DIR / "local_utils"
+    local_utils_dir = KAGGLE_STAGING_DIR / "local_utils"
 
     shutil.copytree(
         SHARED_SRC,
@@ -312,14 +313,8 @@ def copy_source_to_staging() -> None:
         ignore=ignore,
     )
 
-    shutil.copytree(
-        PROCESSORS_SRC,
-        local_utils_dir / "processors",
-        ignore=ignore,
-    )
-
     log.info("Copied input data from %s.", KAGGLE_TO_PROCESS_DIR)
-    log.info("Built local_utils from %s and %s.", SHARED_SRC, PROCESSORS_SRC)
+    log.info("Built local_utils from %s and %s.", SHARED_SRC)
 
 
 def write_dataset_metadata() -> None:
@@ -334,7 +329,7 @@ def write_dataset_metadata() -> None:
         ],
     }
 
-    metadata_path = STAGING_DIR / "dataset-metadata.json"
+    metadata_path = KAGGLE_STAGING_DIR / "dataset-metadata.json"
 
     metadata_path.write_text(
         json.dumps(metadata, ensure_ascii=False, indent=2),
@@ -453,7 +448,7 @@ def upload_dataset_task() -> str:
             "datasets",
             "version",
             "-p",
-            str(STAGING_DIR),
+            str(KAGGLE_STAGING_DIR),
             "-m",
             "Automated nightly data upload",
             "--dir-mode",
@@ -466,7 +461,7 @@ def upload_dataset_task() -> str:
             "datasets",
             "create",
             "-p",
-            str(STAGING_DIR),
+            str(KAGGLE_STAGING_DIR),
             "--dir-mode",
             "zip",
         ]
