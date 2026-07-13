@@ -78,7 +78,7 @@ STG_COLS = [
 
     'company_name', 'company_logo_url', 'company_external_id',
 
-    'industries', 'industry_category',
+    'industry', 'industry_category',
     'skills', 'skill_category', 'proficiency_level',
 
     'extracted_at',
