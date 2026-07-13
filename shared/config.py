@@ -60,3 +60,26 @@ SEARCH_KEYWORDS = [
     "llm-engineer",
     "intern-llm-engineer"
 ]
+
+STG_COLS = [
+    'platform', 'keyword', 'external_id', 'job_url',
+
+    'title', 'job_description', 'benefits',
+    'employment_type', 'seniority_level', 'education_level', 'work_type',
+
+    'posted_date_key', 'due_date_key',
+
+    'min_salary', 'max_salary', 'is_salary_negotiable',
+    'salary_currency', 'salary_unit_text',
+
+    'min_experience', 'max_experience', 'months_of_experience',
+
+    'city_name',
+
+    'company_name', 'company_logo_url', 'company_external_id',
+
+    'industries', 'industry_category',
+    'skills', 'skill_category', 'proficiency_level',
+
+    'extracted_at',
+]
