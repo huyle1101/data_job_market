@@ -69,7 +69,7 @@ STG_COLS = [
 
     'posted_date_key', 'due_date_key',
 
-    'min_salary', 'max_salary', 'is_salary_negotiable',
+    'min_salary', 'max_salary', 'is_salary_disclosed',
     'salary_currency', 'salary_unit_text',
 
     'min_experience', 'max_experience', 'months_of_experience',
