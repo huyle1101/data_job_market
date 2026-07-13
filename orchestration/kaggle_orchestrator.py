@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+from dotenv import load_dotenv
 import queue
 import re
 import shutil
@@ -19,7 +20,9 @@ from shared.log_utils import setup_orchestration_log
 
 
 # config
-DATASET_SLUG = "quanghuylt/to-process"
+os.load_dotenv()
+KAGGLE_USERNAME = os.getenv("KAGGLE_USERNAME")
+DATASET_SLUG = f"{KAGGLE_USERNAME}/to-process"
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -344,9 +347,7 @@ def clear_kaggle_to_process_dir() -> None:
     log.info("Cleared %s for the next run.", KAGGLE_TO_PROCESS_DIR)
 
 
-# =============================================================================
-# Kernel metadata helpers
-# =============================================================================
+# kernel metadata helper functions
 
 def read_kernel_metadata() -> dict[str, Any]:
     require_path_exists(KERNEL_METADATA_PATH, "Kernel metadata file")
@@ -379,7 +380,7 @@ def sync_kernel_dataset_source(dataset_slug: str) -> str:
     if not kernel_slug:
         raise ValueError(
             f"Missing 'id' in {KERNEL_METADATA_PATH}. "
-            "Set it to something like 'quanghuylt/your-kernel-name'."
+            "Set it to something like '{username}/your-kernel-name'."
         )
 
     dataset_sources = metadata.get("dataset_sources") or []
