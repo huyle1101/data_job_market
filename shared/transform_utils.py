@@ -620,13 +620,13 @@ def resolve_result_taxonomy(result: dict, skills_store, industries_store, log: l
         result["skill_category"] = resolved_cats
         result["proficiency_level"] = resolved_profs
         
-        log.info(f"Skill taxonomy resolve successful for '{skill}'")
+        log.info(f"Skill taxonomy resolve successful for '{resolved_skills}'")
 
     # process industry taxonomy
     ind_raw = result.get("industry")
     ind_cat_raw = result.get("industry_category")
 
-    if ind_raw:
+    if ind_raw and not (isinstance(ind_raw, float) and pd.isna(ind_raw)):
         try:
             canonical, resolved_cat = unpack_taxonomy_resolve(
                 industries_store.resolve(ind_raw, ind_cat_raw), fallback_category=ind_cat_raw,
