@@ -7,7 +7,7 @@ import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from shared import transform_utils as tu
-from shared.log_utils import setup_process_log
+from shared.log_utils import setup_process_log, setup_orchestration_log
 from shared.taxonomy import TaxonomyStore
 
 DOWNLOAD_ROOT = Path("/data_job_market_repo/kaggle_results")
@@ -141,8 +141,8 @@ def run():
     for result_path in result_files:
         finalize_one(result_path, skills_store, industries_store)
 
-    orchestration_log = setup_process_log("orchestration")
-    archive_orchestration_log(orchestration_log)
+    # orchestration_log = setup_process_log("orchestration")
+    archive_orchestration_log(log=setup_orchestration_log)
 
     # check if taxnomy stores have changes and save them
     if skills_store.dirty:
