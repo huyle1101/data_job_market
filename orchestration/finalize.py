@@ -34,7 +34,7 @@ def resolve_taxonomy_for_df(df, skills_store, industries_store, log):
             "skills": df.at[idx, "skills"],
             "skill_category": df.at[idx, "skill_category"],
             "proficiency_level": df.at[idx, "proficiency_level"],
-            "industries": df.at[idx, "industries"],
+            "industry": df.at[idx, "industry"],
             "industry_category": df.at[idx, "industry_category"],
         }
         resolved = tu.resolve_result_taxonomy(result, skills_store, industries_store, log)
