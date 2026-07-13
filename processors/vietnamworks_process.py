@@ -13,7 +13,7 @@ PLATFORM = "vietnamworks"
 log = setup_process_log(PLATFORM)
 input_base_dir = Path(f"/data_job_market_repo/data/bronze/{PLATFORM}")
 kaggle_to_process_dir = Path("/data_job_market_repo/kaggle_to_process")
-UNTOUCH_COLS = ["posted_date_key","due_date_key","benefits","job_url","platform","salary_currency","salary_unit_text","months_of_experience","company_logo_url", "min_salary","max_salary", "external_id", "is_salary_negotiable","company_name", "company_external_id"]
+UNTOUCH_COLS = ["posted_date_key","due_date_key","benefits","job_url","platform","salary_currency","salary_unit_text","months_of_experience","company_logo_url", "min_salary","max_salary", "external_id","company_name", "company_external_id"]
 CONTEXT_COLS = ['job_description', 'title']
 FILL_NULL_COLS = ['city_name']
 
@@ -102,7 +102,7 @@ def _process_one_date(log, date_str, date_input_dir, date_export_base):
     df["due_date_key"]    = df["due_date_key"].apply(parse_date)
     df['salary_unit_text'] = df["pretty_salary"].apply(detect_salary_unit)
     df['city_name'] = city_mapping_array(df["city_list"])
-    df['is_salary_negotiable'] = df['min_salary'].isna() & df['max_salary'].isna()
+    # df['is_salary_negotiable'] = df['min_salary'].isna() & df['max_salary'].isna()
 
 
     config = {"untouch": UNTOUCH_COLS, "context": CONTEXT_COLS, "fill_null": FILL_NULL_COLS}
