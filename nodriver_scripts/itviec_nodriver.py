@@ -15,6 +15,7 @@ import numpy as np
 import time
 script_start_time = time.time()
 from zoneinfo import ZoneInfo
+import pandas as pd
 TZ = ZoneInfo("Asia/Ho_Chi_Minh")
 from datetime import datetime
 timestamp = datetime.now(tz=TZ).strftime("%Y%m%d_%H%M%S")
@@ -168,6 +169,7 @@ async def scrape_job_details(browser, url) -> json:
         job_jsonld['job_url'] = url
         job_jsonld['job_domain'] = job_domain
         job_jsonld['platform'] = "ITviec"
+        job_jsonld['scraped_at'] = pd.Timestamp.now(tz=TZ)
     except Exception as e:
         log.error(f"LD+JSON extract error error {e}", exc_info=True)
     
