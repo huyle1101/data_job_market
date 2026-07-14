@@ -40,7 +40,7 @@ Table stg_job_postings {
   months_of_experience  float         // resolved: avg(min/max) → min → max → median by seniority_level
 
   // location
-  city_name             varchar(50)   // nullable; null only when zero location signal in source
+  city_name             varchar(500)   // nullable; null only when zero location signal in source
 
   // company
   company_name          varchar(200)  // nullable; left as null in transform
