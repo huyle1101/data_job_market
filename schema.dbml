@@ -16,7 +16,7 @@ Table job {
   // salary — all nullable; salary_currency and salary_unit_text are null when both min/max are null
   min_salary int
   max_salary int
-  is_salary_negotiable boolean [default: false, note: "True if both min_salary and max_salary are null", not null]
+  is_salary_disclosed boolean [default: false, note: "True if both min_salary and max_salary are null", not null]
   salary_currency enum // "VND", "USD"; null when both salaries are null
   salary_unit_text enum // "Hour", "Day", "Week", "Month", "Year", "Project"; null when both salaries are null
 
