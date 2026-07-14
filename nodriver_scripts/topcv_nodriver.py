@@ -10,6 +10,7 @@ import numpy as np
 from datetime import datetime
 from zoneinfo import ZoneInfo
 TZ = ZoneInfo("Asia/Ho_Chi_Minh")
+import pandas as pd
 from urllib.parse import urlparse, urlencode, parse_qs, urlunparse
 from html.parser import HTMLParser
 import sys
@@ -219,6 +220,7 @@ async def scrape_job_details(browser, url):
         ld_json['general_information']=general_information
         ld_json['job_url']=url
         ld_json['platform']="TopCV"
+        ld_json['scraped_at'] = pd.Timestamp.now(tz=TZ)
         
     except Exception as e:
         log.error(f"LD+JSON extract error {e}", exc_info=True)
