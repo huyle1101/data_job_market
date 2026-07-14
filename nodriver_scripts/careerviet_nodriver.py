@@ -6,6 +6,7 @@ import re
 import time
 from datetime import datetime
 from zoneinfo import ZoneInfo
+import pandas as pd
 
 TZ = ZoneInfo("Asia/Ho_Chi_Minh")
 
@@ -133,6 +134,7 @@ async def scrape_job_details(browser, job_url, job_id):
 
         ld_json['other_information'] = ' '.join(remove_html_tags(t) for t in other_info_texts)
         ld_json['platform'] = "CareerViet"
+        ld_json['scraped_at'] = pd.Timestamp.now(tz=TZ)
 
     except Exception as e:
         log.error(f"LD+JSON extract error {e}", exc_info=True)
