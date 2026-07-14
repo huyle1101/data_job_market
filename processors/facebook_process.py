@@ -18,6 +18,7 @@ UNTOUCH_COLS = [
     'posted_date_key',
     'job_url',
     'external_id',
+    'scraped_at'
 ]
 CONTEXT_COLS = ['job_description', 'comments']
 FILL_NULL_COLS = []

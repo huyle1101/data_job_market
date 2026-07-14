@@ -20,6 +20,7 @@ UNTOUCH_COLS = [
     'external_id',
     'company_name',
     'company_logo_url',
+    'scraped_at'
 ]
 CONTEXT_COLS = ['job_description', 'title', 'location', 'work_type_context', 'salary_range']
 FILL_NULL_COLS = []
@@ -66,9 +67,7 @@ def _process_one_date(log, date_str, date_input_dir, date_export_base):
     df['posted_date_key'] = df['posted_date'].apply(parse_date)
     df['external_id'] = df["job_url"].str.extract(r'(\d+)/?$')
 
-    df = df[['platform', 'job_description', 'company_name', 'posted_date_key', 'job_url', 'external_id', 'company_logo_url', 'location', 'title', 'work_type_context', 'salary_range']]
-
-    
+    df = df[['platform', 'job_description', 'company_name', 'posted_date_key', 'job_url', 'external_id', 'company_logo_url', 'location', 'title', 'work_type_context', 'salary_range', 'scraped_at']]
 
     config = {"untouch": UNTOUCH_COLS, "context": CONTEXT_COLS, "fill_null": FILL_NULL_COLS}
 
