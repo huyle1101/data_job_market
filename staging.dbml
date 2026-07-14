@@ -48,8 +48,9 @@ Table stg_job_postings {
   external_company_id   varchar(100)  // nullable; TopCV / VietnamWorks only; left as null in transform
 
   // arrays — [] replaced with ["Not specified"] in transform; exploded into bridge tables in load
-  industries            text[]
-  industry_category     text[]        // parallel to industries; same length and order
+  industry            varchar(500)
+  industry_category   varchar(500)        // parallel to industries; same length and order
+
   skills                text[]
   skill_category        text[]        // parallel to skills; same length and order
   proficiency_level     text[]        // parallel to skills
