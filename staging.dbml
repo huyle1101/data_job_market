@@ -29,7 +29,7 @@ Table stg_job_postings {
   // salary — all nullable; currency and unit_text null when both min/max are null
   min_salary            int           // nullable; left as null in transform
   max_salary            int           // nullable; left as null in transform
-  is_salary_negotiable  boolean       // true if both min/max salary are null
+  is_salary_disclosed  boolean       // true if both min/max salary are null
   salary_currency       varchar(5)    // nullable; "VND", "USD"; null when both salaries are null
   salary_unit_text      varchar(10)   // nullable; "Hour", "Day", "Week", "Month", "Year", "Project"
                                       // null when both salaries are null
