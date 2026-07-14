@@ -81,5 +81,5 @@ STG_COLS = [
     'industry', 'industry_category',
     'skills', 'skill_category', 'proficiency_level',
 
-    'extracted_at',
+    'scraped_at', 'extracted_at'
 ]
