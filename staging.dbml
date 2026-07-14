@@ -1,7 +1,8 @@
 Table stg_job_postings {
   staging_id            serial        [pk]
-  inserted_at           timestamp
-  extracted_at          timestamp     // cast from str in transform
+  scraped_at timestamp [not null]
+  extracted_at timestamp [not null]
+  inserted_at timestamp [not null]
 
   // identity
   platform              varchar(20)   // "LinkedIn", "Facebook", "CareerViet", "ITviec", "TopCV", "VietnamWorks"
