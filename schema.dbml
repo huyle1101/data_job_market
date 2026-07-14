@@ -35,6 +35,11 @@ Table job {
   Indexes {
     (platform_id, external_id) [unique, name: "uq_job_platform_external_id"]
   }
+
+  scraped_at timestamp [not null]
+  extracted_at timestamp [not null]
+  inserted_at timestamp [not null]
+
 }
 
 Table job_details {
