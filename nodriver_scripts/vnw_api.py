@@ -16,6 +16,7 @@ import time
 script_start_time = time.time()
 from zoneinfo import ZoneInfo
 TZ = ZoneInfo("Asia/Ho_Chi_Minh")
+import pandas as pd
 from datetime import datetime
 timestamp = datetime.now(tz=TZ).strftime("%Y%m%d_%H%M%S")
 today = datetime.now(tz=TZ).strftime("%Y-%m-%d")
@@ -231,6 +232,7 @@ async def main():
                 jd, jr = fetch_job_jd_and_jr(job_url)
                 job['jobDescription'] = jd
                 job['jobRequirement'] = jr
+                job['scraped_at'] = pd.Timestamp.now(tz=TZ)
 
                 # write to JSONL
                 save_job(job)
