@@ -16,6 +16,7 @@ from dateutil.relativedelta import relativedelta
 from zoneinfo import ZoneInfo
 TZ = ZoneInfo("Asia/Ho_Chi_Minh")
 import numpy as np
+import pandas as pd
 import time
 script_start_time = time.time()
 timestamp = datetime.now(tz=TZ).strftime("%Y%m%d_%H%M%S")
@@ -200,7 +201,7 @@ async def scrape_post_details(tab, detail_post, link) -> dict:
     data = {}
     data['post_id'] = link
     data['platform'] = 'Facebook'
-    data['scraped_at'] =  datetime.now(tz=TZ).strftime("%Y-%m-%d %H:%M:%S")
+    data['scraped_at'] =  pd.Timestamp.now(tz=TZ)
     
     data['job_post_detail'] = None
     try:
