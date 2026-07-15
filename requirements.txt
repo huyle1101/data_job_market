@@ -1,0 +1,11 @@
+aiofiles==25.1.0
+beautifulsoup4==4.15.0
+Django==5.2.15
+nodriver==0.50.3
+numpy==2.5.1
+pandas==3.0.3
+prefect==3.7.8
+python-dotenv==1.2.2
+python_dateutil==2.9.0.post0
+rapidfuzz==3.14.5
+Requests==2.34.2
