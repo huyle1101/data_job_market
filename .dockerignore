@@ -1,4 +1,4 @@
-# Scraping & processing (chạy local)
+# Scraping & processing (local)
 processors/
 scrapy_shell/
 facebook_dom/
@@ -34,3 +34,18 @@ staging.dbml
 
 # Secrets
 .env
+
+
+
+.git/
+.gitignore
+.dockerignore
+Dockerfile
+docker-compose.yaml
+.vscode/
+.idea/
+*.sqlite3
+staticfiles/
+media/
+.pytest_cache/
+.DS_Store
