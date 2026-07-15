@@ -22,7 +22,7 @@ services:
     restart: unless-stopped
 
   metabase:
-    image: metabase/metabase:latest
+    image: metabase/metabase:v0.62.4
     container_name: metabase_dashboard
     ports:
       - "3000:3000"
