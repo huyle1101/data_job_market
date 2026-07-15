@@ -85,7 +85,7 @@ def cast_column_types(df: pd.DataFrame) -> pd.DataFrame:
         if col not in df.columns:
             df[col] = pd.NA  # add missing columns with NA values
         if col in int_cols:
-            df[col] = pd.to_numeric(df[col], errors='coerce').astype('Int64')
+            df[col] = pd.to_numeric(df[col], errors='coerce').round().astype('Int64')  # round before cast to avoid truncation
         elif col in datetime_cols:
             df[col] = pd.to_datetime(df[col], errors='coerce')
         elif col in bool_cols:
@@ -116,6 +116,14 @@ stg_df = pd.concat([
     vietnamworks,
 ], ignore_index=True)
 
+# dedup on composite key platform + external_id, keep first occurrence
+rows_before_dedup = len(stg_df)
+stg_df = stg_df.drop_duplicates(subset=['platform', 'external_id'], keep='first').reset_index(drop=True)
+log.info(
+    f"Dedup [platform+external_id]: {rows_before_dedup} -> {len(stg_df)} "
+    f"(removed {rows_before_dedup - len(stg_df)})"
+)
+
 stg_df = cast_column_types(stg_df)
 
 stg_df.rename(columns={
@@ -134,7 +142,7 @@ def process_range_pair(df: pd.DataFrame, min_col: str, max_col: str) -> pd.DataF
     max_null = df[max_col].isna()
     both_null = min_null & max_null
  
-    # shared logic: fix case min > max
+    # shared logic: fix cases where min > max
     
     # check for rows where min > max, and not both null
     invalid_range = (~min_null) & (~max_null) & (df[min_col] > df[max_col])
@@ -159,64 +167,21 @@ def process_range_pair(df: pd.DataFrame, min_col: str, max_col: str) -> pd.DataF
  
     return df
 
+# treat 0 as "undefined" -> convert to None for min/max_salary (applied across all platforms)
+zero_min_salary = stg_df['min_salary'] == 0
+zero_max_salary = stg_df['max_salary'] == 0
+stg_df.loc[zero_min_salary, 'min_salary'] = pd.NA
+stg_df.loc[zero_max_salary, 'max_salary'] = pd.NA
+log.info(
+    f"Zero-as-None: min_salary {zero_min_salary.sum()} rows set to None, "
+    f"max_salary {zero_max_salary.sum()} rows set to None"
+)
+
+# clean salary_currency: keep only VND/USD, any other value (e.g. 'LTT', 'LCT', '0') -> None
+valid_currencies = {'VND', 'USD'}
+invalid_currency = ~stg_df['salary_currency'].isin(valid_currencies) & stg_df['salary_currency'].notna()
+log.info(f"Invalid salary_currency values set to None: {invalid_currency.sum()} rows")
+stg_df.loc[invalid_currency, 'salary_currency'] = pd.NA
+
 stg_df = process_range_pair(stg_df, 'min_salary', 'max_salary')
 stg_df = process_range_pair(stg_df, 'min_experience', 'max_experience')
-
-
-# print(stg_df[stg_df['city_name'].isna() & (stg_df['platform']=='Linkedin')].head(2))
-
-
-# filtered_df = stg_df[stg_df['min_salary'].notnull() | stg_df['max_salary'].notnull()]
-
-# # cast column types
-# # external_id → str
-# stg_df["external_id"] = stg_df["external_id"].astype(str)
-
-# # due_date_key → apply parse_date first for Facebook/LinkedIn, then cast to Int64
-# facebook_linkedin_mask = stg_df["platform"].isin(["Facebook", "LinkedIn"])
-# stg_df.loc[facebook_linkedin_mask, "due_date_key"] = (
-#     stg_df.loc[facebook_linkedin_mask, "due_date_key"]
-#     .apply(lambda x: parse_date(x) if pd.notna(x) else None)
-# )
-# stg_df["due_date_key"] = pd.to_numeric(stg_df["due_date_key"], errors="coerce").astype("Int64")
-
-# # extracted_at → timestamp
-# stg_df["extracted_at"] = pd.to_datetime(stg_df["extracted_at"])
-
-# # min/max_experience → convert years to months, then Int64
-# stg_df["min_experience"] = (pd.to_numeric(stg_df["min_experience"], errors="coerce") * 12).round().astype("Int64")
-# stg_df["max_experience"] = (pd.to_numeric(stg_df["max_experience"], errors="coerce") * 12).round().astype("Int64")
-
-# # min/max_salary → Int64
-# stg_df["min_salary"] = pd.to_numeric(stg_df["min_salary"], errors="coerce").round().astype("Int64")
-# stg_df["max_salary"] = pd.to_numeric(stg_df["max_salary"], errors="coerce").round().astype("Int64")
-
-# # company_logo_url → str (nulls preserved)
-# stg_df["company_logo_url"] = stg_df["company_logo_url"].where(stg_df["company_logo_url"].isna(), stg_df["company_logo_url"].astype(str))
-
-# log.info(
-#     f"[2] Cast columns: external_id → str, due_date_key → Int64 "
-#     f"(parse_date applied to {facebook_linkedin_mask.sum()} Facebook/LinkedIn rows), "
-#     f"extracted_at → timestamp, min/max_experience → Int64 (years * 12), "
-#     f"min/max_salary → Int64, company_logo_url → str (nulls preserved)"
-# )
-
-# # rename columns
-# stg_df = stg_df.rename(columns={
-#     "min_experience": "min_experience_months",
-#     "max_experience": "max_experience_months",
-# })
-# log.info("[3] Renamed min_experience → min_experience_months, max_experience → max_experience_months")
-
-# # null handinling for min/max exp minths
-# both_null_mask = stg_df["min_experience_months"].isna() & stg_df["max_experience_months"].isna()
-# min_null_mask  = stg_df["min_experience_months"].isna()
-
-# # if min is null (regardless of max) → set to 0
-# stg_df.loc[min_null_mask, "min_experience_months"] = 0
-
-# log.info(
-#     f"[4] Null handling for min/max_experience_months: "
-#     f"{both_null_mask.sum()} rows both null → min set to 0, max left null, "
-#     f"{min_null_mask.sum()} total rows with min null → set min to 0"
-# )
