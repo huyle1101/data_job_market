@@ -79,6 +79,7 @@ def cast_column_types(df: pd.DataFrame) -> pd.DataFrame:
     }
     datetime_cols = {'extracted_at'}
     bool_cols = {'is_salary_negotiable'}
+    title_cols = {'keyword', 'employment_type', 'seniority_level', 'education_level', 'work_type', 'salary_unit_text'}
 
     for col in STG_COLS:
         if col not in df.columns:
@@ -89,6 +90,8 @@ def cast_column_types(df: pd.DataFrame) -> pd.DataFrame:
             df[col] = pd.to_datetime(df[col], errors='coerce')
         elif col in bool_cols:
             df[col] = df[col].astype('boolean')
+        elif col in title_cols:
+            df[col] = df[col].astype('string').str.title()
         else: # array columns will be cast later
             df[col] = df[col].astype('string')
 
