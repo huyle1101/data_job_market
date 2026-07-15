@@ -27,6 +27,7 @@ def read_input(platform: str, recursive: bool = False) -> pd.DataFrame:
         dfs = []
         for f in parquet_files:
             date_str = f.stem.split("_")[1]
+            log.info(f"[{platform}] Reading file for date: {date_str}")
             df_part = pd.read_parquet(f)
             log.info(f"[{platform}] Read {len(df_part)} rows from {f.name}")
             dfs.append(df_part)
