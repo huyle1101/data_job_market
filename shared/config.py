@@ -90,7 +90,7 @@ PLATFORM_NAMES = ["LinkedIn", "Facebook", "CareerViet", "ITviec", "TopCV", "Viet
  
 KEYWORDS = [
     "Data Analytics", "Business Intelligence", "Data Engineering",
-    "Data Architect", "Data Science", "Machine Learning", "MLOps", "AI Specialist",
+    "Data Architect", "Data Science", "Machine Learning", "MLOps", "AI Specialist", "Others"
 ]
  
 EMPLOYMENT_TYPES = ["Full-time", "Part-time", "Contract", "Internship", "Freelance"]
