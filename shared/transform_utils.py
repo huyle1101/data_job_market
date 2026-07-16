@@ -13,20 +13,6 @@ from shared.config import STG_COLS as stg_cols
 # helper cols are always present in df but never sent to the model
 helper_cols = ["is_job_relevant", "is_data_relevant", "is_processed", "error_log", "extracted_at"]
 
-# full set of staging-table columns. Any staging column not listed in
-# untouch/context/fill_null is treated as to_extract and requested from the model.
-stg_cols = [
-    "platform", "keyword", "external_id", "job_url", "title",
-    "job_description", "benefits",
-    "employment_type", "seniority_level", "education_level", "work_type",
-    "posted_date_key", "due_date_key",
-    "min_salary", "max_salary", "is_salary_disclosed",
-    "salary_currency", "salary_unit_text",
-    "min_experience", "max_experience",
-    "city_name", "company_name", "company_logo_url",
-    "industry", "industry_category",
-    "skills", "skill_category", "proficiency_level",
-]
 
 def load_prompt(name: str) -> str:
     """Read prompt text from prompt file."""
