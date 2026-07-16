@@ -78,13 +78,13 @@ STG_SCHEMA = DataFrameSchema(
         "industry_category": Column(pa.String, nullable=True, checks=Check.isin(INDUSTRY_CATEGORIES)),
         
         # location columns
-        "city_name": Column(object, nullable=False,checks=Check(check_list_elements(CITY_NAMES), element_wise=True), error="city_name must be a list of valid city names"),
+        "city_name": Column(object, nullable=False,checks=Check(check_list_elements(CITY_NAMES), element_wise=True, error="city_name must be a list of valid city names")),
         
         # array columns will be casted later in dbt
         "skills": Column(pa.String, nullable=False), 
-        "skill_category": Column(object, nullable=False,checks=Check(check_list_elements(SKILL_CATEGORIES), element_wise=True), error="skill_category must be a list of valid skill categories"),
+        "skill_category": Column(object, nullable=False,checks=Check(check_list_elements(SKILL_CATEGORIES), element_wise=True, error="skill_category must be a list of valid skill categories")),
 
-        "proficiency_level": Column(object, nullable=False, checks=Check(check_list_elements(PROFICIENCY_LEVELS), element_wise=True), error="proficiency_level must be a list of valid proficiency levels"),
+        "proficiency_level": Column(object, nullable=False, checks=Check(check_list_elements(PROFICIENCY_LEVELS), element_wise=True, error="proficiency_level must be a list of valid proficiency levels")),
  
         # timestamp columns
         "scraped_at": Column(pa.DateTime, nullable=False),  # dbml target is [not null]; kept as string upstream, not yet cast to datetime
