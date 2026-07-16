@@ -48,15 +48,15 @@ STG_SCHEMA = DataFrameSchema(
         "due_date_key": Column(pa.String, nullable=True, checks=Check.str_matches(r"^\d{8}$")),
  
         # salary columns
-        "min_salary": Column(pa.Int64, nullable=True, checks=Check.ge(0)),
-        "max_salary": Column(pa.Int64, nullable=True, checks=Check.ge(0)),
+        "min_salary": Column(pd.Int64Dtype(), nullable=True, checks=Check.ge(0)),
+        "max_salary": Column(pd.Int64Dtype(), nullable=True, checks=Check.ge(0)),
         "is_salary_disclosed": Column(pa.Bool, nullable=False),
         "salary_currency": Column(pa.String, nullable=True, checks=Check.isin(SALARY_CURRENCIES)),
         "salary_unit_text": Column(pa.String, nullable=True, checks=Check.isin(SALARY_UNITS)),  # still title-cased upstream, values unaffected by the bug
  
         # experience columns
-        "min_experience": Column(pa.Int64, nullable=True, checks=Check.ge(0)),
-        "max_experience": Column(pa.Int64, nullable=True, checks=Check.ge(0)),
+        "min_experience": Column(pd.Int64Dtype(), nullable=True, checks=Check.ge(0)),
+        "max_experience": Column(pd.Int64Dtype(), nullable=True, checks=Check.ge(0)),
  
         # location columns
         "city_name": Column(pa.String, nullable=True, checks=Check.isin(CITY_NAMES)),
