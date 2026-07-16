@@ -307,5 +307,5 @@ def load_to_postgres(
         engine.dispose()
 
 if __name__ == "__main__":
-    valid_df = run(recursive=True)
+    valid_df = run(recursive=False)
     load_to_postgres(valid_df)
