@@ -62,10 +62,10 @@ def load_platform_data(platforms: list, recursive: bool = True) -> dict:
 
 def filter_relevant_data(df: pd.DataFrame) -> pd.DataFrame:
     '''filter out processed, data-relevant rows where keyword is not null, only get columns in STG_COLS'''   
-    mask = (df['is_data_relevant'] is True) & (df['is_processed'] is True) & (~df['keyword'].isna())
+    mask = (df['is_data_relevant'] == True) & (df['is_processed'] == True) & (~df['keyword'].isna())
 
     if df.loc[0, 'platform'] == 'Facebook':
-        mask = mask & (df['is_job_relevant'] is True)
+        mask = mask & (df['is_job_relevant'] == True)
 
     return df[mask][~df['keyword'].isna()].reindex(columns=STG_COLS)
     # only get columns in STG_COLS, redundant columns (in original df) are dropped, extra columns in STG_COLS are defaulted to None
