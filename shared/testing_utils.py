@@ -1,7 +1,7 @@
 import pandas as pd
 import pandera as pa
 from pandera import Column, DataFrameSchema, Check
-from shared.log_utils import setup_testing_log
+from shared.log_utils import setup_process_log
 import os
 import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -19,7 +19,7 @@ from shared.config import (
     SKILL_CATEGORIES,
     PROFICIENCY_LEVELS,
 )
-log = setup_testing_log("testing")
+log = setup_process_log("uni_process")
 
 
 def check_list_elements(allowed_values):
@@ -81,7 +81,7 @@ STG_SCHEMA = DataFrameSchema(
         "city_name": Column(object, nullable=False,checks=Check(check_list_elements(CITY_NAMES), element_wise=True, error="city_name must be a list of valid city names")),
         
         # array columns will be casted later in dbt
-        "skills": Column(pa.String, nullable=False), 
+        "skills": Column(pa.Object, nullable=False), 
         "skill_category": Column(object, nullable=False,checks=Check(check_list_elements(SKILL_CATEGORIES), element_wise=True, error="skill_category must be a list of valid skill categories")),
 
         "proficiency_level": Column(object, nullable=False, checks=Check(check_list_elements(PROFICIENCY_LEVELS), element_wise=True, error="proficiency_level must be a list of valid proficiency levels")),
