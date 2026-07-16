@@ -614,10 +614,10 @@ enum_lists = {
     "education_level": education_level_enum,
     "work_type": work_type_enum,
     "salary_currency": salary_currency_enum,
-    "salary_unit": salary_unit_enum,
-    "city": city_name_enum,
+    "salary_unit_text": salary_unit_enum,
+    "city_name": city_name_enum,
     "skill_category": skill_category_enum,
-    "skill_proficiency": skill_proficiency_enum,
+    "proficiency_level": skill_proficiency_enum,
     "keyword": keyword_enum,
     "industry_category": industry_category_enum,
 }
@@ -641,7 +641,7 @@ enum_indexes = {
 }
 '''
 {
-    "city": {
+    "city_name": {
         "da nang": "Da Nang",
         "ho chi minh city": "Ho Chi Minh City",
     }
@@ -661,7 +661,7 @@ def _resolve_single_value(column, value):
     if normalized in enum_index:
         return enum_index[normalized]
 
-    if column == "city" and normalized in WARD_DISTRICT_TO_CITY:
+    if column == "city_name" and normalized in WARD_DISTRICT_TO_CITY:
         return WARD_DISTRICT_TO_CITY[normalized]
 
     # perform fuzzy matching
@@ -684,7 +684,7 @@ def enum_resolver(df):
         )
 
     for column in enum_lists:
-        if column == "city":
+        if column == "city_name":
             df[column] = df[column].apply(
                 lambda values: [
                     resolved # final value to be added in the list
@@ -700,7 +700,7 @@ def enum_resolver(df):
                 if resolved is not None:
                     result.append(resolved)
             '''
-        elif column in {"skill_category", "skill_proficiency"}:
+        elif column in {"skill_category", "proficiency_level"}:
             df[column] = df[column].apply(
                 lambda values: [_resolve_single_value(column, value) for value in values]
             )
