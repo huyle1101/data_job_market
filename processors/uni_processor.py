@@ -239,7 +239,7 @@ def clean_salary_and_experience(stg_df: pd.DataFrame) -> pd.DataFrame:
     return stg_df
 
 
-def run(recursive: bool) -> pd.DataFrame:
+def run(recursive: bool=False) -> pd.DataFrame:
     """Run the full silver -> staging union pipeline, validate, and return valid_df."""
 
     data = load_platform_data(PLATFORMS, recursive=recursive)
