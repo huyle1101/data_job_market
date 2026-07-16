@@ -9,6 +9,7 @@ from shared.log_utils import setup_process_log
 from shared.processor_utils import parse_date
 from shared.testing_utils import validate_stg, dump_rejected
 from shared.config import STG_COLS
+from shared.transform_utils import enum_resolver
 import numpy as np
 
 log = setup_process_log("uni_process")
@@ -239,6 +240,7 @@ def clean_salary_and_experience(stg_df: pd.DataFrame) -> pd.DataFrame:
 
 
 
+
 def run(recursive: bool) -> pd.DataFrame:
     """Run the full silver -> staging union pipeline, validate, and return valid_df."""
 
@@ -250,6 +252,7 @@ def run(recursive: bool) -> pd.DataFrame:
     stg_df = cast_column_types(stg_df)
     stg_df.rename(columns={'company_external_id': 'external_company_id'}, inplace=True)
     stg_df = clean_salary_and_experience(stg_df)
+    stg_df = enum_resolver(stg_df)
 
     # validate before loading to DB
     valid_df, rejected_df = validate_stg(stg_df)
