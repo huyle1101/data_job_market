@@ -9,9 +9,11 @@ from shared.log_utils import setup_process_log
 from shared.processor_utils import parse_date
 from shared.config import STG_COLS
 import numpy as np
-# from ydata_profiling import ProfileReport
 
 log = setup_process_log("uni_process")
+
+PLATFORMS = ["careerviet", "facebook", "itviec", "linkedin", "topcv", "vietnamworks"]
+
 
 def read_input(platform: str, recursive: bool = False) -> pd.DataFrame:
     input_dir = Path(f"f:/data_job_market_repo/data/silver/{platform}")
@@ -43,20 +45,19 @@ def read_input(platform: str, recursive: bool = False) -> pd.DataFrame:
 
     return df
 
-platforms = ["careerviet", "facebook", "itviec", "linkedin", "topcv", "vietnamworks"]
 
-for platform in platforms:
-    df = read_input(platform, recursive=True)
-    if not df.empty:
-        continue
-    globals()[platform] = df # turn platform string into a global var 
-    
-careerviet =  globals().get("careerviet", pd.DataFrame())
-facebook = globals().get("facebook", pd.DataFrame())
-itviec = globals().get("itviec", pd.DataFrame())
-linkedin = globals().get("linkedin", pd.DataFrame())
-topcv = globals().get("topcv", pd.DataFrame())
-vietnamworks = globals().get("vietnamworks", pd.DataFrame())
+def load_platform_data(platforms: list, recursive: bool = True) -> dict:
+    """Read raw input data for each platform into a dict of {platform: DataFrame}."""
+    data = {}
+    for platform in platforms:
+        df = read_input(platform, recursive=recursive)
+        if df.empty:
+            continue
+        data[platform] = df
+
+    # default any platform not set above to an empty DataFrame
+    return {platform: data.get(platform, pd.DataFrame()) for platform in platforms}
+
 
 def filter_relevant_data(df: pd.DataFrame) -> pd.DataFrame:
     '''filter out processed, data-relevant rows, only get columns in STG_COLS'''
@@ -67,6 +68,34 @@ def filter_relevant_data(df: pd.DataFrame) -> pd.DataFrame:
 
     return df[mask][~df['keyword'].isna()].reindex(columns=STG_COLS)
     # only get columns in STG_COLS, redundant columns (in original df) are dropped, extra columns in STG_COLS are defaulted to None
+
+
+def filter_all_platforms(data: dict) -> dict:
+    """Apply filter_relevant_data to every platform, plus the platform-specific
+    due_date_key parsing needed for facebook and linkedin."""
+    filtered = {platform: filter_relevant_data(df) for platform, df in data.items()}
+
+    filtered['facebook']['due_date_key'] = filtered['facebook']['due_date_key'].apply(lambda x: parse_date(x))
+    filtered['linkedin']['due_date_key'] = filtered['linkedin']['due_date_key'].apply(lambda x: parse_date(x))
+
+    return filtered
+
+
+def union_platforms(filtered: dict, platforms: list) -> pd.DataFrame:
+    """Union (concat) all platform DataFrames into a single staging DataFrame."""
+    return pd.concat([filtered[platform] for platform in platforms], ignore_index=True)
+
+
+def dedup_stg(stg_df: pd.DataFrame) -> pd.DataFrame:
+    """Dedup on composite key platform + external_id, keep first occurrence."""
+    rows_before_dedup = len(stg_df)
+    stg_df = stg_df.drop_duplicates(subset=['platform', 'external_id'], keep='first').reset_index(drop=True)
+    log.info(
+        f"Dedup [platform+external_id]: {rows_before_dedup} -> {len(stg_df)} "
+        f"(removed {rows_before_dedup - len(stg_df)})"
+    )
+    return stg_df
+
 
 def cast_column_types(df: pd.DataFrame) -> pd.DataFrame:
     '''cast all columns in STG_COLS to their appropriate types, used after merging'''
@@ -92,96 +121,105 @@ def cast_column_types(df: pd.DataFrame) -> pd.DataFrame:
             df[col] = df[col].astype('boolean')
         elif col in title_cols:
             df[col] = df[col].astype('string').str.title()
-        else: # array columns will be cast later
+        else:  # array columns will be cast later
             df[col] = df[col].astype('string')
 
     return df
 
-careerviet    = filter_relevant_data(careerviet)
-facebook      = filter_relevant_data(facebook)
-facebook['due_date_key'] = facebook['due_date_key'].apply(lambda x: parse_date(x))
-itviec        = filter_relevant_data(itviec)
-linkedin      = filter_relevant_data(linkedin)
-linkedin['due_date_key'] = linkedin['due_date_key'].apply(lambda x: parse_date(x))
-topcv         = filter_relevant_data(topcv)
-vietnamworks  = filter_relevant_data(vietnamworks)
-
-# union them all
-stg_df = pd.concat([
-    careerviet,
-    facebook,
-    itviec,
-    linkedin,
-    topcv,
-    vietnamworks,
-], ignore_index=True)
-
-# dedup on composite key platform + external_id, keep first occurrence
-rows_before_dedup = len(stg_df)
-stg_df = stg_df.drop_duplicates(subset=['platform', 'external_id'], keep='first').reset_index(drop=True)
-log.info(
-    f"Dedup [platform+external_id]: {rows_before_dedup} -> {len(stg_df)} "
-    f"(removed {rows_before_dedup - len(stg_df)})"
-)
-
-stg_df = cast_column_types(stg_df)
-
-stg_df.rename(columns={
-    'company_external_id':'external_company_id'
-}, inplace=True)
 
 def process_range_pair(df: pd.DataFrame, min_col: str, max_col: str) -> pd.DataFrame:
     """Process a min/max column pair (shared logic for salary, experience, etc.).
     If the pair is salary, additionally set is_salary_disclosed and salary_currency.
     """
-    
+
     # get the label for logging purposes
     label = min_col.replace('min_', '')
- 
+
     min_null = df[min_col].isna()
     max_null = df[max_col].isna()
     both_null = min_null & max_null
- 
+
     # shared logic: fix cases where min > max
-    
+
     # check for rows where min > max, and not both null
     invalid_range = (~min_null) & (~max_null) & (df[min_col] > df[max_col])
- 
+
     # if max is 0, set it to None
     zero_max = invalid_range & (df[max_col] == 0)
     df.loc[zero_max, max_col] = None
- 
+
     # if max is not 0, swap min and max
     swap_case = invalid_range & (df[max_col] > 0)
     df.loc[swap_case, [min_col, max_col]] = df.loc[swap_case, [max_col, min_col]].values
- 
+
     log.info(f"[{label}] both_null: {both_null.sum()}")
     log.info(f"[{label}] invalid_range (min>max): {invalid_range.sum()}")
     log.info(f"[{label}] zero_max fixed (set None): {zero_max.sum()}")
     log.info(f"[{label}] swapped min/max: {swap_case.sum()}")
- 
+
     if min_col == 'min_salary':
         df.loc[both_null, 'is_salary_disclosed'] = False
         df.loc[both_null, 'salary_currency'] = None
         df.loc[~both_null, 'is_salary_disclosed'] = True
- 
+
     return df
 
-# treat 0 as "undefined" -> convert to None for min/max_salary (applied across all platforms)
-zero_min_salary = stg_df['min_salary'] == 0
-zero_max_salary = stg_df['max_salary'] == 0
-stg_df.loc[zero_min_salary, 'min_salary'] = pd.NA
-stg_df.loc[zero_max_salary, 'max_salary'] = pd.NA
-log.info(
-    f"Zero-as-None: min_salary {zero_min_salary.sum()} rows set to None, "
-    f"max_salary {zero_max_salary.sum()} rows set to None"
-)
 
-# clean salary_currency: keep only VND/USD, any other value (e.g. 'LTT', 'LCT', '0') -> None
-valid_currencies = {'VND', 'USD'}
-invalid_currency = ~stg_df['salary_currency'].isin(valid_currencies) & stg_df['salary_currency'].notna()
-log.info(f"Invalid salary_currency values set to None: {invalid_currency.sum()} rows")
-stg_df.loc[invalid_currency, 'salary_currency'] = pd.NA
+def clean_salary_and_experience(stg_df: pd.DataFrame) -> pd.DataFrame:
+    """Treat 0 as 'undefined' for salary, drop invalid currencies, then fix
+    min/max ordering for both salary and experience."""
 
-stg_df = process_range_pair(stg_df, 'min_salary', 'max_salary')
-stg_df = process_range_pair(stg_df, 'min_experience', 'max_experience')
+    # treat 0 as "undefined" -> convert to None for min/max_salary (applied across all platforms)
+    zero_min_salary = stg_df['min_salary'] == 0
+    zero_max_salary = stg_df['max_salary'] == 0
+    stg_df.loc[zero_min_salary, 'min_salary'] = pd.NA
+    stg_df.loc[zero_max_salary, 'max_salary'] = pd.NA
+    log.info(
+        f"Zero-as-None: min_salary {zero_min_salary.sum()} rows set to None, "
+        f"max_salary {zero_max_salary.sum()} rows set to None"
+    )
+
+    # clean salary_currency: keep only VND/USD, any other value (e.g. 'LTT', 'LCT', '0') -> None
+    valid_currencies = {'VND', 'USD'}
+    invalid_currency = ~stg_df['salary_currency'].isin(valid_currencies) & stg_df['salary_currency'].notna()
+    log.info(f"Invalid salary_currency values set to None: {invalid_currency.sum()} rows")
+    stg_df.loc[invalid_currency, 'salary_currency'] = pd.NA
+
+    stg_df = process_range_pair(stg_df, 'min_salary', 'max_salary')
+    stg_df = process_range_pair(stg_df, 'min_experience', 'max_experience')
+
+    return stg_df
+
+
+
+def run(recursive: bool) -> pd.DataFrame:
+    """Run the full silver -> staging union pipeline and return stg_df."""
+
+    # 1. load raw data per platform
+    data = load_platform_data(PLATFORMS, recursive=recursive)
+
+    # 2. filter to relevant rows / STG_COLS, per platform
+    filtered = filter_all_platforms(data)
+
+    # 3. union all platforms
+    stg_df = union_platforms(filtered, PLATFORMS)
+
+    # 4. dedup on platform + external_id
+    stg_df = dedup_stg(stg_df)
+
+    # 5. cast column types
+    stg_df = cast_column_types(stg_df)
+
+    # 6. rename columns
+    stg_df.rename(columns={
+        'company_external_id': 'external_company_id'
+    }, inplace=True)
+
+    # 7. clean salary / experience ranges
+    stg_df = clean_salary_and_experience(stg_df)
+
+    return stg_df
+
+
+if __name__ == "__main__":
+    stg_df = run(recursive=True)
