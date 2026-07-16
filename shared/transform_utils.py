@@ -626,6 +626,7 @@ fallbacks = {
     "keyword": "Others",
     "industry_category": "Uncategorized / Others",
     "skill_category": "Uncategorized / Others",
+    "proficiency_level": "Not Mentioned",
 }
 
 # normalize string to lowercase
