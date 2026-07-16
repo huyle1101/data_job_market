@@ -79,10 +79,8 @@ STG_SCHEMA = DataFrameSchema(
         "scraped_at": Column(pa.String, nullable=False),  # dbml target is [not null]; kept as string upstream, not yet cast to datetime
         "extracted_at": Column(pa.DateTime, nullable=False),  # dbml target is [not null]; relax here until source completeness confirmed
     },
+    # cross-column checks
     checks=[
-        # cross-column checks: min <= max should already be enforced upstream by
-        # process_range_pair(), but re-check here as a safety net in case that
-        # logic changes or a row slips through
         Check(
             lambda df: (df["min_salary"] <= df["max_salary"]).where(
                 df["min_salary"].notna() & df["max_salary"].notna(), True
@@ -106,42 +104,64 @@ STG_SCHEMA = DataFrameSchema(
 
 def validate_stg(stg_df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Validate stg_df against STG_SCHEMA.
-
+ 
     Returns:
         valid_df:    rows that passed all checks, ready to load to staging DB
         rejected_df: rows that failed at least one check, with an extra
                      'validation_error' column describing why (for debugging)
     """
     try:
-        # lazy=True -> collect ALL schema errors in one pass instead of stopping at the first failure
+        # lazy=True -> collect ALL schema errors in one pass instead of
+        # stopping at the first failure
         STG_SCHEMA.validate(stg_df, lazy=True)
-        log.info(f"Validation passed: all {len(stg_df)} rows OK")
+        log.info(f"Validation passed: all {len(stg_df)} rows conform to STG_SCHEMA")
         return stg_df, pd.DataFrame(columns=stg_df.columns.tolist() + ["validation_error"])
-
+ 
     except pa.errors.SchemaErrors as err:
-        # TODO: build rejected_df from err.failure_cases
-        # err.failure_cases has columns: schema_context, column, check, check_number,
-        # failure_case, index
-        # Typical approach:
-        #   1. get the set of failing row indices from err.failure_cases["index"]
-        #   2. rejected_df = stg_df.loc[failing_indices].copy()
-        #   3. attach a human-readable 'validation_error' summary per row
-        #      (e.g. groupby index on err.failure_cases, join column+check+failure_case)
-        #   4. valid_df = stg_df.drop(index=failing_indices)
-
-        failing_indices = err.failure_cases["index"].dropna().unique().tolist()
-
-        rejected_df = stg_df.loc[stg_df.index.isin(failing_indices)].copy()
-        valid_df = stg_df.loc[~stg_df.index.isin(failing_indices)].copy()
-
-        # TODO: replace this placeholder with a proper per-row error summary
-        rejected_df["validation_error"] = "see err.failure_cases for details"
-
+        failure_cases = err.failure_cases
+        # failure_cases columns: schema_context, column, check, check_number,failure_case, index
+        '''
+        schema_context     column            check                          failure_case  index
+        Column             salary_currency   isin(['VND', 'USD'])           EUR           2
+        Column             min_salary        greater_than_or_equal_to(0)    -100          4
+        DataFrameSchema    debug_notes       column_in_schema               debug_notes   NaN
+        
+        '''
+        
+ 
+        row_level = failure_cases[failure_cases["index"].notna()].copy()
+        df_level = failure_cases[failure_cases["index"].isna()]
+ 
+        # if there is df_level error, log these separately -- they usually indicate a schema-vs-data
+        if not df_level.empty:
+            for _, r in df_level.iterrows(): # iterrows() returns (index, row) tuples, but index is NaN for df-level errors so we ignore it
+                log.warning(
+                    f"Dataframe-level validation issue: column={r['column']} "
+                    f"check={r['check']} failure_case={r['failure_case']}"
+                )
+ 
+        # deal with row level errors
+        failed_indices = row_level["index"].unique().tolist()
+ 
+        rejected_df = stg_df.loc[stg_df.index.isin(failed_indices)].copy()
+        valid_df = stg_df.loc[~stg_df.index.isin(failed_indices)].copy()
+ 
+        # build error log column
+        row_level["failure_text"] = row_level.apply(
+            lambda r: f"column={r['column']} check={r['check']} got={r['failure_case']}",
+            axis=1,
+        )
+        
+        # group by index to combine multiple failures for the same row into a single string
+        error_summary = row_level.groupby("index")["failure_text"].apply(" | ".join)
+ 
+        rejected_df["validation_error"] = rejected_df.index.map(error_summary)
+ 
         log.warning(
             f"Validation failed for {len(rejected_df)}/{len(stg_df)} rows "
-            f"({len(err.failure_cases)} individual check failures)"
+            f"({len(failure_cases)} individual check failures)"
         )
-
+ 
         return valid_df, rejected_df
 
 
