@@ -50,7 +50,7 @@ STG_SCHEMA = DataFrameSchema(
         # salary columns
         "min_salary": Column(pa.Int64, nullable=True, checks=Check.ge(0)),
         "max_salary": Column(pa.Int64, nullable=True, checks=Check.ge(0)),
-        "is_salary_disclosed": Column(pa.Boolean, nullable=False),
+        "is_salary_disclosed": Column(pa.Bool, nullable=False),
         "salary_currency": Column(pa.String, nullable=True, checks=Check.isin(SALARY_CURRENCIES)),
         "salary_unit_text": Column(pa.String, nullable=True, checks=Check.isin(SALARY_UNITS)),  # still title-cased upstream, values unaffected by the bug
  
