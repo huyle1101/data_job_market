@@ -115,7 +115,7 @@ def validate_stg(stg_df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
         # stopping at the first failure
         STG_SCHEMA.validate(stg_df, lazy=True)
         log.info(f"Validation passed: all {len(stg_df)} rows conform to STG_SCHEMA")
-        return stg_df, pd.DataFrame(columns=stg_df.columns.tolist() + ["validation_error"])
+        return stg_df, pd.DataFrame(columns=stg_df.columns.tolist() + ["testing_error"])
  
     except pa.errors.SchemaErrors as err:
         failure_cases = err.failure_cases
@@ -155,7 +155,7 @@ def validate_stg(stg_df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
         # group by index to combine multiple failures for the same row into a single string
         error_summary = row_level.groupby("index")["failure_text"].apply(" | ".join)
  
-        rejected_df["validation_error"] = rejected_df.index.map(error_summary)
+        rejected_df["testing_error"] = rejected_df.index.map(error_summary)
  
         log.warning(
             f"Validation failed for {len(rejected_df)}/{len(stg_df)} rows "
