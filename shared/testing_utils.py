@@ -19,7 +19,7 @@ from shared.config import (
     SKILL_CATEGORIES,
     PROFICIENCY_LEVELS,
 )
-log = setup_process_log("uni_process")
+log = setup_process_log("uni_processor")
 
 
 def check_list_elements(allowed_values):
