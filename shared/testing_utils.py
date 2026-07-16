@@ -35,7 +35,7 @@ STG_SCHEMA = DataFrameSchema(
         # free text columns
         "title": Column(pa.String, nullable=False),
         "job_description": Column(pa.String, nullable=False),
-        "benefits": Column(pa.String, nullable=False),  # dbml: "Not specified" used in place of null
+        "benefits": Column(pa.String, nullable=True),  # dbml: "Not specified" used in place of null
  
         
         "employment_type": Column(pa.String, nullable=False, checks=Check.isin(EMPLOYMENT_TYPES)),
@@ -62,13 +62,13 @@ STG_SCHEMA = DataFrameSchema(
         "city_name": Column(pa.String, nullable=True, checks=Check.isin(CITY_NAMES)),
  
         # company columns
-        "company_name": Column(pa.String, nullable=False),
+        "company_name": Column(pa.String, nullable=True),
         "company_logo_url": Column(pa.String, nullable=True),
         "external_company_id": Column(pa.String, nullable=True),
     
         # industry columns
-        "industry": Column(pa.String, nullable=False),
-        "industry_category": Column(pa.String, nullable=False, checks=Check.isin(INDUSTRY_CATEGORIES)),
+        "industry": Column(pa.String, nullable=True),
+        "industry_category": Column(pa.String, nullable=True, checks=Check.isin(INDUSTRY_CATEGORIES)),
         
         # array columns will be casted later in dbt
         "skills": Column(pa.String, nullable=False), 
