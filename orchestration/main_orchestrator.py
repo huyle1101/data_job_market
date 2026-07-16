@@ -19,6 +19,7 @@ from kaggle_orchestrator import (
     pull_output_task,
 )
 from finalize import run as run_finalize
+from processors.uni_processor import run as run_uni_processor, load_to_postgres
 
 log = setup_orchestration_log()
 
@@ -229,6 +230,21 @@ def run_finalize_task() -> dict:
         log.error(f"Finalize failed. Error: {e}")
         return {"stage": "finalize", "status": "failed", "error": str(e)}
 
+@task(
+    name="Run staging load (uni_processor -> Postgres)",
+    retries=0,
+)
+def run_staging_task() -> dict:
+    log.info("Starting staging union + load to Postgres")
+    try:
+        valid_df = run_uni_processor(recursive=False)
+        load_to_postgres(valid_df)
+        return {"stage": "staging", "status": "success", "rows_loaded": len(valid_df)}
+    except Exception as e:
+        log.error(f"Staging task failed. Error: {e}")
+        return {"stage": "staging", "status": "failed", "error": str(e)}
+
+
 
 @flow(
     name="data-job-market-main-orchestrator",
@@ -368,6 +384,9 @@ def main_orchestrator() -> list[dict]:
         
     finalize_result = run_finalize_task.submit().result()
     log.info(f"Finalize's explicit result: {finalize_result}")
+    
+    staging_result = run_staging_task.submit().result()
+    log.info(f"Staging's explicit result: {staging_result}")
 
     # for result in results:
     #     log.info(result)
