@@ -1,51 +1,79 @@
-"""
-shared/testing_utils.py
-
-Validation layer for stg_df before it gets loaded into the staging table.
-Built on pandera (DataFrame-level, vectorized validation).
-
-Usage (from uni_processor.py or similar):
-
-    from shared.testing_utils import validate_stg
-
-    valid_df, rejected_df = validate_stg(stg_df)
-    # -> load valid_df to DB
-    # -> dump rejected_df to data/staging/_rejected/ for debugging
-"""
-
 import pandas as pd
 import pandera as pa
 from pandera import Column, DataFrameSchema, Check
 from shared.log_utils import setup_testing_log
-# from shared.config import STG_COLS  # not used directly here, but keep schema in sync with it
-
+import os
+import sys
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from shared.config import (
+    PLATFORM_NAMES,
+    KEYWORDS,
+    EMPLOYMENT_TYPES,
+    SENIORITY_LEVELS,
+    EDUCATION_LEVELS,
+    WORK_TYPES,
+    SALARY_CURRENCIES,
+    SALARY_UNITS,
+    CITY_NAMES,
+    INDUSTRY_CATEGORIES,
+    SKILL_CATEGORIES,
+    PROFICIENCY_LEVELS,
+)
 log = setup_testing_log("testing")
 
-
-# --------------------------------------------------------------------------
-# Schema definition
-# --------------------------------------------------------------------------
-# TODO: fill in one Column(...) entry per column in STG_COLS.
-# Group them the same way cast_column_types() does, so the two stay in sync:
-#   - int_cols        -> pa.Int64 (nullable)
-#   - datetime_cols    -> pa.DateTime (nullable)
-#   - bool_cols        -> pa.Boolean (nullable)
-#   - title_cols       -> pa.String, maybe Check.isin([...]) for allowed values
-#   - everything else  -> pa.String (nullable) unless it's an array column
-#
-# Example column definitions (replace with the real ones):
-#
-# "min_salary": Column(pa.Int64, nullable=True, checks=Check.ge(0)),
-# "max_salary": Column(pa.Int64, nullable=True, checks=Check.ge(0)),
-# "salary_currency": Column(pa.String, nullable=True, checks=Check.isin(["VND", "USD"])),
-# "platform": Column(pa.String, nullable=False),
-# "external_id": Column(pa.String, nullable=False),
-# "extracted_at": Column(pa.DateTime, nullable=True),
-# "is_salary_disclosed": Column(pa.Boolean, nullable=True),
+# schema definition
 
 STG_SCHEMA = DataFrameSchema(
     columns={
-        # TODO: add real column checks here
+        "platform": Column(pa.String, nullable=False),  # TODO: Check.isin([...]) with the known platform names
+        "keyword": Column(pa.String, nullable=True),
+        "external_id": Column(pa.String, nullable=False),  # used in dedup key, should never be null
+        "job_url": Column(pa.String, nullable=True),  # TODO: Check.str_startswith("http") if always a URL
+ 
+        "title": Column(pa.String, nullable=False),
+        "job_description": Column(pa.String, nullable=False),
+        "benefits": Column(pa.String, nullable=False),
+ 
+        # --- categorical / title-cased (title_cols in cast_column_types) ---
+        "employment_type": Column(pa.String, nullable=True),  # TODO: Check.isin([...])
+        "seniority_level": Column(pa.String, nullable=True),  # TODO: Check.isin([...])
+        "education_level": Column(pa.String, nullable=True),  # TODO: Check.isin([...])
+        "work_type": Column(pa.String, nullable=True),  # TODO: Check.isin([...])
+ 
+        # --- date keys (kept as string upstream, not cast to datetime) ---
+        "posted_date_key": Column(pa.String, nullable=True),  # TODO: Check.str_matches(r"^\d{8}$") if format is YYYYMMDD
+        "due_date_key": Column(pa.String, nullable=True),  # TODO: same format check as posted_date_key
+ 
+        # --- salary ---
+        "min_salary": Column(pa.Int64, nullable=True, checks=Check.ge(0)),
+        "max_salary": Column(pa.Int64, nullable=True, checks=Check.ge(0)),
+        "is_salary_disclosed": Column(pa.Boolean, nullable=True),
+        "salary_currency": Column(pa.String, nullable=True, checks=Check.isin(["VND", "USD"])),
+        "salary_unit_text": Column(pa.String, nullable=True),  # TODO: Check.isin([...]) e.g. Month/Year/Hour
+ 
+        "min_experience": Column(pa.Int64, nullable=True, checks=Check.ge(0)),
+        "max_experience": Column(pa.Int64, nullable=True, checks=Check.ge(0)),
+ 
+        # --- location ---
+        "city_name": Column(pa.String, nullable=True),  # TODO: Check.isin([...]) if a fixed list of cities is expected
+ 
+        # --- company ---
+        "company_name": Column(pa.String, nullable=True),
+        "company_logo_url": Column(pa.String, nullable=True),
+        "external_company_id": Column(pa.String, nullable=True),  # TODO: confirm if this should be nullable=False
+ 
+        # --- industry / skills (currently plain strings; may hold JSON-encoded
+        # arrays depending on the source -- see note in cast_column_types about
+        # "array columns will be cast later") ---
+        "industry": Column(pa.String, nullable=True),
+        "industry_category": Column(pa.String, nullable=True),
+        "skills": Column(pa.String, nullable=True),  # TODO: revisit once array columns are actually parsed
+        "skill_category": Column(pa.String, nullable=True),  # TODO: same as above
+        "proficiency_level": Column(pa.String, nullable=True),  # TODO: Check.isin([...])
+ 
+        # --- timestamps ---
+        "scraped_at": Column(pa.String, nullable=True),  # kept as string upstream, not cast to datetime
+        "extracted_at": Column(pa.DateTime, nullable=True),
     },
     checks=[
         # TODO: add any cross-column / dataframe-level checks here, e.g.
@@ -53,8 +81,8 @@ STG_SCHEMA = DataFrameSchema(
         #     df["min_salary"].notna() & df["max_salary"].notna(), True
         # ), error="min_salary must be <= max_salary"),
     ],
-    coerce=False,  #  already cast types in cast_column_types(), so don't silently coerce here
-    strict=True,  # TODO: set to True once schema covers all STG_COLS, to catch unexpected columns
+    coerce=False,  # we already cast types in cast_column_types(), so don't silently coerce here
+    strict=True,  # catches unexpected/renamed columns that aren't declared above
 )
 
 
