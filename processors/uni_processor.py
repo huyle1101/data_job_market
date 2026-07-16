@@ -12,7 +12,7 @@ from shared.config import STG_COLS
 from shared.transform_utils import enum_resolver
 import numpy as np
 
-log = setup_process_log("uni_process")
+log = setup_process_log("uni_procesor")
 
 PLATFORMS = ["careerviet", "facebook", "itviec", "linkedin", "topcv", "vietnamworks"]
 
@@ -239,8 +239,6 @@ def clean_salary_and_experience(stg_df: pd.DataFrame) -> pd.DataFrame:
     return stg_df
 
 
-
-
 def run(recursive: bool) -> pd.DataFrame:
     """Run the full silver -> staging union pipeline, validate, and return valid_df."""
 
@@ -263,6 +261,51 @@ def run(recursive: bool) -> pd.DataFrame:
 
     return valid_df
 
+def load_to_postgres(
+    df: pd.DataFrame,
+    table_name: str = "stg_jobs",
+    schema: str = "staging",
+    if_exists: str = "append",
+) -> None:
+    '''Load valid_df to staging table in Postgres'''
+    from sqlalchemy import create_engine
+    from urllib.parse import quote_plus
+
+    pg_host = os.getenv("PG_HOST")
+    pg_port = os.getenv("PG_PORT")
+    pg_db = os.getenv("DB_NAME")
+    pg_user = os.getenv("DB_USER")
+    pg_password = os.getenv("DB_PASSWORD")
+
+    # use encode to handle special characters in password
+    pg_password_enc = quote_plus(pg_password)
+
+    conn_str = f"postgresql+psycopg2://{pg_user}:{pg_password_enc}@{pg_host}:{pg_port}/{pg_db}"
+
+    if df.empty:
+        log.warning(f"[load_to_postgres] Empty DataFrame, load failed: {schema}.{table_name}")
+        return
+
+    engine = create_engine(conn_str)
+
+    try:
+        with engine.begin() as conn:
+            df.to_sql(
+                table_name,
+                con=conn,
+                schema=schema,
+                if_exists=if_exists,
+                index=False,
+                method="multi",
+                chunksize=1000,
+            )
+        log.info(f"[load_to_postgres] Loaded {len(df)} rows into {schema}.{table_name}")
+    except Exception as e:
+        log.error(f"[load_to_postgres] Failed to load data into {schema}.{table_name}: {e}")
+        raise
+    finally:
+        engine.dispose()
 
 if __name__ == "__main__":
-    stg_df = run(recursive=True)
+    valid_df = run(recursive=True)
+    load_to_postgres(valid_df)
