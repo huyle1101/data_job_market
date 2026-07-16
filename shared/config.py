@@ -93,8 +93,8 @@ KEYWORDS = [
     "Data Architect", "Data Science", "Machine Learning", "MLOps", "AI Specialist", "Others"
 ]
  
-EMPLOYMENT_TYPES = ["Full-time", "Part-time", "Contract", "Internship", "Freelance"]
-SENIORITY_LEVELS = ["Intern", "Junior", "Mid Level", "Senior", "Manager"]
+EMPLOYMENT_TYPES = ["Full-time", "Part-time", "Contract", "Internship", "Freelance"] 
+SENIORITY_LEVELS = ["Intern", "Junior", "Mid Level", "Senior", "Manager"] 
 EDUCATION_LEVELS = [
     "High School", "Associate Degree", "Bachelor's Degree",
     "Master's Degree", "Doctorate", "Not Required",
@@ -110,7 +110,7 @@ CITY_NAMES = [
     "Thai Nguyen", "Phu Tho", "Bac Ninh", "Hung Yen", "Hai Phong", "Ninh Binh",
     "Quang Tri", "Da Nang", "Quang Ngai", "Gia Lai", "Khanh Hoa", "Lam Dong",
     "Dak Lak", "Ho Chi Minh City", "Dong Nai", "Tay Ninh", "Can Tho", "Vinh Long",
-    "Dong Thap", "Ca Mau", "An Giang",
+    "Dong Thap", "Ca Mau", "An Giang", 
 ]
  
 INDUSTRY_CATEGORIES = [
