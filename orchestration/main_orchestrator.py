@@ -244,54 +244,54 @@ def main_orchestrator() -> list[dict]:
     log.info(f"Scripts dir: {CRAWL_SCRIPT_DIR}")
     log.info(f"Max parallel scripts: {MAX_PARALLEL_SCRIPTS}")
 
-    # crawl_futures = {}
+    crawl_futures = {}
 
-    # for crawl_script_name in CRAWL_SCRIPTS:
-    #     log.info(f"Submitting: {crawl_script_name}")
-    #     crawl_futures[crawl_script_name] = run_crawler_scripts.submit(crawl_script_name) # .submit to run multiple scripts in parrallel
+    for crawl_script_name in CRAWL_SCRIPTS:
+        log.info(f"Submitting: {crawl_script_name}")
+        crawl_futures[crawl_script_name] = run_crawler_scripts.submit(crawl_script_name) # .submit to run multiple scripts in parrallel
 
-    # '''
-    # example of crawl_futures:
-    # {
-    # "careerviet_nodriver.py": <PrefectFuture at 0x1a2b3c, state=Running>,
-    # "facebook_nodriver.py": <PrefectFuture at 0x4d5e6f, state=Running>,
-    # "itviec_nodriver.py": <PrefectFuture at 0x7g8h9i, state=Running>,
-    # "topcv_nodriver.py": <PrefectFuture at 0x1j2k3l, state=Running>,
-    # "vietnamworks_api.py": <PrefectFuture at 0x9m8n7p, state=Running>
-    # }
-    # '''
+    '''
+    example of crawl_futures:
+    {
+    "careerviet_nodriver.py": <PrefectFuture at 0x1a2b3c, state=Running>,
+    "facebook_nodriver.py": <PrefectFuture at 0x4d5e6f, state=Running>,
+    "itviec_nodriver.py": <PrefectFuture at 0x7g8h9i, state=Running>,
+    "topcv_nodriver.py": <PrefectFuture at 0x1j2k3l, state=Running>,
+    "vietnamworks_api.py": <PrefectFuture at 0x9m8n7p, state=Running>
+    }
+    '''
     
     
-    # crawl_results = [] # stores returned dict in run_crawler_scripts
+    crawl_results = [] # stores returned dict in run_crawler_scripts
 
-    # for crawl_script_name, future in crawl_futures.items(): # future stores the running state of a sub-process
-    #     try:
-    #         result = future.result() # future.result() gets the returned dict in run_crawler_scripts once it finishes running
-    #         # .result() could throw an error from the associated task so this should be wrapped in a try-except block
-    #         crawl_results.append(result)
+    for crawl_script_name, future in crawl_futures.items(): # future stores the running state of a sub-process
+        try:
+            result = future.result() # future.result() gets the returned dict in run_crawler_scripts once it finishes running
+            # .result() could throw an error from the associated task so this should be wrapped in a try-except block
+            crawl_results.append(result)
 
-    #     except Exception as e:
-    #         log.error(f"Script failed: {crawl_script_name}. Error: {e}")
+        except Exception as e:
+            log.error(f"Script failed: {crawl_script_name}. Error: {e}")
 
-    #         crawl_results.append(
-    #             {
-    #                 "script": crawl_script_name,
-    #                 "status": "failed",
-    #                 "error": str(e),
-    #             }
-    #         )
+            crawl_results.append(
+                {
+                    "script": crawl_script_name,
+                    "status": "failed",
+                    "error": str(e),
+                }
+            )
 
-    # crawl_success_count = sum(1 for r in crawl_results if r["status"] == "success")
-    # crawl_failed_count = sum(1 for r in crawl_results if r["status"] == "failed")
-    # crawl_timeout_count = sum(1 for r in crawl_results if r["status"] == "timeout")
+    crawl_success_count = sum(1 for r in crawl_results if r["status"] == "success")
+    crawl_failed_count = sum(1 for r in crawl_results if r["status"] == "failed")
+    crawl_timeout_count = sum(1 for r in crawl_results if r["status"] == "timeout")
 
-    # log.info(
-    #     f"Crawling finished"
-    #     f". Success: {crawl_success_count}, Failed: {crawl_failed_count}, Timeout: {crawl_timeout_count}"
-    # )
+    log.info(
+        f"Crawling finished"
+        f". Success: {crawl_success_count}, Failed: {crawl_failed_count}, Timeout: {crawl_timeout_count}"
+    )
     
-    # for result in crawl_results:
-    #     log.info(f"Crawling's explicit result: {result}")
+    for result in crawl_results:
+        log.info(f"Crawling's explicit result: {result}")
     
     process_futures = {}
 
