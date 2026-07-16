@@ -8,7 +8,13 @@ import numpy as np
 
 _logger = logging.getLogger(__name__)
 shared_dir = Path(__file__).resolve().parent
-from shared.config import STG_COLS as stg_cols
+from shared.config import (
+    STG_COLS as stg_cols,
+    CITY_NAMES as city_name_enum,
+    INDUSTRY_CATEGORIES as industry_category_enum,
+    SKILL_CATEGORIES as skill_category_enum,
+    PROFICIENCY_LEVELS as skill_proficiency_enum,
+)
 
 # helper cols are always present in df but never sent to the model
 helper_cols = ["is_job_relevant", "is_data_relevant", "is_processed", "error_log", "extracted_at"]
@@ -253,43 +259,6 @@ def build_relevance_prompt(profiles: list[dict], check_job_relevance: bool) -> s
         .replace("{job_relevance_rules}", job_relevance_rules)
         .replace("{profiles}", profile_blocks)
     )
-
-
-skill_category_enum = [
-    "Programming Language", "Database & Storage", "Data Integration & Orchestration",
-    "BI And Visualization", "Data Storytelling", "Machine Learning, AI & Data Science",
-    "Mathematics & Statistics", "Software Engineering Principles", "Cloud Platform",
-    "DevOps & SysAdmin", "Data Governance & Management", "Domain Knowledge",
-    "Soft Skill", "Foreign Language", "Uncategorized / Others",
-]
-
-industry_category_enum = [
-    "Information Technology & Telecommunications",
-    "Finance & Banking",
-    "Retail & Consumer Goods",
-    "Healthcare & Life Sciences",
-    "Manufacturing & Production",
-    "Logistics & Supply Chain",
-    "Education & Training",
-    "Real Estate & Construction",
-    "Media, Entertainment & Marketing",
-    "Business Services & Consulting",
-    "Energy, Resources & Utilities",
-    "Hospitality, Travel & Tourism",
-]
-
-city_name_enum = [
-    "Hanoi", "Hue", "Lai Chau", "Dien Bien", "Son La", "Lang Son", "Quang Ninh",
-    "Thanh Hoa", "Nghe An", "Ha Tinh", "Cao Bang", "Tuyen Quang", "Lao Cai",
-    "Thai Nguyen", "Phu Tho", "Bac Ninh", "Hung Yen", "Hai Phong", "Ninh Binh",
-    "Quang Tri", "Da Nang", "Quang Ngai", "Gia Lai", "Khanh Hoa", "Lam Dong",
-    "Dak Lak", "Ho Chi Minh City", "Dong Nai", "Tay Ninh", "Can Tho", "Vinh Long",
-    "Dong Thap", "Ca Mau", "An Giang",
-]
-
-
-skill_proficiency_enum = ["Basic", "Intermediate", "Advanced", "Expert", "Nice to have", "Not Mentioned"]
-
 
 def build_extract_prompt(profiles: list[dict], llm_fields: list[str],
                           skills_canonical_names: list[str],
