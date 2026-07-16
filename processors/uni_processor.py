@@ -118,7 +118,15 @@ def handle_array_column(df: pd.DataFrame) -> pd.DataFrame:
         if pd.isna(value):
             return []
 
-        values = re.findall(r"""['"]([^'"]+)['"]""", str(value))
+        # 
+        values = re.findall(r"['\"]([^'\"]+)['\"]", str(value))
+        '''
+        Open + close: ['\"] -> contains ' or " with [] means match any of the characters in the brackets (not the brackets themselves)
+        
+        What we actually want to get: [^'\"]+ -> one or more characters that are not ' or " (the ^ means negation inside the brackets)
+        
+        '''
+        
         return values or [str(value)]
 
     for col in array_cols:
@@ -140,6 +148,12 @@ def cast_column_types(df: pd.DataFrame) -> pd.DataFrame:
     datetime_cols = {'extracted_at'}
     bool_cols = {'is_salary_disclosed', 'is_data_relevant', 'is_job_relevant', 'is_processed'}
     title_cols = {'seniority_level', 'salary_unit_text'}
+    array_cols = {
+        "city_name",
+        "skills",
+        "skill_category",
+        "proficiency_level",
+    }
 
     for col in STG_COLS:
         if col not in df.columns:
@@ -152,6 +166,8 @@ def cast_column_types(df: pd.DataFrame) -> pd.DataFrame:
             df[col] = df[col].astype('boolean')
         elif col in title_cols:
             df[col] = df[col].astype('string').str.title()
+        elif col in array_cols:
+            continue
         else:  # array columns will be cast later
             df[col] = df[col].astype('string')
 
@@ -230,6 +246,7 @@ def run(recursive: bool) -> pd.DataFrame:
     filtered = filter_all_platforms(data)
     stg_df = union_platforms(filtered, PLATFORMS)
     stg_df = dedup_stg(stg_df)
+    stg_df = handle_array_column(stg_df)
     stg_df = cast_column_types(stg_df)
     stg_df.rename(columns={'company_external_id': 'external_company_id'}, inplace=True)
     stg_df = clean_salary_and_experience(stg_df)
