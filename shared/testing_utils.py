@@ -25,70 +25,84 @@ log = setup_testing_log("testing")
 
 STG_SCHEMA = DataFrameSchema(
     columns={
-        "platform": Column(pa.String, nullable=False),  # TODO: Check.isin([...]) with the known platform names
-        "keyword": Column(pa.String, nullable=True),
-        "external_id": Column(pa.String, nullable=False),  # used in dedup key, should never be null
-        "job_url": Column(pa.String, nullable=True),  # TODO: Check.str_startswith("http") if always a URL
+        
+        # indentifier columns
+        "platform": Column(pa.String, nullable=False, checks=Check.isin(PLATFORM_NAMES)),
+        "keyword": Column(pa.String, nullable=False, checks=Check.isin(KEYWORDS)),
+        "external_id": Column(pa.String, nullable=False),
+        "job_url": Column(pa.String, nullable=False),
  
+        # free text columns
         "title": Column(pa.String, nullable=False),
         "job_description": Column(pa.String, nullable=False),
-        "benefits": Column(pa.String, nullable=False),
+        "benefits": Column(pa.String, nullable=False),  # dbml: "Not specified" used in place of null
  
-        # --- categorical / title-cased (title_cols in cast_column_types) ---
-        "employment_type": Column(pa.String, nullable=True),  # TODO: Check.isin([...])
-        "seniority_level": Column(pa.String, nullable=True),  # TODO: Check.isin([...])
-        "education_level": Column(pa.String, nullable=True),  # TODO: Check.isin([...])
-        "work_type": Column(pa.String, nullable=True),  # TODO: Check.isin([...])
+        
+        "employment_type": Column(pa.String, nullable=False, checks=Check.isin(EMPLOYMENT_TYPES)),
+        "seniority_level": Column(pa.String, nullable=False, checks=Check.isin(SENIORITY_LEVELS)),
+        "education_level": Column(pa.String, nullable=False, checks=Check.isin(EDUCATION_LEVELS)),
+        "work_type": Column(pa.String, nullable=False, checks=Check.isin(WORK_TYPES)),
  
-        # --- date keys (kept as string upstream, not cast to datetime) ---
-        "posted_date_key": Column(pa.String, nullable=True),  # TODO: Check.str_matches(r"^\d{8}$") if format is YYYYMMDD
-        "due_date_key": Column(pa.String, nullable=True),  # TODO: same format check as posted_date_key
+        # date key columns (YYYYMMDD)
+        "posted_date_key": Column(pa.String, nullable=False, checks=Check.str_matches(r"^\d{8}$")),
+        "due_date_key": Column(pa.String, nullable=True, checks=Check.str_matches(r"^\d{8}$")),
  
-        # --- salary ---
+        # salary columns
         "min_salary": Column(pa.Int64, nullable=True, checks=Check.ge(0)),
         "max_salary": Column(pa.Int64, nullable=True, checks=Check.ge(0)),
-        "is_salary_disclosed": Column(pa.Boolean, nullable=True),
-        "salary_currency": Column(pa.String, nullable=True, checks=Check.isin(["VND", "USD"])),
-        "salary_unit_text": Column(pa.String, nullable=True),  # TODO: Check.isin([...]) e.g. Month/Year/Hour
+        "is_salary_disclosed": Column(pa.Boolean, nullable=False),
+        "salary_currency": Column(pa.String, nullable=True, checks=Check.isin(SALARY_CURRENCIES)),
+        "salary_unit_text": Column(pa.String, nullable=True, checks=Check.isin(SALARY_UNITS)),  # still title-cased upstream, values unaffected by the bug
  
+        # experience columns
         "min_experience": Column(pa.Int64, nullable=True, checks=Check.ge(0)),
         "max_experience": Column(pa.Int64, nullable=True, checks=Check.ge(0)),
  
-        # --- location ---
-        "city_name": Column(pa.String, nullable=True),  # TODO: Check.isin([...]) if a fixed list of cities is expected
+        # location columns
+        "city_name": Column(pa.String, nullable=True, checks=Check.isin(CITY_NAMES)),
  
         # --- company ---
-        "company_name": Column(pa.String, nullable=True),
+        "company_name": Column(pa.String, nullable=False),
         "company_logo_url": Column(pa.String, nullable=True),
-        "external_company_id": Column(pa.String, nullable=True),  # TODO: confirm if this should be nullable=False
+        "external_company_id": Column(pa.String, nullable=True),
  
-        # --- industry / skills (currently plain strings; may hold JSON-encoded
-        # arrays depending on the source -- see note in cast_column_types about
-        # "array columns will be cast later") ---
-        "industry": Column(pa.String, nullable=True),
-        "industry_category": Column(pa.String, nullable=True),
-        "skills": Column(pa.String, nullable=True),  # TODO: revisit once array columns are actually parsed
-        "skill_category": Column(pa.String, nullable=True),  # TODO: same as above
-        "proficiency_level": Column(pa.String, nullable=True),  # TODO: Check.isin([...])
+
+        "industry": Column(pa.String, nullable=False),
+        "industry_category": Column(pa.String, nullable=False, checks=Check.isin(INDUSTRY_CATEGORIES)),
+        
+        # array columns will be casted later in dbt
+        "skills": Column(pa.String, nullable=False), 
+        "skill_category": Column(pa.String, nullable=False, checks=Check.isin(SKILL_CATEGORIES)),
+        "proficiency_level": Column(pa.String, nullable=False, checks=Check.isin(PROFICIENCY_LEVELS)),
  
-        # --- timestamps ---
-        "scraped_at": Column(pa.String, nullable=True),  # kept as string upstream, not cast to datetime
-        "extracted_at": Column(pa.DateTime, nullable=True),
+        # timestamp columns
+        "scraped_at": Column(pa.String, nullable=False),  # dbml target is [not null]; kept as string upstream, not yet cast to datetime
+        "extracted_at": Column(pa.DateTime, nullable=False),  # dbml target is [not null]; relax here until source completeness confirmed
     },
     checks=[
-        # TODO: add any cross-column / dataframe-level checks here, e.g.
-        # Check(lambda df: (df["min_salary"] <= df["max_salary"]).where(
-        #     df["min_salary"].notna() & df["max_salary"].notna(), True
-        # ), error="min_salary must be <= max_salary"),
+        # cross-column checks: min <= max should already be enforced upstream by
+        # process_range_pair(), but re-check here as a safety net in case that
+        # logic changes or a row slips through
+        Check(
+            lambda df: (df["min_salary"] <= df["max_salary"]).where(
+                df["min_salary"].notna() & df["max_salary"].notna(), True
+            ),
+            error="min_salary must be <= max_salary",
+        ),
+        Check(
+            lambda df: (df["min_experience"] <= df["max_experience"]).where(
+                df["min_experience"].notna() & df["max_experience"].notna(), True
+            ),
+            error="min_experience must be <= max_experience",
+        ),
+
     ],
-    coerce=False,  # we already cast types in cast_column_types(), so don't silently coerce here
+    coerce=True,  # cast columns to the specified types (e.g. int, datetime) before validation
     strict=True,  # catches unexpected/renamed columns that aren't declared above
 )
 
 
-# --------------------------------------------------------------------------
-# Validation entrypoint
-# --------------------------------------------------------------------------
+# validation functions
 
 def validate_stg(stg_df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Validate stg_df against STG_SCHEMA.
@@ -99,8 +113,7 @@ def validate_stg(stg_df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
                      'validation_error' column describing why (for debugging)
     """
     try:
-        # lazy=True -> collect ALL schema errors in one pass instead of
-        # stopping at the first failure
+        # lazy=True -> collect ALL schema errors in one pass instead of stopping at the first failure
         STG_SCHEMA.validate(stg_df, lazy=True)
         log.info(f"Validation passed: all {len(stg_df)} rows OK")
         return stg_df, pd.DataFrame(columns=stg_df.columns.tolist() + ["validation_error"])
@@ -138,7 +151,7 @@ def dump_rejected(rejected_df: pd.DataFrame, date_str: str) -> None:
     if rejected_df.empty:
         return
 
-    # TODO: confirm actual output path convention (matches data/staging/ layout)
-    out_path = f"data/staging/_rejected/rejected_{date_str}.parquet"
+    out_path = f"f:/data_job_market_repo/data/staging/rejected/rejected_{date_str}.parquet"
+    os.makedirs(os.path.dirname(out_path), exist_ok=True)
     rejected_df.to_parquet(out_path, index=False)
     log.info(f"Wrote {len(rejected_df)} rejected rows to {out_path}")
