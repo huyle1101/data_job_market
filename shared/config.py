@@ -119,7 +119,7 @@ INDUSTRY_CATEGORIES = [
     "Manufacturing & Production", "Logistics & Supply Chain",
     "Education & Training", "Real Estate & Construction",
     "Media, Entertainment & Marketing", "Business Services & Consulting",
-    "Energy, Resources & Utilities", "Hospitality, Travel & Tourism",
+    "Energy, Resources & Utilities", "Hospitality, Travel & Tourism", "Uncategorized / Others",
 ]
  
 SKILL_CATEGORIES = [
