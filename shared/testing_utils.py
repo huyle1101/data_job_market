@@ -76,7 +76,7 @@ STG_SCHEMA = DataFrameSchema(
         "proficiency_level": Column(pa.String, nullable=False),
  
         # timestamp columns
-        "scraped_at": Column(pa.String, nullable=False),  # dbml target is [not null]; kept as string upstream, not yet cast to datetime
+        "scraped_at": Column(pa.DateTime, nullable=False),  # dbml target is [not null]; kept as string upstream, not yet cast to datetime
         "extracted_at": Column(pa.DateTime, nullable=False),  # dbml target is [not null]; relax here until source completeness confirmed
     },
     # cross-column checks
