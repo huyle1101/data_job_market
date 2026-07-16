@@ -18,12 +18,12 @@ PLATFORMS = ["careerviet", "facebook", "itviec", "linkedin", "topcv", "vietnamwo
 
 def read_input(platform: str, recursive: bool = False) -> pd.DataFrame:
     input_dir = Path(f"f:/data_job_market_repo/data/silver/{platform}")
-
-    parquet_files = list(input_dir.glob("data_*.parquet"))
+    
+    parquet_files = list(input_dir.rglob("data_*.parquet")) # recursive search for all parquet files matching the pattern
     if not parquet_files:
         log.warning(f"[{platform}] No parquet files found in {input_dir}")
         return pd.DataFrame()
-
+ 
     if recursive:
         # file parquet files of all dates
         log.info(f"[{platform}] Recursive mode: reading all {len(parquet_files)} files")
@@ -36,14 +36,14 @@ def read_input(platform: str, recursive: bool = False) -> pd.DataFrame:
             dfs.append(df_part)
         df = pd.concat(dfs, ignore_index=True)
         log.info(f"[{platform}] Total rows after concat: {len(df)}")
-    else:
-        target_date = max(f.stem.split("_")[1] for f in parquet_files)
-        target_file = input_dir / f"data_{target_date}.parquet"
+    else: # pick the most recent date
+        target_file = max(parquet_files, key=lambda f: f.stem.split("_")[1])
+        target_date = target_file.stem.split("_")[1]
         log.info(f"[{platform}] Date found: {target_date}")
-
+ 
         df = pd.read_parquet(target_file)
         log.info(f"[{platform}] Read {len(df)} rows from {target_file.name}")
-
+ 
     return df
 
 
