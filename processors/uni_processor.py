@@ -60,8 +60,8 @@ def load_platform_data(platforms: list, recursive: bool = True) -> dict:
 
 
 def filter_relevant_data(df: pd.DataFrame) -> pd.DataFrame:
-    '''filter out processed, data-relevant rows, only get columns in STG_COLS'''
-    mask = (df['is_data_relevant'] == True) & (df['is_processed'] == True)
+    '''filter out processed, data-relevant rows where keyword is not null, only get columns in STG_COLS'''
+    mask = (df['is_data_relevant'] == True) & (df['is_processed'] == True) & (~df['keyword'].isna())
 
     if df.loc[0, 'platform'] == 'Facebook':
         mask = mask & (df['is_job_relevant'] == True)
