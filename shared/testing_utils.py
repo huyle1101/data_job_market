@@ -106,6 +106,13 @@ STG_SCHEMA = DataFrameSchema(
             ),
             error="min_experience must be <= max_experience",
         ),
+        Check(
+            lambda df: df.apply(
+                lambda row: len(row["skills"]) == len(row["skill_category"]) == len(row["proficiency_level"]),
+                axis=1
+            ),
+            error="skills, skill_category, and proficiency_level must have the same length",
+        ),
 
     ],
     coerce=True,  # cast columns to the specified types (e.g. int, datetime) before validation
