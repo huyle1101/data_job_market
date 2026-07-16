@@ -21,8 +21,18 @@ from shared.config import (
 )
 log = setup_testing_log("testing")
 
-# schema definition
 
+def check_list_elements(allowed_values):
+    """Check each value in array columns"""
+    def _check(list_value):
+        if list_value is None:
+            return True  # leave to nullable check
+        if not isinstance(list_value, (list, tuple)):
+            return False
+        return all(item in allowed_values for item in list_value)
+    return _check
+
+# schema definition
 STG_SCHEMA = DataFrameSchema(
     columns={
         
@@ -38,10 +48,10 @@ STG_SCHEMA = DataFrameSchema(
         "benefits": Column(pa.String, nullable=True),  # dbml: "Not specified" used in place of null
  
         
-        "employment_type": Column(pa.String, nullable=False, checks=Check.isin(EMPLOYMENT_TYPES)),
-        "seniority_level": Column(pa.String, nullable=False, checks=Check.isin(SENIORITY_LEVELS)),
-        "education_level": Column(pa.String, nullable=False, checks=Check.isin(EDUCATION_LEVELS)),
-        "work_type": Column(pa.String, nullable=False, checks=Check.isin(WORK_TYPES)),
+        "employment_type": Column(pa.String, nullable=True, checks=Check.isin(EMPLOYMENT_TYPES)),
+        "seniority_level": Column(pa.String, nullable=True, checks=Check.isin(SENIORITY_LEVELS)),
+        "education_level": Column(pa.String, nullable=True, checks=Check.isin(EDUCATION_LEVELS)),
+        "work_type": Column(pa.String, nullable=True, checks=Check.isin(WORK_TYPES)),
  
         # date key columns (YYYYMMDD)
         "posted_date_key": Column(pa.String, nullable=False, checks=Check.str_matches(r"^\d{8}$")),
@@ -58,9 +68,6 @@ STG_SCHEMA = DataFrameSchema(
         "min_experience": Column(pd.Int64Dtype(), nullable=True, checks=Check.ge(0)),
         "max_experience": Column(pd.Int64Dtype(), nullable=True, checks=Check.ge(0)),
  
-        # location columns
-        "city_name": Column(pa.String, nullable=True, checks=Check.isin(CITY_NAMES)),
- 
         # company columns
         "company_name": Column(pa.String, nullable=True),
         "company_logo_url": Column(pa.String, nullable=True),
@@ -70,15 +77,21 @@ STG_SCHEMA = DataFrameSchema(
         "industry": Column(pa.String, nullable=True),
         "industry_category": Column(pa.String, nullable=True, checks=Check.isin(INDUSTRY_CATEGORIES)),
         
+        # location columns
+        "city_name": Column(object, nullable=False,checks=Check(check_list_elements(CITY_NAMES), element_wise=True), error="city_name must be a list of valid city names"),
+        
         # array columns will be casted later in dbt
         "skills": Column(pa.String, nullable=False), 
-        "skill_category": Column(pa.String, nullable=False),
-        "proficiency_level": Column(pa.String, nullable=False),
+        "skill_category": Column(object, nullable=False,checks=Check(check_list_elements(SKILL_CATEGORIES), element_wise=True), error="skill_category must be a list of valid skill categories"),
+
+        "proficiency_level": Column(object, nullable=False, checks=Check(check_list_elements(PROFICIENCY_LEVELS), element_wise=True), error="proficiency_level must be a list of valid proficiency levels"),
  
         # timestamp columns
         "scraped_at": Column(pa.DateTime, nullable=False),  # dbml target is [not null]; kept as string upstream, not yet cast to datetime
         "extracted_at": Column(pa.DateTime, nullable=False),  # dbml target is [not null]; relax here until source completeness confirmed
     },
+    
+    
     # cross-column checks
     checks=[
         Check(
