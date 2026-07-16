@@ -90,12 +90,42 @@ def union_platforms(filtered: dict, platforms: list) -> pd.DataFrame:
 def dedup_stg(stg_df: pd.DataFrame) -> pd.DataFrame:
     """Dedup on composite key platform + external_id, keep first occurrence."""
     rows_before_dedup = len(stg_df)
-    stg_df = stg_df.drop_duplicates(subset=['platform', 'external_id'], keep='first').reset_index(drop=True)
+    stg_df = stg_df.drop_duplicates(subset=['platform', 'job_url'], keep='first').reset_index(drop=True)
     log.info(
-        f"Dedup [platform+external_id]: {rows_before_dedup} -> {len(stg_df)} "
+        f"Dedup [platform+job_url]: {rows_before_dedup} -> {len(stg_df)} "
         f"(removed {rows_before_dedup - len(stg_df)})"
     )
     return stg_df
+
+
+def handle_array_column(df: pd.DataFrame) -> pd.DataFrame:
+    import re
+
+    array_cols = [
+        "city_name",
+        "skills",
+        "skill_category",
+        "proficiency_level",
+    ]
+
+    def to_list(value):
+        if isinstance(value, np.ndarray):
+            return value.tolist()
+
+        if isinstance(value, (list, tuple)):
+            return list(value)
+
+        if pd.isna(value):
+            return []
+
+        values = re.findall(r"""['"]([^'"]+)['"]""", str(value))
+        return values or [str(value)]
+
+    for col in array_cols:
+        df[col] = df[col].apply(to_list)
+
+    return df
+
 
 
 def cast_column_types(df: pd.DataFrame) -> pd.DataFrame:
