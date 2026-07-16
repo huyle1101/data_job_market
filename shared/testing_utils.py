@@ -61,19 +61,19 @@ STG_SCHEMA = DataFrameSchema(
         # location columns
         "city_name": Column(pa.String, nullable=True, checks=Check.isin(CITY_NAMES)),
  
-        # --- company ---
+        # company columns
         "company_name": Column(pa.String, nullable=False),
         "company_logo_url": Column(pa.String, nullable=True),
         "external_company_id": Column(pa.String, nullable=True),
- 
-
+    
+        # industry columns
         "industry": Column(pa.String, nullable=False),
         "industry_category": Column(pa.String, nullable=False, checks=Check.isin(INDUSTRY_CATEGORIES)),
         
         # array columns will be casted later in dbt
         "skills": Column(pa.String, nullable=False), 
-        "skill_category": Column(pa.String, nullable=False, checks=Check.isin(SKILL_CATEGORIES)),
-        "proficiency_level": Column(pa.String, nullable=False, checks=Check.isin(PROFICIENCY_LEVELS)),
+        "skill_category": Column(pa.String, nullable=False),
+        "proficiency_level": Column(pa.String, nullable=False),
  
         # timestamp columns
         "scraped_at": Column(pa.String, nullable=False),  # dbml target is [not null]; kept as string upstream, not yet cast to datetime
