@@ -14,7 +14,17 @@ from shared.config import (
     INDUSTRY_CATEGORIES as industry_category_enum,
     SKILL_CATEGORIES as skill_category_enum,
     PROFICIENCY_LEVELS as skill_proficiency_enum,
+    EMPLOYMENT_TYPES as employment_type_enum,
+    SENIORITY_LEVELS as seniority_level_enum,
+    EDUCATION_LEVELS as education_level_enum,
+    WORK_TYPES as work_type_enum,
+    SALARY_CURRENCIES as salary_currency_enum,
+    SALARY_UNITS as salary_unit_enum,
+    KEYWORDS as keyword_enum,
+    WARD_DISTRICT_TO_CITY,
 )
+import difflib
+import unicodedata
 
 # helper cols are always present in df but never sent to the model
 helper_cols = ["is_job_relevant", "is_data_relevant", "is_processed", "error_log", "extracted_at"]
@@ -596,3 +606,105 @@ def resolve_result_taxonomy(result: dict, skills_store, industries_store, log: l
         log.info(f"Industry taxonomy resolve successful for '{ind_raw}'")
 
     return result
+
+
+enum_lists = {
+    "employment_type": employment_type_enum,
+    "seniority_level": seniority_level_enum,
+    "education_level": education_level_enum,
+    "work_type": work_type_enum,
+    "salary_currency": salary_currency_enum,
+    "salary_unit": salary_unit_enum,
+    "city": city_name_enum,
+    "skill_category": skill_category_enum,
+    "skill_proficiency": skill_proficiency_enum,
+    "keyword": keyword_enum,
+    "industry_category": industry_category_enum,
+}
+
+fallbacks = {
+    "keyword": "Others",
+    "industry_category": "Uncategorized / Others",
+    "skill_category": "Uncategorized / Others",
+}
+
+# normalize string to lowercase
+def _normalize(value):
+    value = unicodedata.normalize("NFD", str(value).strip().lower().replace("đ", "d"))
+    value = "".join(char for char in value if unicodedata.category(char) != "Mn")
+    return " ".join(value.split())
+
+# stores alll normalized values for each enum column, mapping to the original value
+enum_indexes = {
+    column: {_normalize(value): value for value in values}
+    for column, values in enum_lists.items()
+}
+'''
+{
+    "city": {
+        "da nang": "Da Nang",
+        "ho chi minh city": "Ho Chi Minh City",
+    }
+}
+'''
+
+
+# 
+def _resolve_single_value(column, value):
+    '''resolves a single value for a given enum column, returns the original value if found, otherwise returns None, fuzzy-matched value, or fallback value if defined'''
+    if value is None or pd.isna(value):
+        return None
+
+    normalized = _normalize(value)
+    enum_index = enum_indexes[column]
+
+    if normalized in enum_index:
+        return enum_index[normalized]
+
+    if column == "city" and normalized in WARD_DISTRICT_TO_CITY:
+        return WARD_DISTRICT_TO_CITY[normalized]
+
+    # perform fuzzy matching
+    match = difflib.get_close_matches(normalized, enum_index, n=1, cutoff=0.9)
+    return enum_index[match[0]] if match else fallbacks.get(column)
+
+
+def enum_resolver(df):
+    '''Resolve enum columns in the DataFrame to their canonical values, using normalization and fuzzy matching. Returns a new DataFrame with resolved values.'''
+    df = df.copy()
+
+    # swap-pair columns
+    if {"employment_type", "work_type"}.issubset(df.columns):
+        swap_mask = (
+            df["employment_type"].apply(lambda value: _resolve_single_value("work_type", value) is not None) # employment_type column has a value that can be resolved to work_type enum
+            & df["work_type"].apply(lambda value: _resolve_single_value("employment_type", value) is not None) # work_type column has a value that can be resolved to employment_type enum
+        )
+        df.loc[swap_mask, ["employment_type", "work_type"]] = (
+            df.loc[swap_mask, ["work_type", "employment_type"]].to_numpy()
+        )
+
+    for column in enum_lists:
+        if column == "city":
+            df[column] = df[column].apply(
+                lambda values: [
+                    resolved # final value to be added in the list
+                    for value in values
+                    if (resolved := _resolve_single_value(column, value)) is not None # := operator assigns the result of _resolve_single_value to resolved and checks if it's not None
+                ]
+            )
+            '''
+            result = []
+            for value in values:
+                resolved = _resolve_single_value(column, value)
+
+                if resolved is not None:
+                    result.append(resolved)
+            '''
+        elif column in {"skill_category", "skill_proficiency"}:
+            df[column] = df[column].apply(
+                lambda values: [_resolve_single_value(column, value) for value in values]
+            )
+        else:
+            df[column] = df[column].apply(lambda value: _resolve_single_value(column, value))
+
+    return df
