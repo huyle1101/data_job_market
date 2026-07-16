@@ -7,6 +7,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from shared.log_utils import setup_process_log
 from shared.processor_utils import parse_date
+from shared.testing_utils import validate_stg, dump_rejected
 from shared.config import STG_COLS
 import numpy as np
 
@@ -60,11 +61,11 @@ def load_platform_data(platforms: list, recursive: bool = True) -> dict:
 
 
 def filter_relevant_data(df: pd.DataFrame) -> pd.DataFrame:
-    '''filter out processed, data-relevant rows where keyword is not null, only get columns in STG_COLS'''
-    mask = (df['is_data_relevant'] == True) & (df['is_processed'] == True) & (~df['keyword'].isna())
+    '''filter out processed, data-relevant rows where keyword is not null, only get columns in STG_COLS'''   
+    mask = (df['is_data_relevant'] is True) & (df['is_processed'] is True) & (~df['keyword'].isna())
 
     if df.loc[0, 'platform'] == 'Facebook':
-        mask = mask & (df['is_job_relevant'] == True)
+        mask = mask & (df['is_job_relevant'] is True)
 
     return df[mask][~df['keyword'].isna()].reindex(columns=STG_COLS)
     # only get columns in STG_COLS, redundant columns (in original df) are dropped, extra columns in STG_COLS are defaulted to None
@@ -193,32 +194,24 @@ def clean_salary_and_experience(stg_df: pd.DataFrame) -> pd.DataFrame:
 
 
 def run(recursive: bool) -> pd.DataFrame:
-    """Run the full silver -> staging union pipeline and return stg_df."""
+    """Run the full silver -> staging union pipeline, validate, and return valid_df."""
 
-    # 1. load raw data per platform
     data = load_platform_data(PLATFORMS, recursive=recursive)
-
-    # 2. filter to relevant rows / STG_COLS, per platform
     filtered = filter_all_platforms(data)
-
-    # 3. union all platforms
     stg_df = union_platforms(filtered, PLATFORMS)
-
-    # 4. dedup on platform + external_id
     stg_df = dedup_stg(stg_df)
-
-    # 5. cast column types
     stg_df = cast_column_types(stg_df)
-
-    # 6. rename columns
-    stg_df.rename(columns={
-        'company_external_id': 'external_company_id'
-    }, inplace=True)
-
-    # 7. clean salary / experience ranges
+    stg_df.rename(columns={'company_external_id': 'external_company_id'}, inplace=True)
     stg_df = clean_salary_and_experience(stg_df)
 
-    return stg_df
+    # validate before loading to DB
+    valid_df, rejected_df = validate_stg(stg_df)
+
+    if not rejected_df.empty:
+        date_str = pd.Timestamp.now().strftime("%Y%m%d")
+        dump_rejected(rejected_df, date_str)
+
+    return valid_df
 
 
 if __name__ == "__main__":
