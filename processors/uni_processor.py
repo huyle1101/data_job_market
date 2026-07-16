@@ -108,7 +108,7 @@ def cast_column_types(df: pd.DataFrame) -> pd.DataFrame:
     }
     datetime_cols = {'extracted_at'}
     bool_cols = {'is_salary_negotiable'}
-    title_cols = {'keyword', 'employment_type', 'seniority_level', 'education_level', 'work_type', 'salary_unit_text'}
+    title_cols = {'seniority_level', 'salary_unit_text'}
 
     for col in STG_COLS:
         if col not in df.columns:
