@@ -201,7 +201,7 @@ async def scrape_post_details(tab, detail_post, link) -> dict:
     data = {}
     data['post_id'] = link
     data['platform'] = 'Facebook'
-    data['scraped_at'] =  pd.Timestamp.now(tz=TZ)
+    data['scraped_at'] =  pd.Timestamp.now(tz=TZ).isoformat()
     
     data['job_post_detail'] = None
     try:

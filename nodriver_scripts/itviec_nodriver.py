@@ -169,7 +169,7 @@ async def scrape_job_details(browser, url) -> json:
         job_jsonld['job_url'] = url
         job_jsonld['job_domain'] = job_domain
         job_jsonld['platform'] = "ITviec"
-        job_jsonld['scraped_at'] = pd.Timestamp.now(tz=TZ)
+        job_jsonld['scraped_at'] = pd.Timestamp.now(tz=TZ).isoformat()
     except Exception as e:
         log.error(f"LD+JSON extract error error {e}", exc_info=True)
     

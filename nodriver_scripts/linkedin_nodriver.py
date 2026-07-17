@@ -271,7 +271,7 @@ async def scrape_job_details(tab, container) -> dict:
         "posted_time":     posted_time,
         "posted_date": posted_date.strftime("%Y-%m-%d %H:%M:%S") if posted_date else None,
         "job_description":   about_the_job,
-        "scraped_at": pd.Timestamp.now(tz=TZ),
+        "scraped_at": pd.Timestamp.now(tz=TZ).isoformat(),
         "platform": "LinkedIn",
     }
 
