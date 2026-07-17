@@ -43,3 +43,18 @@ vars:
 tests:
   +store_failures: true # store test failures in a table for later inspection in an isolated schema
   +schema: "data_quality_logs"
+# this only stores rows with failed data, not failed types
+
+seeds:
+  dbt_folder:
+    city:
+      +column_types:
+        city_id: char(3)
+        city_name: varchar(50)
+        latitude: numeric(9,6)
+        longitude: numeric(9,6)
+    
+    platform:
+      +column_types:
+        platform_id: char(3)
+        platform_name: varchar(50)
