@@ -653,10 +653,10 @@ enum_indexes = {
 }
 '''
 
-def _resolve_single_value(column, value):
+def _resolve_single_value(column, value,  use_fallback=True):
     '''resolves a single value for a given enum column, returns the original value if found, otherwise returns None, fuzzy-matched value, or fallback value if defined'''
     if value is None or pd.isna(value):
-        return None
+        return fallbacks.get(column) if use_fallback else None
 
     normalized = _normalize(value)
     enum_index = enum_indexes[column]
@@ -669,7 +669,10 @@ def _resolve_single_value(column, value):
 
     # perform fuzzy matching
     match = difflib.get_close_matches(normalized, enum_index, n=1, cutoff=0.9)
-    return enum_index[match[0]] if match else fallbacks.get(column)
+    if match:
+        return enum_index[match[0]]
+    
+    return fallbacks.get(column) if use_fallback else None
 
 
 def enum_resolver(df):
@@ -679,8 +682,8 @@ def enum_resolver(df):
     # swap-pair columns
     if {"employment_type", "work_type"}.issubset(df.columns):
         swap_mask = (
-            df["employment_type"].apply(lambda value: _resolve_single_value("work_type", value) is not None) # employment_type column has a value that can be resolved to work_type enum
-            & df["work_type"].apply(lambda value: _resolve_single_value("employment_type", value) is not None) # work_type column has a value that can be resolved to employment_type enum
+            df["employment_type"].apply(lambda value: _resolve_single_value("work_type", value, use_fallback=False) is not None) # employment_type column has a value that can be resolved to work_type enum
+            & df["work_type"].apply(lambda value: _resolve_single_value("employment_type", value, use_fallback=False) is not None) # work_type column has a value that can be resolved to employment_type enum
         )
         df.loc[swap_mask, ["employment_type", "work_type"]] = (
             df.loc[swap_mask, ["work_type", "employment_type"]].to_numpy()
