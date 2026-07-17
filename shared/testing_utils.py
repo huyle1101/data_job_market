@@ -54,8 +54,8 @@ STG_SCHEMA = DataFrameSchema(
         "work_type": Column(pa.String, nullable=False, checks=Check.isin(WORK_TYPES)),
  
         # date key columns (YYYYMMDD)
-        "posted_date_key": Column(pa.String, nullable=False, checks=Check.str_matches(r"^\d{8}$")),
-        "due_date_key": Column(pa.String, nullable=True, checks=Check.str_matches(r"^\d{8}$")),
+        "posted_date_key": Column(pd.Int64Dtype(), nullable=False, checks=Check.str_matches(r"^\d{8}$")),
+        "due_date_key": Column(pd.Int64Dtype(), nullable=True, checks=Check.str_matches(r"^\d{8}$")),
  
         # salary columns
         "min_salary": Column(pd.Int64Dtype(), nullable=True, checks=Check.ge(0)),
