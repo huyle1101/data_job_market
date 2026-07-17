@@ -12,7 +12,7 @@ from shared.config import STG_COLS
 from shared.transform_utils import enum_resolver
 import numpy as np
 
-log = setup_process_log("uni_procesor")
+log = setup_process_log("uni_processor")
 
 PLATFORMS = ["careerviet", "facebook", "itviec", "linkedin", "topcv", "vietnamworks"]
 
