@@ -272,6 +272,18 @@ def load_to_postgres(
     '''Load valid_df to staging table in Postgres'''
     from sqlalchemy import create_engine
     from urllib.parse import quote_plus
+    from sqlalchemy import Text, DateTime
+    from sqlalchemy.dialects.postgresql import ARRAY
+    dtype_map = {
+        "city_name": ARRAY(Text()),
+        "skills": ARRAY(Text()),
+        "skill_category": ARRAY(Text()),
+        "proficiency_level": ARRAY(Text()),
+
+        "scraped_at": DateTime(timezone=True),
+        "inserted_at": DateTime(timezone=True),
+        "extracted_at": DateTime(timezone=True),
+    }
 
     pg_host = os.getenv("PG_HOST")
     pg_port = os.getenv("PG_PORT")
@@ -303,6 +315,7 @@ def load_to_postgres(
                 index=False,
                 method="multi",
                 chunksize=1000,
+                dtype=dtype_map,
             )
         log.info(f"[load_to_postgres] Loaded {len(df)} rows into {schema}.{table_name}")
     except Exception as e:
