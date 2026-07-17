@@ -34,3 +34,7 @@ models:
     # Config indicated by + and applies to all files under models/example/
     example:
       +materialized: view
+
+vars:
+  date_spine_start_date: "2015-01-01"
+  date_spine_end_date: "2035-12-31"
