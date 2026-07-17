@@ -96,7 +96,7 @@ Table city {
 }
 
 Table date {
-  date_key       char(8)  [pk, note: "YYYYMMDD, matches source format"]
+  date_key       int  [pk, note: "YYYYMMDD, matches source format"]
   full_date      date     [not null, unique]
 
   // Calendar hierarchy
