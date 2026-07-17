@@ -98,6 +98,10 @@ Table city {
 Table date {
   date_key char(8) [pk, note: "YYYYMMDD"]
   full_date date [not null, unique]
+  day int [not null]
+  month int [not null]
+  year int [not null]
+  quarter int [not null]
 }
 
 Table skills {
