@@ -1,6 +1,6 @@
 Table job {
   job_id char(14) [pk, note: "JP_PLATFORMID_serial - JPLKN100000000"]
-  external_id varchar(100) [not null]
+  external_id varchar(25) [not null]
   job_url varchar(500)
   title text [not null]
   employment_type enum [default: 'Full-time', not null] 
