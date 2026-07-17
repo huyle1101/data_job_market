@@ -146,7 +146,7 @@ def cast_column_types(df: pd.DataFrame) -> pd.DataFrame:
         'max_salary',
         'months_of_experience'
     }
-    datetime_cols = {'extracted_at'}
+    datetime_cols = {'extracted_at', 'scraped_at'}
     bool_cols = {'is_salary_disclosed', 'is_data_relevant', 'is_job_relevant', 'is_processed'}
     title_cols = {'seniority_level', 'salary_unit_text'}
     array_cols = {
