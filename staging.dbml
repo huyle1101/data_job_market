@@ -1,8 +1,8 @@
 Table stg_job_postings {
   staging_id            serial        [pk]
-  scraped_at timestamp [not null]
-  extracted_at timestamp [not null]
-  inserted_at timestamp [not null]
+  scraped_at timestamptz [not null]
+  extracted_at timestamptz [not null]
+  inserted_at timestamptz [not null]
 
   // identity
   platform              varchar(20)   // "LinkedIn", "Facebook", "CareerViet", "ITviec", "TopCV", "VietnamWorks"
@@ -23,8 +23,8 @@ Table stg_job_postings {
   work_type             varchar(20)   // "On-site", "Remote", "Hybrid"
 
   // dates
-  posted_date_key       char(8)           // YYYYMMDD
-  due_date_key          char(8)           // YYYYMMDD; nullable; parse_date() applied for LinkedIn/Facebook before cast
+  posted_date_key       int           // YYYYMMDD
+  due_date_key          int           // YYYYMMDD; nullable; parse_date() applied for LinkedIn/Facebook before cast
 
   // salary — all nullable; currency and unit_text null when both min/max are null
   min_salary            int           // nullable; left as null in transform
@@ -37,10 +37,9 @@ Table stg_job_postings {
   // experience — min/max dropped after inferring months_of_experience
   min_experience int           // cast from years * 12, rounded; dropped after inference
   max_experience int           // cast from years * 12, rounded; dropped after inference
-  months_of_experience  float         // resolved: avg(min/max) → min → max → median by seniority_level
 
   // location
-  city_name             varchar(500)   // nullable; null only when zero location signal in source
+  city_name             text[]   // nullable; null only when zero location signal in source
 
   // company
   company_name          varchar(200)  // nullable; left as null in transform
