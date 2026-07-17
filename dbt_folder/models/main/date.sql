@@ -1,9 +1,10 @@
 {{ 
     config(
         materialized='table', 
-        tags=['static'] -- indicates that this table is static and should only be built once
+        tags=['static']
     ) 
 }}
+-- tags=['static'] indicates that this table is static and should only be built once
 
 WITH date_spine AS (
     SELECT GENERATE_SERIES(
