@@ -35,7 +35,8 @@ Table job {
   company_id char(35) [not null]
 
   Indexes {
-    (platform_id, job_url) [unique, name: "uq_job_platform_external_id"]
+    (min_salary) [name: "min_salary_index"]
+    (max_salary) [name: "max_salary_index"]
   }
 
   scraped_at timestamp [not null]
