@@ -16,12 +16,14 @@ Table job {
   // salary — all nullable; salary_currency and salary_unit_text are null when both min/max are null
   min_salary int
   max_salary int
-  is_salary_disclosed boolean [default: false, note: "True if both min_salary and max_salary are null", not null]
+  is_salary_disclosed boolean [default: false, note: "True if both min_salary and max_salary are not null", not null]
   salary_currency enum // "VND", "USD"; null when both salaries are null
   salary_unit_text enum // "Hour", "Day", "Week", "Month", "Year", "Project"; null when both salaries are null
 
   // experience
-  months_of_experience float [note: "Resolved from avg(min/max) → min → max → median by seniority_level"]
+  min_months_of_experience float
+  max_months_of_experience float
+
 
   work_type enum [not null]// "On-site", "Remote", "Hybrid"
   keyword  enum [not null]
@@ -33,12 +35,12 @@ Table job {
   company_id char(35) [not null]
 
   Indexes {
-    (platform_id, external_id) [unique, name: "uq_job_platform_external_id"]
+    (platform_id, job_url) [unique, name: "uq_job_platform_external_id"]
   }
 
   scraped_at timestamp [not null]
   extracted_at timestamp [not null]
-  inserted_at timestamp [not null]
+  inserted_at timestamp [not null, note:"this column is different from that in the staging table, its meaning is the time when the record is inserted into the job table in the main schema"]
 
 }
 
@@ -127,12 +129,11 @@ Table bridge_job_skill {
 
 
 Table bridge_job_city {
-  id int [pk, increment]
   job_id char(14) [not null]
   city_id char(5) [not null]
 
   Indexes {
-    (job_id, city_id) [unique, name: "uq_job_city"]
+    (job_id, city_id) [pk, name: "uq_job_city"]
   }
 }
 
