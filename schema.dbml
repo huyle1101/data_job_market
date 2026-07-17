@@ -10,8 +10,8 @@ Table job {
   // Entry Level -> Junior; Lead -> Senior; Director/Executive -> Manager
   education_level enum [default: "Bachelor's Degree", not null]
   // "High School", "Associate Degree", "Bachelor's Degree", "Master's Degree", "Doctorate", "Not Required"
-  posted_date_key char(8) [not null, note: "FK -> dim_date (DDMMYYYY)"]
-  due_date_key char(8) [note: "FK -> dim_date (DDMMYYYY), nullable"]
+  posted_date_key char(8) [not null, note: "FK -> dim_date (YYYYMMDD)"]
+  due_date_key char(8) [note: "FK -> dim_date (YYYYMMDD), nullable"]
 
   // salary — all nullable; salary_currency and salary_unit_text are null when both min/max are null
   min_salary int
@@ -96,12 +96,27 @@ Table city {
 }
 
 Table date {
-  date_key char(8) [pk, note: "YYYYMMDD"]
-  full_date date [not null, unique]
-  day int [not null]
-  month int [not null]
-  year int [not null]
-  quarter int [not null]
+  date_key       char(8)  [pk, note: "YYYYMMDD, matches source format"]
+  full_date      date     [not null, unique]
+
+  // Calendar hierarchy
+  day            int      [not null]
+  day_of_week    int      [not null, note: "1=Monday ... 7=Sunday (ISO)"]
+  day_name       varchar(9)  [not null, note: "Monday, Tuesday, ..."]
+
+  week_of_year   int      [not null]
+
+  month          int      [not null]
+  month_name     varchar(9)  [not null, note: "January, February, ..."]
+  year_month     char(6)  [not null, note: "YYYYMM"]
+
+  quarter        int      [not null]
+  year_quarter   char(6)  [not null, note: "YYYYQx, VD 2026Q2"]
+
+  year           int      [not null]
+
+  // Flags
+  is_weekend     boolean  [not null]
 }
 
 Table skills {
