@@ -21,6 +21,7 @@ from shared.config import (
     SALARY_CURRENCIES as salary_currency_enum,
     SALARY_UNITS as salary_unit_enum,
     KEYWORDS as keyword_enum,
+    WORK_TYPES as work_type_enum,
     WARD_DISTRICT_TO_CITY,
 )
 import difflib
@@ -620,6 +621,7 @@ enum_lists = {
     "proficiency_level": skill_proficiency_enum,
     "keyword": keyword_enum,
     "industry_category": industry_category_enum,
+    'work_type': work_type_enum,
 }
 
 fallbacks = {
@@ -627,6 +629,10 @@ fallbacks = {
     "industry_category": "Uncategorized / Others",
     "skill_category": "Uncategorized / Others",
     "proficiency_level": "Not Mentioned",
+    'employment_type': "Full-time",
+    'seniority_level': "Mid Level",
+    'education_level': "Bachelor's Degree",
+    'work_type': "On-site",
 }
 
 # normalize string to lowercase
@@ -649,8 +655,6 @@ enum_indexes = {
 }
 '''
 
-
-# 
 def _resolve_single_value(column, value):
     '''resolves a single value for a given enum column, returns the original value if found, otherwise returns None, fuzzy-matched value, or fallback value if defined'''
     if value is None or pd.isna(value):
