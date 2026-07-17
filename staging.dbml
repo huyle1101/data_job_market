@@ -35,8 +35,8 @@ Table stg_job_postings {
                                       // null when both salaries are null
 
   // experience — min/max dropped after inferring months_of_experience
-  min_experience_months int           // cast from years * 12, rounded; dropped after inference
-  max_experience_months int           // cast from years * 12, rounded; dropped after inference
+  min_experience int           // cast from years * 12, rounded; dropped after inference
+  max_experience int           // cast from years * 12, rounded; dropped after inference
   months_of_experience  float         // resolved: avg(min/max) → min → max → median by seniority_level
 
   // location
