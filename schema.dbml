@@ -54,7 +54,7 @@ Table job_details {
 
 Table platform {
   platform_id char(3) [pk, note: 'FCB, LKN, TCV, CRV, ITV, VNW']
-  platform_name enum [not null, unique]
+  platform_name varchar(50) [not null, unique]
   // "LinkedIn", "Facebook", "CareerViet", "ITviec", "TopCV", "VietnamWorks"
 }
 
@@ -84,8 +84,8 @@ Table company {
 }
 
 Table city {
-  city_id char(5) [pk]
-  city_name enum [not null, unique]
+  city_id char(3) [pk]
+  city_name varchar(50) [not null, unique]
   // "Hanoi", "Hue", "Lai Chau", "Dien Bien", "Son La", "Lang Son", "Quang Ninh",
   // "Thanh Hoa", "Nghe An", "Ha Tinh", "Cao Bang", "Tuyen Quang", "Lao Cai",
   // "Thai Nguyen", "Phu Tho", "Bac Ninh", "Hung Yen", "Hai Phong", "Ninh Binh",
@@ -146,7 +146,7 @@ Table bridge_job_skill {
 
 Table bridge_job_city {
   job_id char(14) [not null]
-  city_id char(5) [not null]
+  city_id char(3) [not null]
 
   Indexes {
     (job_id, city_id) [pk, name: "uq_job_city"]
