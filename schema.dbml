@@ -47,7 +47,7 @@ Table job {
 Table job_details {
   job_id char(14) [pk]
   job_description text
-  benefits text // nullable; "Not specified" if no benefits mentioned
+  benefits text // nullable
 }
 
 Table platform {
@@ -133,6 +133,7 @@ Table bridge_job_city {
 
   Indexes {
     (job_id, city_id) [pk, name: "uq_job_city"]
+    (city_id) [name: "city_id_index"] // for faster city-based queries (e.g., job dropdown filter by city)
   }
 }
 
