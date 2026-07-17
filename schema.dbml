@@ -25,11 +25,11 @@ Table job {
   max_months_of_experience float
 
 
-  work_type enum [not null]// "On-site", "Remote", "Hybrid"
-  keyword  enum [not null]
+  work_type enum [not null, default: 'On-site']// "On-site", "Remote", "Hybrid"
+  keyword  enum [not null, default: 'Others']
   /*
   "Data Analytics", "Business Intelligence", "Data Engineering",
-  "Data Architect", "Data Science", "Machine Learning", "MLOps", "AI Specialist"
+  "Data Architect", "Data Science", "Machine Learning", "MLOps", "AI Specialist", "Others"
   */
   platform_id char(3) [not null]
   company_id char(35) [not null]
@@ -61,14 +61,14 @@ Table industry {
   industry_id int [pk, increment]
   industry_name varchar(100) [not null, unique]
 
-  industry_category varchar(100) [not null]
+  industry_category enum [not null]
   /*
   "Information Technology & Telecommunications", "Finance & Banking",
   "Retail & Consumer Goods", "Healthcare & Life Sciences",
   "Manufacturing & Production", "Logistics & Supply Chain",
   "Education & Training", "Real Estate & Construction",
   "Media, Entertainment & Marketing", "Business Services & Consulting",
-  "Energy, Resources & Utilities", "Hospitality, Travel & Tourism"
+  "Energy, Resources & Utilities", "Hospitality, Travel & Tourism", "Uncategorized / Others"
   */
 }
 
