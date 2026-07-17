@@ -1,0 +1,11 @@
+version: 2
+
+models:
+  - name: date # no .sql
+    description: "static date table"
+    columns:
+      - name: date_key
+        description: "primary key"
+        tests:
+          - unique
+          - not_null
