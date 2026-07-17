@@ -21,7 +21,6 @@ from shared.config import (
     SALARY_CURRENCIES as salary_currency_enum,
     SALARY_UNITS as salary_unit_enum,
     KEYWORDS as keyword_enum,
-    WORK_TYPES as work_type_enum,
     WARD_DISTRICT_TO_CITY,
 )
 import difflib
@@ -621,7 +620,6 @@ enum_lists = {
     "proficiency_level": skill_proficiency_enum,
     "keyword": keyword_enum,
     "industry_category": industry_category_enum,
-    'work_type': work_type_enum,
 }
 
 fallbacks = {
