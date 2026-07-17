@@ -232,7 +232,7 @@ async def main():
                 jd, jr = fetch_job_jd_and_jr(job_url)
                 job['jobDescription'] = jd
                 job['jobRequirement'] = jr
-                job['scraped_at'] = pd.Timestamp.now(tz=TZ)
+                job['scraped_at'] = pd.Timestamp.now(tz=TZ).isoformat()
 
                 # write to JSONL
                 save_job(job)

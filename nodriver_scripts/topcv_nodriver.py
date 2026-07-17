@@ -220,7 +220,7 @@ async def scrape_job_details(browser, url):
         ld_json['general_information']=general_information
         ld_json['job_url']=url
         ld_json['platform']="TopCV"
-        ld_json['scraped_at'] = pd.Timestamp.now(tz=TZ)
+        ld_json['scraped_at'] = pd.Timestamp.now(tz=TZ).isoformat()
         
     except Exception as e:
         log.error(f"LD+JSON extract error {e}", exc_info=True)
