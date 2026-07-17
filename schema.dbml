@@ -10,8 +10,8 @@ Table job {
   // Entry Level -> Junior; Lead -> Senior; Director/Executive -> Manager
   education_level enum [default: "Bachelor's Degree", not null]
   // "High School", "Associate Degree", "Bachelor's Degree", "Master's Degree", "Doctorate", "Not Required"
-  posted_date_key char(8) [not null, note: "FK -> dim_date (YYYYMMDD)"]
-  due_date_key char(8) [note: "FK -> dim_date (YYYYMMDD), nullable"]
+  posted_date_key char(8) [not null, note: "FK -> dim_date (DDMMYYYY)"]
+  due_date_key char(8) [note: "FK -> dim_date (DDMMYYYY), nullable"]
 
   // salary — all nullable; salary_currency and salary_unit_text are null when both min/max are null
   min_salary int
