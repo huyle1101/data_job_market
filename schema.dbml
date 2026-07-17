@@ -33,6 +33,7 @@ Table job {
   */
   platform_id char(3) [not null]
   company_id char(35) [not null]
+  industry_id int [not null]
 
   Indexes {
     (min_salary) [name: "min_salary_index"]
@@ -161,6 +162,6 @@ Ref: job.company_id > company.company_id
 Ref: company.platform_id > platform.platform_id
 Ref: bridge_job_skill.job_id > job.job_id
 Ref: bridge_job_skill.skill_id > skills.skill_id
-Ref: job.job_id < industry.industry_id
+Ref: job.industry_id > industry.industry_id
 Ref: bridge_job_city.job_id > job.job_id
 Ref: bridge_job_city.city_id > city.city_id
