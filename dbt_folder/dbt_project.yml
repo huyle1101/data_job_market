@@ -39,3 +39,7 @@ vars:
   date_spine_start_date: "2015-01-01"
   date_spine_end_date: "2035-12-31"
   dbt_date:time_zone: "Asia/Ho_Chi_Minh"
+
+tests:
+  +store_failures: true # store test failures in a table for later inspection in an isolated schema
+  +schema: "data_quality_logs"
