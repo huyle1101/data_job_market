@@ -116,14 +116,13 @@ Table skills {
 }
 
 Table bridge_job_skill {
-  id int [pk, increment]
   job_id char(14) [not null]
   skill_id int [not null]
   proficiency_level enum [not null, default: 'Not Mentioned']
   // "Basic", "Intermediate", "Advanced", "Expert", "Nice to have", "Not Mentioned"
 
   Indexes {
-    (job_id, skill_id) [unique, name: "uq_job_skill"]
+    (job_id, skill_id) [pk, name: "uq_job_skill"]
   }
 }
 
