@@ -87,8 +87,9 @@ STG_SCHEMA = DataFrameSchema(
         "proficiency_level": Column(object, nullable=False, checks=Check(check_list_elements(PROFICIENCY_LEVELS), element_wise=True, error="proficiency_level must be a list of valid proficiency levels")),
  
         # timestamp columns
-        "scraped_at": Column(pa.DateTime, nullable=False),  # dbml target is [not null]; kept as string upstream, not yet cast to datetime
-        "extracted_at": Column(pa.DateTime, nullable=False),  # dbml target is [not null]; relax here until source completeness confirmed
+        "scraped_at": Column(pa.DateTime, nullable=False),
+        "extracted_at": Column(pa.DateTime, nullable=False), 
+        "inserted_at": Column(pa.DateTime, nullable=True) # null at this stage, will be filled in uni_processor.py before loading to postgres
     },
     
     
