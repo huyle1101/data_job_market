@@ -144,10 +144,11 @@ def cast_column_types(df: pd.DataFrame) -> pd.DataFrame:
         'max_experience',
         'min_salary',
         'max_salary',
-        'months_of_experience'
+        'posted_date_key',
+        'due_date_key'
     }
     datetime_cols = {'extracted_at', 'scraped_at'}
-    bool_cols = {'is_salary_disclosed', 'is_data_relevant', 'is_job_relevant', 'is_processed'}
+    bool_cols = {'is_salary_disclosed'}
     title_cols = {'seniority_level', 'salary_unit_text'}
     array_cols = {
         "city_name",
