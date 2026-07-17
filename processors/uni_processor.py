@@ -258,7 +258,8 @@ def run(recursive: bool=False) -> pd.DataFrame:
     if not rejected_df.empty:
         date_str = pd.Timestamp.now().strftime("%Y%m%d")
         dump_rejected(rejected_df, date_str)
-
+    
+    valid_df['inserted_at'] = pd.Timestamp.now(tz='Asia/Ho_Chi_Minh').tz_localize(None)
     return valid_df
 
 def load_to_postgres(
@@ -285,6 +286,9 @@ def load_to_postgres(
     if df.empty:
         log.warning(f"[load_to_postgres] Empty DataFrame, load failed: {schema}.{table_name}")
         return
+    
+    df = df.copy()
+    df['inserted_at'] = pd.Timestamp.now(tz='Asia/Ho_Chi_Minh').tz_localize(None)
 
     engine = create_engine(conn_str)
 
