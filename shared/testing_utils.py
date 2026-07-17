@@ -48,10 +48,10 @@ STG_SCHEMA = DataFrameSchema(
         "benefits": Column(pa.String, nullable=True),  # dbml: "Not specified" used in place of null
  
         
-        "employment_type": Column(pa.String, nullable=True, checks=Check.isin(EMPLOYMENT_TYPES)),
-        "seniority_level": Column(pa.String, nullable=True, checks=Check.isin(SENIORITY_LEVELS)),
-        "education_level": Column(pa.String, nullable=True, checks=Check.isin(EDUCATION_LEVELS)),
-        "work_type": Column(pa.String, nullable=True, checks=Check.isin(WORK_TYPES)),
+        "employment_type": Column(pa.String, nullable=False, checks=Check.isin(EMPLOYMENT_TYPES)),
+        "seniority_level": Column(pa.String, nullable=False, checks=Check.isin(SENIORITY_LEVELS)),
+        "education_level": Column(pa.String, nullable=False, checks=Check.isin(EDUCATION_LEVELS)),
+        "work_type": Column(pa.String, nullable=False, checks=Check.isin(WORK_TYPES)),
  
         # date key columns (YYYYMMDD)
         "posted_date_key": Column(pa.String, nullable=False, checks=Check.str_matches(r"^\d{8}$")),
@@ -75,7 +75,7 @@ STG_SCHEMA = DataFrameSchema(
     
         # industry columns
         "industry": Column(pa.String, nullable=True),
-        "industry_category": Column(pa.String, nullable=True, checks=Check.isin(INDUSTRY_CATEGORIES)),
+        "industry_category": Column(pa.String, nullable=False, checks=Check.isin(INDUSTRY_CATEGORIES)),
         
         # location columns
         "city_name": Column(object, nullable=False,checks=Check(check_list_elements(CITY_NAMES), element_wise=True, error="city_name must be a list of valid city names")),
@@ -83,7 +83,6 @@ STG_SCHEMA = DataFrameSchema(
         # array columns will be casted later in dbt
         "skills": Column(pa.Object, nullable=False), 
         "skill_category": Column(object, nullable=False,checks=Check(check_list_elements(SKILL_CATEGORIES), element_wise=True, error="skill_category must be a list of valid skill categories")),
-
         "proficiency_level": Column(object, nullable=False, checks=Check(check_list_elements(PROFICIENCY_LEVELS), element_wise=True, error="proficiency_level must be a list of valid proficiency levels")),
  
         # timestamp columns
