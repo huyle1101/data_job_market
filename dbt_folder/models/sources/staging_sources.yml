@@ -1,0 +1,52 @@
+version: 2
+
+sources:
+  - name: staging
+    schema: staging # real schema name in the source database
+
+    tables:
+      - name: stg_jobs # name of real table in the source database
+        columns:
+          - name: staging_id
+          - name: scraped_at
+          - name: extracted_at
+          - name: inserted_at
+
+          - name: platform
+          - name: keyword
+          - name: external_id
+          - name: job_url
+
+          - name: title
+          - name: job_description
+          - name: benefits
+          - name: employment_type
+          - name: seniority_level
+          - name: education_level
+          - name: work_type
+
+          - name: posted_date_key
+          - name: due_date_key
+
+          - name: min_salary
+          - name: max_salary
+          - name: is_salary_disclosed
+          - name: salary_currency
+          - name: salary_unit_text
+
+          - name: min_experience
+          - name: max_experience
+          - name: months_of_experience
+
+          - name: city_name
+
+          - name: company_name
+          - name: company_logo_url
+          - name: external_company_id
+
+          - name: industry
+          - name: industry_category
+
+          - name: skills
+          - name: skill_category
+          - name: proficiency_level
