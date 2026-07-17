@@ -1,5 +1,64 @@
 version: 2
 
+seeds:
+  - name: platform 
+    columns:
+    
+      - name: platform_id
+        tests:
+          - unique
+          - not_null
+          - accepted_values:
+              values: ['FCB', 'LKN', 'TCV', 'CRV', 'ITV', 'VNW']
+          - dbt_expectations.expect_column_values_to_be_of_type:
+              column_type: 'character'
+# character = char(n), character varying(n) = varchar(n) in PostgrSQL
+
+      - name: platform_name
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['Facebook', 'LinkedIn', 'TopCV', 'CareerViet', 'ITviec', 'VietnamWorks']
+          - dbt_expectations.expect_column_values_to_be_of_type:
+              column_type: 'character varying'
+
+  - name: city
+    columns:
+      - name: city_id
+        tests:
+          - unique
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_of_type:
+              column_type: 'character'
+
+      - name: city_name
+        tests:
+          - not_null
+          - accepted_values:
+              values: [
+                'Hanoi', 'Hue', 'Lai Chau', 'Dien Bien', 'Son La', 'Lang Son', 
+                'Quang Ninh', 'Thanh Hoa', 'Nghe An', 'Ha Tinh', 'Cao Bang', 
+                'Tuyen Quang', 'Lao Cai', 'Thai Nguyen', 'Phu Tho', 'Bac Ninh', 
+                'Hung Yen', 'Hai Phong', 'Ninh Binh', 'Quang Tri', 'Da Nang', 
+                'Quang Ngai', 'Gia Lai', 'Khanh Hoa', 'Lam Dong', 'Dak Lak', 
+                'Ho Chi Minh City', 'Dong Nai', 'Tay Ninh', 'Can Tho', 
+                'Vinh Long', 'Dong Thap', 'Ca Mau', 'An Giang'
+              ]
+          - dbt_expectations.expect_column_values_to_be_of_type:
+              column_type: 'character varying'
+
+      - name: latitude
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_of_type:
+              column_type: 'numeric'
+
+      - name: longitude
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_of_type:
+              column_type: 'numeric'
+
 models:
   - name: date # no .sql
     description: "static date table"
@@ -9,3 +68,5 @@ models:
         tests:
           - unique
           - not_null
+          - dbt_expectations.expect_column_values_to_be_of_type:
+              column_type: 'integer'
