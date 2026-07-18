@@ -11,8 +11,8 @@ from shared import transform_utils as tu
 
 PLATFORM = "careerviet"
 log = setup_process_log(PLATFORM)
-input_base_dir = Path("/data_job_market_repo/data/bronze/careerviet")
-kaggle_to_process_dir = Path("/data_job_market_repo/kaggle_to_process")
+input_base_dir = Path("f:/data_job_market_repo/data/bronze/careerviet")
+kaggle_to_process_dir = Path("f:/data_job_market_repo/kaggle_to_process")
 
 UNTOUCH_COLS = ["posted_date_key", "due_date_key", "benefits", "job_url", "platform",
                 "salary_currency", "salary_unit_text", "months_of_experience",
