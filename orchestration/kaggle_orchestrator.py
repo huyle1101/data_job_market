@@ -20,7 +20,7 @@ from shared.log_utils import setup_orchestration_log
 
 
 # config
-os.load_dotenv()
+load_dotenv()
 KAGGLE_USERNAME = os.getenv("KAGGLE_USERNAME")
 DATASET_SLUG = f"{KAGGLE_USERNAME}/to-process"
 
