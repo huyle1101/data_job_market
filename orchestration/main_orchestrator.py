@@ -451,35 +451,52 @@ def main_orchestrator() -> list[dict]:
 
     for result in kaggle_results:
         log.info(f"Kaggle pipeline's explicit result: {result}")
-        
+
     # finalize
     finalize_result = run_finalize_task.submit().result()
     log.info(f"Finalize's explicit result: {finalize_result}")
-    
-    # uni_processor + staging load 
-    staging_result = run_staging_task.submit().result()
+
+    # uni_processor + staging load — only runs if all Kaggle tasks succeed
+    kaggle_success = all(r["status"] == "success" for r in kaggle_results)
+
+    if kaggle_success:
+        staging_result = run_staging_task.submit().result()
+    else:
+        log.warning("Skipping staging load: Kaggle pipeline did not succeed")
+        staging_result = {"stage": "staging", "status": "skipped", "reason": "kaggle_pipeline not successful"}
+
     log.info(f"Staging's explicit result: {staging_result}")
 
-    
-    # dbt build
+
+    # dbt build — only runs if staging load succeeds
     log.info("Starting dbt build")
     dbt_results = []
 
+    if staging_result["status"] == "success":
+        try:
+            dbt_result = run_dbt_build.submit().result()
+            dbt_results.append(dbt_result)
 
-    try:
-        dbt_result = run_dbt_build.submit().result()
-        dbt_results.append(dbt_result)
+        except Exception as e:
+            log.error(f"dbt build failed. Error: {e}")
 
-    except Exception as e:
-        log.error(f"dbt build failed. Error: {e}")
-
+            dbt_results.append(
+                {
+                    "script": "dbt build",
+                    "status": "failed",
+                    "error": str(e),
+                }
+            )
+    else:
+        log.warning("Skipping dbt build: staging load did not succeed")
         dbt_results.append(
             {
                 "script": "dbt build",
-                "status": "failed",
-                "error": str(e),
+                "status": "skipped",
+                "reason": "staging load not successful",
             }
         )
+
     log.info(f"dbt build's explicit result: {dbt_results[0]}")
 
 if __name__ == "__main__":
