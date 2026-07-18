@@ -162,3 +162,75 @@ models:
                   "DevOps & SysAdmin", "Data Governance & Management", "Domain Knowledge",
                   "Soft Skill", "Foreign Language", "Uncategorized / Others",
               ]
+
+
+  - name: job
+    columns:
+      - name: job_id
+        description: "primary key"
+        tests:
+          - unique
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_of_type:
+              column_type: 'character'
+
+      - name: platform_id
+        description: "foreign key to platform table"
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_of_type:
+              column_type: 'character'
+          - relationships:
+              to: ref('platform')
+              field: platform_id
+
+      - name: company_id
+        description: "foreign key to company table"
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_of_type:
+              column_type: 'character'
+          - relationships:
+              to: ref('company')
+              field: company_id
+
+      - name: industry_id
+        description: "foreign key to industry table"
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_of_type:
+              column_type: 'integer'
+          - relationships:
+              to: ref('industry')
+              field: industry_id
+
+      - name: employment_type
+        tests:
+          - dbt_expectations.expect_column_values_to_be_of_type:
+              column_type: 'character varying'
+          - accepted_values:
+              values: ["Full-time", "Part-time", "Contract", "Internship", "Freelance"]
+      
+      - name: seniority_level
+        tests:  
+          - dbt_expectations.expect_column_values_to_be_of_type:
+              column_type: 'character varying'
+          - accepted_values:
+              values: ["Intern", "Junior", "Mid Level", "Senior", "Manager"]
+      
+      - name: work_type
+        tests:
+          - dbt_expectations.expect_column_values_to_be_of_type:
+              column_type: 'character varying'
+          - accepted_values:
+              values: ["On-site", "Remote", "Hybrid"]
+      
+      - name: keyword
+        tests:
+          - dbt_expectations.expect_column_values_to_be_of_type:
+              column_type: 'character varying'
+          - accepted_values:
+              values: [
+                  "Data Analytics", "Business Intelligence", "Data Engineering",
+                  "Data Architect", "Data Science", "Machine Learning", "MLOps", "AI Specialist", "Others"
+              ]
