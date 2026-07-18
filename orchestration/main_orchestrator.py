@@ -245,6 +245,74 @@ def run_staging_task() -> dict:
         return {"stage": "staging", "status": "failed", "error": str(e)}
 
 
+DBT_PROJECT_DIR = ROOT_DIR / "dbt_project"
+DBT_TIMEOUT_SECONDS = 10 * 60
+
+@task(
+    name="Run dbt build",
+    log_prints=True,
+    retries=0,
+    timeout_seconds=DBT_TIMEOUT_SECONDS + 60,
+)
+def run_dbt_build() -> dict:
+
+    if not (DBT_PROJECT_DIR / "dbt_project.yml").exists():
+        raise FileNotFoundError(
+            f"dbt_project.yml not found in: {DBT_PROJECT_DIR}"
+        )
+
+    dbt_exe = Path(sys.executable).with_name("dbt.exe")
+    dbt_command = str(dbt_exe) if dbt_exe.exists() else "dbt"
+
+    command = [
+        dbt_command,
+        "build",
+        "--project-dir",
+        str(DBT_PROJECT_DIR),
+        "--exclude",
+        "tag:static",
+    ]
+
+    log.info(f"Starting dbt build: {' '.join(command)}")
+
+    start_time = time.time()
+    creationflags = subprocess.CREATE_NEW_PROCESS_GROUP
+    preexec_fn = None
+
+    process = subprocess.Popen(
+        command,
+        cwd=str(DBT_PROJECT_DIR),
+        env=os.environ.copy(),
+        text=True,
+        creationflags=creationflags,
+        preexec_fn=preexec_fn,
+    )
+
+    try:
+        return_code = process.wait(timeout=DBT_TIMEOUT_SECONDS)
+    except subprocess.TimeoutExpired:
+        kill_process_tree(process.pid)
+        raise TimeoutError(
+            f"dbt build timed out after {DBT_TIMEOUT_SECONDS / 60:.0f} minutes"
+        )
+
+    elapsed = time.time() - start_time
+
+    if return_code != 0:
+        raise RuntimeError(
+            f"dbt build failed with return code {return_code}"
+        )
+
+    log.info(f"dbt build finished in {elapsed:.1f}s")
+
+    return {
+        "script": "dbt build",
+        "status": "success",
+        "elapsed_seconds": round(elapsed, 1),
+    }
+
+
+
 
 @flow(
     name="data-job-market-main-orchestrator",
@@ -309,6 +377,8 @@ def main_orchestrator() -> list[dict]:
     for result in crawl_results:
         log.info(f"Crawling's explicit result: {result}")
     
+    
+    # process
     process_futures = {}
 
     for process_script_name in PROCESS_SCRIPTS:
@@ -382,17 +452,35 @@ def main_orchestrator() -> list[dict]:
     for result in kaggle_results:
         log.info(f"Kaggle pipeline's explicit result: {result}")
         
+    # finalize
     finalize_result = run_finalize_task.submit().result()
     log.info(f"Finalize's explicit result: {finalize_result}")
     
+    # uni_processor + staging load 
     staging_result = run_staging_task.submit().result()
     log.info(f"Staging's explicit result: {staging_result}")
 
-    # for result in results:
-    #     log.info(result)
+    
+    # dbt build
+    log.info("Starting dbt build")
+    dbt_results = []
 
-    # return results
 
+    try:
+        dbt_result = run_dbt_build.submit().result()
+        dbt_results.append(dbt_result)
+
+    except Exception as e:
+        log.error(f"dbt build failed. Error: {e}")
+
+        dbt_results.append(
+            {
+                "script": "dbt build",
+                "status": "failed",
+                "error": str(e),
+            }
+        )
+    log.info(f"dbt build's explicit result: {dbt_results[0]}")
 
 if __name__ == "__main__":
     main_orchestrator()
