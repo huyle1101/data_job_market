@@ -1,5 +1,5 @@
 Table job {
-  job_id char(14) [pk, note: "JP_PLATFORMID_serial - JPLKN100000000"]
+  job_id char(35) [pk, note: "platform_id (3) + HASH(COALESCE(external_id))"]
   external_id varchar(25) [not null]
   job_url varchar(500)
   title text [not null]
@@ -47,7 +47,7 @@ Table job {
 }
 
 Table job_details {
-  job_id char(14) [pk]
+  job_id char(35) [pk]
   job_description text
   benefits text // nullable
 }
@@ -133,7 +133,7 @@ Table skills {
 }
 
 Table bridge_job_skill {
-  job_id char(14) [not null]
+  job_id char(35) [not null]
   skill_id int [not null]
   proficiency_level enum [not null, default: 'Not Mentioned']
   // "Basic", "Intermediate", "Advanced", "Expert", "Nice to have", "Not Mentioned"
@@ -145,7 +145,7 @@ Table bridge_job_skill {
 
 
 Table bridge_job_city {
-  job_id char(14) [not null]
+  job_id char(35) [not null]
   city_id char(3) [not null]
 
   Indexes {
