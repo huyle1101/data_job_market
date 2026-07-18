@@ -141,8 +141,8 @@ def run():
     for result_path in result_files:
         finalize_one(result_path, skills_store, industries_store)
 
-    # orchestration_log = setup_process_log("orchestration")
-    archive_orchestration_log(log=setup_orchestration_log)
+    orchestration_log = setup_process_log("orchestration")
+    archive_orchestration_log(orchestration_log)
 
     # check if taxnomy stores have changes and save them
     if skills_store.dirty:
