@@ -245,7 +245,7 @@ def run_staging_task() -> dict:
         return {"stage": "staging", "status": "failed", "error": str(e)}
 
 
-DBT_PROJECT_DIR = ROOT_DIR / "dbt_project"
+DBT_PROJECT_DIR = ROOT_DIR / "dbt_folder"
 DBT_TIMEOUT_SECONDS = 10 * 60
 
 @task(
