@@ -37,3 +37,4 @@ kaggle_staging/
 token_count.py
 test_*.py
 dbeaver_queries/
+wts_logs/
