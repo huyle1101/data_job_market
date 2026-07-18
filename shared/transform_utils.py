@@ -27,7 +27,7 @@ import difflib
 import unicodedata
 
 # helper cols are always present in df but never sent to the model
-helper_cols = ["is_job_relevant", "is_data_relevant", "is_processed", "error_log", "extracted_at"]
+helper_cols = ["is_job_relevant", "is_data_relevant", "is_processed", "error_log"]
 
 
 def load_prompt(name: str) -> str:
