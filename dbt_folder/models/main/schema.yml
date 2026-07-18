@@ -248,6 +248,11 @@ models:
               field: job_id
 
   - name: bridge_job_city
+    tests:
+    - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - job_id
+            - city_id
     columns:
       - name: job_id
         tests:
@@ -291,7 +296,7 @@ models:
           - relationships:
               to: ref('skills')
               field: skill_id
-              
+
       - name: proficiency_level
         tests:
           - dbt_expectations.expect_column_values_to_be_of_type:
