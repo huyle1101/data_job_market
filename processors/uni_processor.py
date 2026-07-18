@@ -91,9 +91,9 @@ def union_platforms(filtered: dict, platforms: list) -> pd.DataFrame:
 def dedup_stg(stg_df: pd.DataFrame) -> pd.DataFrame:
     """Dedup on composite key platform + external_id, keep first occurrence."""
     rows_before_dedup = len(stg_df)
-    stg_df = stg_df.drop_duplicates(subset=['platform', 'job_url'], keep='first').reset_index(drop=True)
+    stg_df = stg_df.drop_duplicates(subset=['platform', 'external_id'], keep='first').reset_index(drop=True)
     log.info(
-        f"Dedup [platform+job_url]: {rows_before_dedup} -> {len(stg_df)} "
+        f"Dedup [platform+external_id]: {rows_before_dedup} -> {len(stg_df)} "
         f"(removed {rows_before_dedup - len(stg_df)})"
     )
     return stg_df
