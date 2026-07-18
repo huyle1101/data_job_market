@@ -13,8 +13,8 @@ from shared import transform_utils as tu
 PLATFORM = "itviec"
 log = setup_process_log(PLATFORM)
 
-input_base_dir = Path(f"/data_job_market_repo/data/bronze/{PLATFORM}")
-kaggle_to_process_dir = Path("/data_job_market_repo/kaggle_to_process")
+input_base_dir = Path(f"f:/data_job_market_repo/data/bronze/{PLATFORM}")
+kaggle_to_process_dir = Path("f:/data_job_market_repo/kaggle_to_process")
 UNTOUCH_COLS = ["posted_date_key","due_date_key","benefits","job_url","platform","salary_currency","salary_unit_text","months_of_experience","company_logo_url", "min_salary","max_salary", "external_id", "company_name", "company_external_id", 'scraped_at']
 CONTEXT_COLS = ['job_description', 'title']
 FILL_NULL_COLS = ['city_name']

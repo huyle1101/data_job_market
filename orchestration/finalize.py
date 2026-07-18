@@ -10,7 +10,7 @@ from shared import transform_utils as tu
 from shared.log_utils import setup_process_log, setup_orchestration_log
 from shared.taxonomy import TaxonomyStore
 
-DOWNLOAD_ROOT = Path("/data_job_market_repo/kaggle_results")
+DOWNLOAD_ROOT = Path("f:/data_job_market_repo/kaggle_results")
 RESULT_DATA_DIR = DOWNLOAD_ROOT / "result_data"
 KAGGLE_LOG_DIR = DOWNLOAD_ROOT / "logs"
 ORCHESTRATION_LOG_SRC = DOWNLOAD_ROOT / "job-market-run-extraction.log"
@@ -19,7 +19,7 @@ LOG_BASE_DIR = Path(tu.__file__).resolve().parent.parent  # 2 levels above where
 PROCESS_LOG_DIR = LOG_BASE_DIR / "logs" / "process"
 ORCHESTRATION_LOG_DIR = LOG_BASE_DIR / "logs" / "orchestration"
 
-DATA_ROOT = Path("/data_job_market_repo/data")
+DATA_ROOT = Path("f:/data_job_market_repo/data")
 
 
 def bronze_dir(platform: str) -> Path:

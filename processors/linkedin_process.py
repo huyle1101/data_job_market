@@ -11,8 +11,8 @@ import hashlib
 
 PLATFORM = "linkedin"
 log = setup_process_log(PLATFORM)
-input_base_dir = Path(f"/data_job_market_repo/data/bronze/{PLATFORM}")
-kaggle_to_process_dir = Path("/data_job_market_repo/kaggle_to_process")
+input_base_dir = Path(f"f:/data_job_market_repo/data/bronze/{PLATFORM}")
+kaggle_to_process_dir = Path("f:/data_job_market_repo/kaggle_to_process")
 UNTOUCH_COLS = [
     'platform',
     'posted_date_key',
