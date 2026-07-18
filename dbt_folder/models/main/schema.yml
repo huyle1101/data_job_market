@@ -266,3 +266,35 @@ models:
           - relationships:
               to: ref('city')
               field: city_id
+  
+  - name: bridge_job_skill
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+            combination_of_columns:
+              - job_id
+              - skill_id
+    columns:
+      - name: job_id
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_of_type:
+              column_type: 'character'
+          - relationships:
+              to: ref('job')
+              field: job_id
+
+      - name: skill_id
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_of_type:
+              column_type: 'integer'
+          - relationships:
+              to: ref('skills')
+              field: skill_id
+              
+      - name: proficiency_level
+        tests:
+          - dbt_expectations.expect_column_values_to_be_of_type:
+              column_type: 'character varying'
+          - accepted_values:
+              values: ["Basic", "Intermediate", "Advanced", "Expert", "Nice to have", "Not Mentioned"]
