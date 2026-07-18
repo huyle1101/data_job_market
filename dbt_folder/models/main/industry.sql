@@ -1,6 +1,6 @@
 {{ config(
     materialized='incremental',
-    unique_key=['industry_name'] 
+    unique_key=['industry_name', 'industry_category'] 
 ) }}
 
 -- unique key defines a single unique record for the current incremental model, upserting new records based on it
@@ -20,7 +20,8 @@ new_industry AS (
 
     {% if is_incremental() %} -- if materialization is incremental, only select new records that are not already in the target model
     LEFT JOIN {{ this }} t -- this = already existing records in the target table
-    ON LOWER(TRIM(t.industry_name)) = LOWER(s.industry_name)
+        ON LOWER(TRIM(t.industry_name)) = LOWER(s.industry_name)
+        AND LOWER(TRIM(t.industry_category::TEXT)) = LOWER(s.industry_category)
     WHERE t.industry_id IS NULL
     {% endif %}
 ),
