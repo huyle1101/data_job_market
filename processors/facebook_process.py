@@ -99,7 +99,7 @@ def _process_one_date(log, date_str, date_input_dir, date_export_base):
         'job_post_detail':'job_description'
     }, inplace=True)
 
-    df = df[['platform', 'job_description', 'comments', 'posted_date_key', 'job_url', 'external_id']]
+    df = df[['platform', 'job_description', 'comments', 'posted_date_key', 'job_url', 'external_id', 'scraped_at']]
 
 
     config = {"untouch": UNTOUCH_COLS, "context": CONTEXT_COLS, "fill_null": FILL_NULL_COLS}

@@ -91,7 +91,8 @@ def _process_one_date(log, date_str, date_input_dir, date_export_base):
             "city_list":        extract_array_field(r, "workingLocations", "cityNameVI"),
             "benefits":         extract_array_field(r, "benefits", "benefitName"),
             "platform":         "VietnamWorks",
-            "months_of_experience": r.get("yearsOfExperience") // 12
+            "months_of_experience": r.get("yearsOfExperience") // 12,
+            "scraped_at": r.get("scraped_at"),
         })
 
     df = pd.DataFrame(rows)
