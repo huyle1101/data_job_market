@@ -88,7 +88,7 @@ STG_SCHEMA = DataFrameSchema(
         # timestamp columns
         "scraped_at": Column(pa.DateTime, nullable=False),
         "extracted_at": Column(pa.DateTime, nullable=False), 
-        "inserted_at": Column(pa.DateTime, nullable=True) # null at this stage, will be filled in uni_processor.py before loading to postgres
+        # "inserted_at": Column(pa.DateTime, nullable=True) # null at this stage, will be filled in uni_processor.py before loading to postgres
     },
     
     
