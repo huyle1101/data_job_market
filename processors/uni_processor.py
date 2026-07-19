@@ -260,7 +260,7 @@ def run(recursive: bool=False) -> pd.DataFrame:
         date_str = pd.Timestamp.now().strftime("%Y%m%d")
         dump_rejected(rejected_df, date_str)
     
-    valid_df['inserted_at'] = pd.Timestamp.now(tz='Asia/Ho_Chi_Minh').tz_localize(None)
+    # valid_df['inserted_at'] = pd.Timestamp.now(tz='Asia/Ho_Chi_Minh').tz_localize(None)
     return valid_df
 
 def load_to_postgres(
