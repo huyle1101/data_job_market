@@ -76,7 +76,8 @@ def _process_one_date(log, date_str, date_input_dir, date_export_base):
         "hiringOrganization.name":                   "company_name",
         "hiringOrganization.logo":                   "company_logo_url",
         "platform": "platform",
-        "city_name": "city_name"
+        "city_name": "city_name",
+        'scraped_at': 'scraped_at',
     }
 
     existing_cols = {src: dst for src, dst in keep_rename.items() if src in df.columns}
