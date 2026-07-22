@@ -27,7 +27,7 @@ log = setup_orchestration_log()
 ROOT_DIR = Path(r"F:\data_job_market_repo")
 
 MAX_PARALLEL_SCRIPTS = 6
-CRAWL_SCRIPT_TIMEOUT_SECONDS = 1 * 60 * 60
+CRAWL_SCRIPT_TIMEOUT_SECONDS = 1.5 * 60 * 60
 
 
 def kill_process_tree(pid: int) -> None:
