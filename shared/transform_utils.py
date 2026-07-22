@@ -354,11 +354,16 @@ example:
 '''
 
 
+def strip_thinking_block(raw: str) -> str:
+    """Remove <think>...</think> reasoning block before JSON extraction."""
+    return re.sub(r"<think>.*?</think>", "", raw, flags=re.DOTALL).strip()
+
 def parse_relevance_response(raw_response: str, expected_len: int, check_job_relevance: bool, log: logging.Logger) -> Optional[list[dict]]:
     if not raw_response or not raw_response.strip():
         log.error("Relevance response is empty")
         return None
-    json_str = extract_json_array(raw_response)
+    cleaned = strip_thinking_block(raw_response)
+    json_str = extract_json_array(cleaned)
     if not json_str:
         log.error("Relevance response does not contain a valid JSON array")
         return None
