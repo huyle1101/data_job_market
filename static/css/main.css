@@ -271,6 +271,17 @@ textarea {
     text-decoration: underline;
 }
 
+
+.brand-welcome {
+    margin: 0 0 700px;
+    color: var(--text);
+    font-size: 22px;
+    font-weight: 800;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    text-align: center;
+}
+
 .brand-logo {
     display: block;
     width: 100%;
