@@ -32,8 +32,8 @@ clean-targets:         # directories to be removed by `dbt clean`
 models:
   dbt_folder:
     # Config indicated by + and applies to all files under models/example/
-    example:
-      +materialized: view
+    main:
+      incremental_strategy: merge
 
 vars:
   date_spine_start_date: "2015-01-01"
