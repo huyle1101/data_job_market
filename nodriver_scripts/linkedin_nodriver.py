@@ -311,6 +311,7 @@ async def main():
             log.info(f"Taking long break after {i/10} keywords")
             await human_sleep(30, 90)
 
+        keyword += " posted in the past 24 hours"
         log.info(f"Searching: {keyword}")
         success = await search_jobs(tab, keyword)
         if not success:
