@@ -1,0 +1,10 @@
+version: 2
+
+seeds:
+  - name: city
+    config:
+      tags: ["static"]
+
+  - name: platform
+    config:
+      tags: ["static"]
