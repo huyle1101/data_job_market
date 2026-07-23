@@ -2,6 +2,8 @@ version: 2
 
 seeds:
   - name: platform 
+    config:
+      tags: ["static"]
     columns:
     
       - name: platform_id
@@ -23,6 +25,8 @@ seeds:
               column_type: 'character varying'
 
   - name: city
+    config:
+      tags: ["static"]
     columns:
       - name: city_id
         tests:
