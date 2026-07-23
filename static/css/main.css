@@ -208,7 +208,7 @@ textarea {
     }
 
     .brand-logo {
-	max-width: 320px;
+        max-width: 320px;
     }
 
     .brand-panel h2 {
@@ -232,14 +232,35 @@ textarea {
 
 .login-footer {
     display: flex;
-    justify-content: center;
-    flex-wrap: wrap;
-    gap: 6px 12px;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
     margin-top: 16px;
     color: var(--text-muted);
     font-size: 13px;
     text-align: center;
 }
+
+.footer-author {
+    display: block;
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 350;
+}
+
+.footer-divider {
+    width: 100%;
+    margin: 10px 0;
+    border-top: 1px dashed var(--border);
+}
+
+.footer-emails {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+}
+
 
 .login-footer a {
     color: var(--primary);
