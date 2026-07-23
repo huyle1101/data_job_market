@@ -19,7 +19,14 @@ body {
     min-height: 100vh;
     color: var(--text);
     background: var(--background);
-    font-family: Arial, sans-serif;
+    font-family: "Poppins", sans-serif;
+}
+
+button,
+input,
+select,
+textarea {
+    font: inherit;
 }
 
 .login-page {
@@ -63,10 +70,14 @@ body {
     box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
 }
 
+
 .login-panel h1 {
     margin: 0 0 28px;
     font-size: 32px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
 }
+
 
 .login-form {
     display: flex;
@@ -196,6 +207,10 @@ body {
         grid-row: 1;
     }
 
+    .brand-logo {
+	max-width: 320px;
+    }
+
     .brand-panel h2 {
         font-size: 40px;
     }
@@ -208,4 +223,37 @@ body {
         margin-top: 24px;
         text-align: center;
     }
+}
+
+.login-column {
+    width: 100%;
+    max-width: 420px;
+}
+
+.login-footer {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    margin-top: 16px;
+    color: var(--text-muted);
+    font-size: 13px;
+    text-align: center;
+}
+
+.login-footer a {
+    color: var(--primary);
+    text-decoration: none;
+}
+
+.login-footer a:hover {
+    text-decoration: underline;
+}
+
+.brand-logo {
+    display: block;
+    width: 100%;
+    max-width: 520px;
+    height: auto;
+    margin: 0 auto;
 }
