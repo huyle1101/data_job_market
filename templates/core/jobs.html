@@ -1,199 +1,255 @@
 {% load static %}
-
 <!DOCTYPE html>
 <html lang="en">
-
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Find Jobs | DataVia</title>
-
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
-
-    <link rel="stylesheet" href="{% static 'css/main.css' %}">
-</head>
-
-<body class="jobs-page">
-    <header class="jobs-header">
-        <div class="jobs-container jobs-navbar">
-            <a href="{% url 'jobs' %}" class="jobs-brand">
-                <img src="{% static 'images/DataVia.png' %}" alt="DataVia" class="jobs-brand-logo">
-            </a>
-
-            <nav class="jobs-nav">
-                <a href="{% url 'jobs' %}" class="active">Find Jobs</a>
-                <a href="#">Dashboard</a>
-                <a href="#">Job Tracker</a>
-                <a href="#">J.A.R.V.I.S</a>
-            </nav>
-
-            <div class="jobs-user">
-                {% if is_guest %}
-                <span>Guest</span>
-
-                <form method="post" action="{% url 'exit_guest' %}">
-                    {% csrf_token %}
-                    <button type="submit">Exit guest</button>
-                </form>
-                {% else %}
-                <span>{{ request.user.username }}</span>
-
-                <form method="post" action="{% url 'logout' %}">
-                    {% csrf_token %}
-                    <button type="submit">Log out</button>
-                </form>
-                {% endif %}
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <meta name="description"
+              content="DataVia - Vietnam's Data Job market aggregation and analytics platform.">
+        <title>Find Jobs | DataVia</title>
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap"
+              rel="stylesheet">
+        <link rel="stylesheet" href="{% static 'css/main.css' %}">
+    </head>
+    <body class="jobs-page">
+        <header class="jobs-header">
+            <div class="jobs-container jobs-navbar">
+                <a href="{% url 'jobs' %}" class="jobs-brand">
+                    <img src="{% static 'images/DataVia.png' %}"
+                         alt="DataVia"
+                         class="jobs-brand-logo">
+                </a>
+                <nav class="jobs-nav">
+                    <a href="{% url 'jobs' %}" class="active">Find Jobs</a>
+                    <a href="#">Dashboard</a>
+                    <a href="#">Job Tracker</a>
+                    <a href="#">J.A.R.V.I.S</a>
+                </nav>
+                <div class="jobs-user">
+                    {% if is_guest %}
+                        <span>Guest</span>
+                        <form method="post" action="{% url 'exit_guest' %}">
+                            {% csrf_token %}
+                            <button type="submit">Exit guest</button>
+                        </form>
+                    {% else %}
+                        <span>{{ request.user.username }}</span>
+                        <form method="post" action="{% url 'logout' %}">
+                            {% csrf_token %}
+                            <button type="submit">Log out</button>
+                        </form>
+                    {% endif %}
+                </div>
             </div>
-        </div>
-    </header>
-
-    <main class="jobs-main">
-        <div class="jobs-container">
-            <section class="jobs-filter">
-                <div class="keyword-search">
-                    <input type="search" id="keyword-input" name="keyword" placeholder="Search by title"
-                        autocomplete="off">
-
-                    <div id="keyword-suggestions" class="keyword-suggestions" hidden></div>
-                </div>
-
-                <select>
-                    <option>Years of experience</option>
-                </select>
-
-                <select>
-                    <option>Seniority level</option>
-                </select>
-
-                <select>
-                    <option>Location</option>
-                </select>
-
-                <button type="button">Search</button>
-            </section>
-
-            <section class="jobs-content">
-                <div class="jobs-heading">
-                    <div>
-                        <h1>Find your next Data job</h1>
-                        <p>{{ jobs|length }} jobs found</p>
+        </header>
+        <main class="jobs-main">
+            <div class="jobs-container">
+                <section class="jobs-filter">
+                    <div class="keyword-search">
+                        <input type="search"
+                               id="keyword-input"
+                               name="keyword"
+                               placeholder="Search by title"
+                               autocomplete="off">
+                        <div id="keyword-suggestions" class="keyword-suggestions" hidden></div>
                     </div>
-
-                    <form method="get" action="{% url 'jobs' %}" class="jobs-sort-controls">
-                        <select id="platform-filter" name="platform" aria-label="Filter by platform"
-                            onchange="this.form.submit()">
-                            <option value="" {% if not selected_platform %}selected{% endif %}>
-                                All platforms
-                            </option>
-
-                            {% for platform in platforms %}
-                            <option value="{{ platform }}" {% if selected_platform == platform %}selected{% endif %}>
-                                {{ platform }}
-                            </option>
-                            {% endfor %}
-                        </select>
-
-                        <select id="sort-filter" name="sort" aria-label="Sort jobs" onchange="this.form.submit()">
-                            <option value="newest" {% if selected_sort == "newest" %}selected{% endif %}>
-                                Newest first
-                            </option>
-
-                            <option value="oldest" {% if selected_sort == "oldest" %}selected{% endif %}>
-                                Oldest first
-                            </option>
-                        </select>
-                    </form>
-                </div>
-
-                <div class="jobs-grid">
-                    {% for job in jobs %}
-                    <article class="job-card">
-                        <div class="job-card-top">
-                            <div class="job-card-source">
-                                <span class="job-posted-date">
-                                    {{ job.posted_date_display }}
-                                </span>
-
-                                <span class="job-platform platform-{{ job.platform_name|slugify }}">
-                                    {{ job.platform_name }}
-                                </span>
+                    <select>
+                        <option>Seniority level</option>
+                    </select>
+                    <select>
+                        <option>Years of experience</option>
+                    </select>
+                    <select id="salary-filter" name="salary">
+                        <option value="">Salary range</option>
+                    </select>
+                    <select>
+                        <option>Location</option>
+                    </select>
+                    <button type="button">Search</button>
+                </section>
+                <section class="jobs-content">
+                    <div class="jobs-heading">
+                        <div>
+                            <h1>Find your next Data job</h1>
+                            <p>{{ jobs|length }} jobs found</p>
+                        </div>
+                        <form method="get" action="{% url 'jobs' %}" class="jobs-sort-controls">
+                            <input type="hidden"
+                                   id="platform-input"
+                                   name="platform"
+                                   value="{{ selected_platform }}">
+                            <input type="hidden" id="sort-input" name="sort" value="{{ selected_sort }}">
+                            <div class="custom-select custom-select-platform"
+                                 data-input="platform-input">
+                                <button type="button" class="custom-select-trigger" aria-expanded="false">
+                                    <span class="custom-select-label">
+                                        {% if selected_platform %}
+                                            {{ selected_platform }}
+                                        {% else %}
+                                            All platforms
+                                        {% endif %}
+                                    </span>
+                                </button>
+                                <div class="custom-select-menu" role="listbox">
+                                    <button type="button"
+                                            class="custom-select-option {% if not selected_platform %}is-selected{% endif %}"
+                                            data-value="">All platforms</button>
+                                    {% for platform in platforms %}
+                                        <button type="button"
+                                                class="custom-select-option {% if selected_platform == platform %}is-selected{% endif %}"
+                                                data-value="{{ platform }}">{{ platform }}</button>
+                                    {% endfor %}
+                                </div>
                             </div>
-
-                            <button type="button" class="job-save-button" aria-label="Save job"
-                                title="Add to my watchlist">
-                                ♡
-                            </button>
-                        </div>
-
-                        <div class="job-card-main">
-                            <div class="job-card-heading">
-                                <p class="job-company-name">
-                                    {{ job.company_name }}
-                                </p>
-
-                                <h2>{{ job.title }}</h2>
+                            <div class="custom-select custom-select-sort" data-input="sort-input">
+                                <button type="button" class="custom-select-trigger" aria-expanded="false">
+                                    <span class="custom-select-label">
+                                        {% if selected_sort == "oldest" %}
+                                            Oldest first
+                                        {% elif selected_sort == "past_7_days" %}
+                                            Past 7 days
+                                        {% elif selected_sort == "past_month" %}
+                                            Past month
+                                        {% else %}
+                                            Newest first
+                                        {% endif %}
+                                    </span>
+                                </button>
+                                <div class="custom-select-menu" role="listbox">
+                                    <button type="button"
+                                            class="custom-select-option {% if selected_sort == "newest" %}is-selected{% endif %}"
+                                            data-value="newest">Newest first</button>
+                                    <button type="button"
+                                            class="custom-select-option {% if selected_sort == "oldest" %}is-selected{% endif %}"
+                                            data-value="oldest">Oldest first</button>
+                                    <button type="button"
+                                            class="custom-select-option {% if selected_sort == "past_7_days" %}is-selected{% endif %}"
+                                            data-value="past_7_days">Past 7 days</button>
+                                    <button type="button"
+                                            class="custom-select-option {% if selected_sort == "past_month" %}is-selected{% endif %}"
+                                            data-value="past_month">Past month</button>
+                                </div>
                             </div>
-
-                            <div class="job-company-logo">
-                                {% if job.company_logo_url %}
-                                <img src="{{ job.company_logo_url }}" alt="{{ job.company_name }} logo">
-                                {% else %}
-                                {{ job.company_name|first|upper }}
-                                {% endif %}
-                            </div>
-                        </div>
-
-                        <div class="job-card-tags">
-                            {% if job.seniority_level %}
-                            <span>{{ job.seniority_level }}</span>
-                            {% endif %}
-
-                            {% if job.employment_type %}
-                            <span>{{ job.employment_type }}</span>
-                            {% endif %}
-
-                            {% if job.work_type %}
-                            <span>{{ job.work_type }}</span>
-                            {% endif %}
-                        </div>
-
-                        <div class="job-card-skills">
-                            {% for skill in job.display_skills %}
-                            <span>{{ skill }}</span>
-                            {% endfor %}
-
-                            {% if job.extra_skill_count %}
-                            <span>+{{ job.extra_skill_count }} skills</span>
-                            {% endif %}
-                        </div>
-
-                        <div class="job-card-footer">
-                            <div class="job-card-meta">
-                                <strong>{{ job.salary_display }}</strong>
-
-                                <span>
-                                    {% if job.cities %}
-                                    {{ job.cities|join:", " }}
-                                    {% else %}
-                                    Location not specified
+                        </form>
+                    </div>
+                    <div class="jobs-grid">
+                        {% for job in jobs %}
+                            <article class="job-card">
+                                <div class="job-card-top">
+                                    <div class="job-card-source">
+                                        <span class="job-posted-date">{{ job.posted_date_display }}</span>
+                                        <span class="job-platform platform-{{ job.platform_name|slugify }}">{{ job.platform_name }}</span>
+                                    </div>
+                                    <button type="button"
+                                            class="job-save-button"
+                                            aria-label="Save job"
+                                            title="Add to my watchlist">♡</button>
+                                </div>
+                                <div class="job-card-main">
+                                    <div class="job-card-heading">
+                                        <p class="job-company-name">{{ job.company_name }}</p>
+                                        <h2>{{ job.title }}</h2>
+                                    </div>
+                                    <div class="job-company-logo">
+                                        {% if job.company_logo_url %}
+                                            <img src="{{ job.company_logo_url }}" alt="{{ job.company_name }} logo">
+                                        {% else %}
+                                            {{ job.company_name|first|upper }}
+                                        {% endif %}
+                                    </div>
+                                </div>
+                                <div class="job-card-tags">
+                                    {% if job.seniority_level %}
+                                        <span>{{ job.seniority_level }}</span>
                                     {% endif %}
-                                </span>
-                            </div>
+                                    {% if job.employment_type %}
+                                        <span>{{ job.employment_type }}</span>
+                                    {% endif %}
+                                    {% if job.work_type %}
+                                        <span>{{ job.work_type }}</span>
+                                    {% endif %}
+                                </div>
+                                <div class="job-card-skills">
+                                    {% for skill in job.display_skills %}
+                                        <span>{{ skill }}</span>
+                                    {% endfor %}
+                                    {% if job.extra_skill_count %}
+                                        <span>+{{ job.extra_skill_count }} skills</span>
+                                    {% endif %}
+                                </div>
+                                <div class="job-card-footer">
+                                    <div class="job-card-meta">
+                                        <strong>{{ job.salary_display }}</strong>
+                                        <span>
+                                            {% if job.cities %}
+                                                {{ job.cities|join:", " }}
+                                            {% else %}
+                                                Location not specified
+                                            {% endif %}
+                                        </span>
+                                    </div>
+                                    <a href="#" class="job-details-button">Details</a>
+                                </div>
+                            </article>
+                        {% empty %}
+                            <p>No jobs found.</p>
+                        {% endfor %}
+                    </div>
+                </section>
+            </div>
+        </main>
+        <script>
+    const customSelects = document.querySelectorAll(".custom-select");
 
-                            <a href="#" class="job-details-button">
-                                Details
-                            </a>
-                        </div>
-                    </article>
-                    {% empty %}
-                    <p>No jobs found.</p>
-                    {% endfor %}
-                </div>
-            </section>
-        </div>
-    </main>
-</body>
+    function closeCustomSelects(except = null) {
+        customSelects.forEach(select => {
+            if (select !== except) {
+                select.classList.remove("is-open");
+                select.querySelector(".custom-select-trigger").setAttribute("aria-expanded", "false");
+            }
+        });
+    }
 
+    customSelects.forEach(select => {
+        const trigger = select.querySelector(".custom-select-trigger");
+        const label = select.querySelector(".custom-select-label");
+        const input = document.getElementById(select.dataset.input);
+        const options = select.querySelectorAll(".custom-select-option");
+
+        trigger.addEventListener("click", event => {
+            event.stopPropagation();
+
+            const shouldOpen = !select.classList.contains("is-open");
+
+            closeCustomSelects(select);
+            select.classList.toggle("is-open", shouldOpen);
+            trigger.setAttribute("aria-expanded", String(shouldOpen));
+        });
+
+        options.forEach(option => {
+            option.addEventListener("click", () => {
+                input.value = option.dataset.value;
+                label.textContent = option.textContent.trim();
+
+                options.forEach(item => item.classList.remove("is-selected"));
+                option.classList.add("is-selected");
+
+                select.classList.remove("is-open");
+                trigger.setAttribute("aria-expanded", "false");
+                select.closest("form").requestSubmit();
+            });
+        });
+    });
+
+    document.addEventListener("click", () => closeCustomSelects());
+
+    document.addEventListener("keydown", event => {
+        if (event.key === "Escape") {
+            closeCustomSelects();
+        }
+    });
+        </script>
+    </body>
 </html>

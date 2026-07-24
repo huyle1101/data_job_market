@@ -69,7 +69,7 @@ def jobs(request):
     if selected_platform not in platforms:
         selected_platform = ""
 
-    if selected_sort not in {"newest", "oldest"}:
+    if selected_sort not in {"newest", "oldest", "past_7_days", "past_month"}:
         selected_sort = "newest"
 
     jobs_data = fetch_jobs(
