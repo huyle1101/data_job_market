@@ -559,10 +559,12 @@ textarea {
 .jobs-heading select {
     min-height: 46px;
     padding: 0 14px;
+    color: var(--text);
+    background: var(--surface);
     border: 1px solid var(--border);
     border-radius: 8px;
-    background: var(--surface);
-    color: var(--text);
+    font-size: 14px;
+    font-weight: 400;
     outline: none;
 }
 
@@ -578,6 +580,7 @@ textarea {
     color: var(--surface);
     background: var(--primary);
     border-color: var(--primary);
+    font-size: 14px;
     font-weight: 600;
     cursor: pointer;
 }
@@ -598,10 +601,48 @@ textarea {
     gap: 20px;
 }
 
+.jobs-sort-controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.jobs-sort-controls select {
+    min-height: 46px;
+    padding: 0 14px;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 400;
+    outline: none;
+}
+
+.jobs-filter select,
+.jobs-sort-controls select,
+.jobs-heading select {
+    padding-right: 42px;
+    appearance: none;
+    -webkit-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 14px center;
+    background-size: 14px;
+}
+
+
+.jobs-sort-controls select:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px var(--primary-light);
+}
+
 .jobs-heading h1 {
     margin: 0;
-    font-size: 28px;
-    letter-spacing: -0.02em;
+    font-size: 25px;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: -0.015em;
 }
 
 .jobs-heading p {
@@ -649,6 +690,62 @@ textarea {
     font-weight: 500;
 }
 
+
+.job-card-source {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.job-platform {
+    padding: 4px 8px;
+    color: var(--primary);
+    background: var(--primary-light);
+    border: 1px solid transparent;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1.2;
+}
+
+.platform-careerviet {
+    color: #26316B;
+    background: #EEF0FF;
+    border-color: #DDE1FF;
+}
+
+.platform-topcv {
+    color: #008F4C;
+    background: #EAF8F1;
+    border-color: #CDEEDD;
+}
+
+.platform-facebook {
+    color: #1877F2;
+    background: #EAF2FF;
+    border-color: #D1E3FF;
+}
+
+.platform-linkedin {
+    color: #0A66C2;
+    background: #EAF3FA;
+    border-color: #CCE2F2;
+}
+
+.platform-vietnamworks {
+    color: #1358C8;
+    background: #EAF1FF;
+    border-color: #CFDEFA;
+}
+
+.platform-itviec {
+    color: #D71920;
+    background: #FDEDEE;
+    border-color: #F8CFD1;
+}
+
 .job-save-button {
     display: flex;
     width: 34px;
@@ -681,8 +778,9 @@ textarea {
 .job-company-name {
     margin: 0 0 6px;
     color: var(--text-muted);
-    font-size: 13px;
-    font-weight: 500;
+    font-size: 12.5px;
+    font-weight: 400;
+    line-height: 1.5;
 }
 
 .job-card-heading h2 {
@@ -690,9 +788,10 @@ textarea {
     margin: 0;
     overflow: hidden;
     color: var(--text);
-    font-size: 20px;
-    line-height: 1.35;
-    letter-spacing: -0.02em;
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 1.4;
+    letter-spacing: -0.01em;
     line-clamp: 2;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
@@ -702,14 +801,24 @@ textarea {
     display: flex;
     width: 52px;
     height: 52px;
+    overflow: hidden;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
     color: var(--primary);
     background: var(--primary-light);
+    border: 1px solid var(--border);
     border-radius: 12px;
     font-size: 20px;
     font-weight: 700;
+}
+
+
+.job-company-logo img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
 }
 
 .job-card-tags,
@@ -739,8 +848,8 @@ textarea {
 
 .job-card-skills span {
     color: var(--primary);
-    font-size: 12px;
-    font-weight: 600;
+    font-size: 11.5px;
+    font-weight: 500;
 }
 
 .job-card-footer {
@@ -758,7 +867,8 @@ textarea {
 
 .job-card-meta strong {
     color: var(--text);
-    font-size: 14px;
+    font-size: 13.5px;
+    font-weight: 600;
     line-height: 1.4;
 }
 
@@ -801,6 +911,16 @@ textarea {
 }
 
 @media (max-width: 640px) {
+    .jobs-sort-controls {
+        width: 100%;
+        flex-direction: column;
+    }
+
+    .jobs-sort-controls select {
+        width: 100%;
+    }
+
+
     .jobs-brand-logo {
         width: 160px;
         max-height: 44px;
