@@ -35,9 +35,12 @@
                     <span>OR</span>
                 </div>
 
-                <button type="button" class="guest-button">
-                    Quick start without login
-                </button>
+                <form method="post" action="{% url 'guest_access' %}">
+                    {% csrf_token %}
+                    <button type="submit" class="guest-button">
+                        Quick start without login
+                    </button>
+                </form>
             </div>
 
             <footer class="login-footer">

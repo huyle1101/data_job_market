@@ -39,10 +39,32 @@ def signup(request):
 
     return render(request, "core/signup.html", {"form": form})
 
+@require_POST
+def guest_access(request):
+    request.session["is_guest"] = True
+    request.session.set_expiry(0)
+    return redirect("jobs")
 
-@login_required(login_url="/")
+@require_POST
+def exit_guest(request):
+    request.session.pop("is_guest", None)
+    return redirect("home")
+
+# @login_required(login_url="/")
 def jobs(request):
-    return render(request, "core/jobs.html")
+    is_guest = (
+    not request.user.is_authenticated
+    and request.session.get("is_guest", False)
+)
+
+    if not request.user.is_authenticated and not is_guest:
+        return redirect("home")
+
+    return render(
+        request,
+        "core/jobs.html",
+        {"is_guest": is_guest},
+    )
 
 @require_POST
 def logout_view(request):
