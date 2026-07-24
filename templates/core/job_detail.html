@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% block title %}{{ job.title }} | DataVia{% endblock %}
+{% block meta_description %}
+  View details for {{ job.title }} at {{ job.company_name }}.
+{% endblock %}
+{% block body_class %}job-detail-page{% endblock %}
+{% block content %}
+  <main class="job-detail-main">
+    <div class="jobs-container">
+      <a href="{% url 'jobs' %}" class="job-detail-back">
+        <span class="back-icon">←</span>
+        <span>Back to jobs</span>
+      </a>
+      <div class="job-detail-layout">
+        <article class="job-detail-content">
+          <header class="job-detail-header">
+            <div class="job-detail-company-logo">
+              {% if job.company_logo_url %}
+                <img src="{{ job.company_logo_url }}" alt="{{ job.company_name }}">
+              {% else %}
+                <span>{{ job.company_name|first|upper }}</span>
+              {% endif %}
+            </div>
+            <div class="job-detail-heading">
+              <h1>{{ job.title }}</h1>
+              <div class="job-detail-company">
+                <span>{{ job.company_name }}</span>
+                {% if job.cities %}
+                  <span class="job-detail-separator">•</span>
+                  <span>{{ job.cities|join:", " }}</span>
+                {% endif %}
+              </div>
+              <div class="job-detail-tags">
+                {% if job.employment_type %}
+                  <span>{{ job.employment_type }}</span>
+                {% endif %}
+                {% if job.work_type %}
+                  <span>{{ job.work_type }}</span>
+                {% endif %}
+                {% if job.seniority_level %}
+                  <span>{{ job.seniority_level }}</span>
+                {% endif %}
+              </div>
+            </div>
+            <div class="job-detail-actions">
+              <a href="{{ job.job_url }}"
+                 class="job-apply-button"
+                 target="_blank"
+                 rel="noopener noreferrer">Apply on {{ job.platform_name }}</a>
+              <button type="button"
+                      class="job-bookmark-button"
+                      aria-label="Save job"
+                      title="Save job">♡</button>
+            </div>
+          </header>
+          <section class="job-detail-summary">
+            <div class="job-detail-summary-item">
+              <span class="summary-label">Salary</span>
+              <strong>{{ job.salary_display }}</strong>
+            </div>
+            <div class="job-detail-summary-item">
+              <span class="summary-label">Posted</span>
+              <strong>{{ job.posted_date_display }}</strong>
+            </div>
+            <div class="job-detail-summary-item">
+              <span class="summary-label">Experience</span>
+              <strong>{{ job.experience_display }}</strong>
+            </div>
+            <div class="job-detail-summary-item">
+              <span class="summary-label">Industry</span>
+              <strong>{{ job.industry_name|default:"Not specified" }}</strong>
+            </div>
+          </section>
+          {% if job.skills %}
+            <section class="job-detail-section">
+              <h2>Skills</h2>
+              <div class="job-detail-skills">
+                {% for skill in job.skills %}
+                  <span>{{ skill }}</span>
+                {% endfor %}
+              </div>
+            </section>
+          {% endif %}
+          <section class="job-detail-section">
+            <h2>Job description</h2>
+            <div class="job-detail-description">
+              {% if job.job_description %}
+                {{ job.job_description|linebreaks }}
+              {% else %}
+                <p>No job description is available.</p>
+              {% endif %}
+            </div>
+          </section>
+          {% if job.benefits %}
+            <section class="job-detail-section">
+              <h2>Benefits</h2>
+              <div class="job-detail-description">{{ job.benefits|linebreaks }}</div>
+            </section>
+          {% endif %}
+        </article>
+        <aside class="job-detail-sidebar">
+          <h2>Other Jobs</h2>
+          <div class="other-jobs-list">
+            {% for next_job in next_jobs %}
+              <article class="other-job-card">
+                <div class="other-job-header">
+                  <div class="other-job-logo">
+                    {% if next_job.company_logo_url %}
+                      <img src="{{ next_job.company_logo_url }}"
+                           alt="{{ next_job.company_name }}">
+                    {% else %}
+                      <span>{{ next_job.company_name|first|upper }}</span>
+                    {% endif %}
+                  </div>
+                  <div>
+                    <h3>
+                      <a href="{% url 'job_detail' next_job.job_id %}">{{ next_job.title }}</a>
+                    </h3>
+                    <p>{{ next_job.company_name }}</p>
+                  </div>
+                </div>
+                <div class="other-job-tags">
+                  {% if next_job.employment_type %}
+                    <span>{{ next_job.employment_type }}</span>
+                  {% endif %}
+                  {% if next_job.work_type %}
+                    <span>{{ next_job.work_type }}</span>
+                  {% endif %}
+                  {% if next_job.seniority_level %}
+                    <span>{{ next_job.seniority_level }}</span>
+                  {% endif %}
+                </div>
+                <div class="other-job-footer">
+                  <span>{{ next_job.posted_date_display }}</span>
+                  {% if next_job.cities %}
+                    <span>{{ next_job.cities|join:", " }}</span>
+                  {% endif %}
+                </div>
+              </article>
+            {% empty %}
+              <p>No other jobs found.</p>
+            {% endfor %}
+          </div>
+        </aside>
+      </div>
+    </div>
+  </main>
+{% endblock %}
