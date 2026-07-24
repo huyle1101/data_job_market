@@ -39,11 +39,11 @@ textarea {
 .login-layout {
     display: grid;
     width: 100%;
-    max-width: 1100px;
+    max-width: 1280px;
     margin: auto;
     grid-template-columns: 1fr 1fr;
     align-items: center;
-    gap: 100px;
+    gap: 120px;
     flex: 1;
 }
 
@@ -177,11 +177,11 @@ textarea {
     letter-spacing: -1px;
 }
 
-.brand-panel p {
+/* .brand-panel p {
     margin: 0;
     color: var(--text-muted);
     font-size: 18px;
-}
+} */
 
 .login-footer {
     margin-top: 24px;
@@ -271,12 +271,18 @@ textarea {
     text-decoration: underline;
 }
 
+.brand-content {
+    width: 600px;
+    margin: 0 auto;
+    transform: translate(-80px, -60px);
+}
+
 
 .brand-welcome {
-    margin: 0 0 700px;
-    color: var(--text);
-    font-size: 22px;
-    font-weight: 800;
+    margin: 0 0 40px;
+    color: #4B5563;
+    font-size: 36px;
+    font-weight: 500;
     line-height: 1.2;
     letter-spacing: -0.01em;
     text-align: center;
@@ -284,8 +290,58 @@ textarea {
 
 .brand-logo {
     display: block;
-    width: 100%;
+    width: 522px;
     max-width: 520px;
     height: auto;
     margin: 0 auto;
+    flex-shrink: 0;
+}
+
+.brand-features {
+    margin-top: 32px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding-left: 72px;
+}
+
+.feature-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    position: relative;
+    padding-left: 16px;
+}
+
+.feature-bar {
+    position: absolute;
+    left: 0;
+    top: 2px;
+    bottom: 2px;
+    width: 3px;
+    border-radius: 2px;
+}
+
+.feature-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    flex-shrink: 0;
+}
+
+.feature-text p {
+    margin: 0;
+    font-size: 13px;
+    color: var(--text-muted);
+    line-height: 1.4;
+    white-space: nowrap;
+}
+
+.feature-title {
+    font-weight: 700;
+    color: var(--text);
+    font-size: 14px;
 }
