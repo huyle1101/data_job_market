@@ -6,27 +6,125 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Jobs | DataVia</title>
+    <title>Find Jobs | DataVia</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="{% static 'css/main.css' %}">
 </head>
 
-<body>
-    <h1>Jobs page</h1>
+<body class="jobs-page">
+    <header class="jobs-header">
+        <div class="jobs-container jobs-navbar">
+            <a href="{% url 'jobs' %}" class="jobs-brand">
+                <img src="{% static 'images/DataVia.png' %}" alt="DataVia" class="jobs-brand-logo">
+            </a>
 
-    {% if is_guest %}
-    <p>Browsing as guest</p>
+            <nav class="jobs-nav">
+                <a href="{% url 'jobs' %}" class="active">Find Jobs</a>
+                <a href="#">Dashboard</a>
+                <a href="#">Job Tracker</a>
+                <a href="#">J.A.R.V.I.S</a>
+            </nav>
 
-    <form method="post" action="{% url 'exit_guest' %}">
-        {% csrf_token %}
-        <button type="submit">Exit guest</button>
-    </form>
-    {% else %}
-    <p>Logged in as {{ request.user.username }}</p>
+            <div class="jobs-user">
+                {% if is_guest %}
+                <span>Guest</span>
 
-    <form method="post" action="{% url 'logout' %}">
-        {% csrf_token %}
-        <button type="submit">Log out</button>
-    </form>
-    {% endif %}
+                <form method="post" action="{% url 'exit_guest' %}">
+                    {% csrf_token %}
+                    <button type="submit">Exit guest</button>
+                </form>
+                {% else %}
+                <span>{{ request.user.username }}</span>
+
+                <form method="post" action="{% url 'logout' %}">
+                    {% csrf_token %}
+                    <button type="submit">Log out</button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+    </header>
+
+    <main class="jobs-main">
+        <div class="jobs-container">
+            <section class="jobs-filter">
+                <div class="keyword-search">
+                    <input type="search" id="keyword-input" name="keyword" placeholder="Search by title"
+                        autocomplete="off">
+
+                    <div id="keyword-suggestions" class="keyword-suggestions" hidden></div>
+                </div>
+
+                <select>
+                    <option>Years of experience</option>
+                </select>
+
+                <select>
+                    <option>Seniority level</option>
+                </select>
+
+                <select>
+                    <option>Location</option>
+                </select>
+
+                <button type="button">Search</button>
+            </section>
+
+            <section class="jobs-content">
+                <div class="jobs-heading">
+                    <div>
+                        <h1>Find your next Data job</h1>
+                        <p>0 jobs found</p>
+                    </div>
+
+                    <select>
+                        <option>Newest first</option>
+                    </select>
+                </div>
+
+                <div class="jobs-grid">
+                    <article class="job-card">
+                        <div class="job-card-top">
+                            <span>Posted today</span>
+                            <button type="button" aria-label="Save job">♡</button>
+                        </div>
+
+                        <div class="job-card-company">
+                            <div>
+                                <p>Company name</p>
+                                <h2>Data Engineer</h2>
+                            </div>
+
+                            <div class="job-card-logo">D</div>
+                        </div>
+
+                        <div class="job-card-tags">
+                            <span>Mid-level</span>
+                            <span>Full-time</span>
+                            <span>Remote</span>
+                        </div>
+
+                        <p class="job-card-skills">
+                            Python · SQL · +4 skills
+                        </p>
+
+                        <div class="job-card-footer">
+                            <div>
+                                <strong>₫25M–₫40M/month</strong>
+                                <span>Da Nang</span>
+                            </div>
+
+                            <a href="#">Details</a>
+                        </div>
+                    </article>
+                </div>
+            </section>
+        </div>
+    </main>
 </body>
 
 </html>
