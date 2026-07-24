@@ -11,12 +11,22 @@
 
 <body>
     <h1>Jobs page</h1>
+
+    {% if is_guest %}
+    <p>Browsing as guest</p>
+
+    <form method="post" action="{% url 'exit_guest' %}">
+        {% csrf_token %}
+        <button type="submit">Exit guest</button>
+    </form>
+    {% else %}
     <p>Logged in as {{ request.user.username }}</p>
 
     <form method="post" action="{% url 'logout' %}">
         {% csrf_token %}
         <button type="submit">Log out</button>
     </form>
+    {% endif %}
 </body>
 
 </html>
