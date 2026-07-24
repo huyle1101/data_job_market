@@ -7,9 +7,11 @@ import html
 def remove_html_tags(text: str) -> str:
     if not isinstance(text, str):
         return text
-    text = re.sub(r"<[^>]+>", " ", text) # remove html tags
-    text = html.unescape(text) # turn html entities into human-readable characters
-    text = re.sub(r"\s+", " ", text) # collapse multiple spaces into 1
+    text = re.sub(r"<[^>]+>", " ", text)  # remove html tags
+    text = html.unescape(text)  # turn html entities into human-readable characters
+    text = re.sub(r"[ \t]+", " ", text)  # collapse multiple spaces/tabs into 1 (không đụng \n)
+    text = re.sub(r" *\n *", "\n", text) # strip whitespace around newlines
+    text = re.sub(r"\n{3,}", "\n\n", text)  # collapse multiple consecutive blank lines into a maximum of 1 blank line
     return text.strip()
  
  
