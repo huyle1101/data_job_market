@@ -46,29 +46,121 @@
         </header>
         <main class="jobs-main">
             <div class="jobs-container">
-                <section class="jobs-filter">
+                <form method="get" action="{% url 'jobs' %}" class="jobs-filter">
+                    <input type="hidden" name="platform" value="{{ selected_platform }}">
+                    <input type="hidden" name="sort" value="{{ selected_sort }}">
                     <div class="keyword-search">
                         <input type="search"
                                id="keyword-input"
                                name="keyword"
-                               placeholder="Search by title"
+                               value="{{ selected_keyword }}"
+                               placeholder="Search by keyword"
                                autocomplete="off">
                         <div id="keyword-suggestions" class="keyword-suggestions" hidden></div>
                     </div>
-                    <select>
-                        <option>Seniority level</option>
-                    </select>
-                    <select>
-                        <option>Years of experience</option>
-                    </select>
-                    <select id="salary-filter" name="salary">
-                        <option value="">Salary range</option>
-                    </select>
-                    <select>
-                        <option>Location</option>
-                    </select>
-                    <button type="button">Search</button>
-                </section>
+                    <input type="hidden"
+                           id="seniority-input"
+                           name="seniority"
+                           value="{{ selected_seniority }}">
+                    <div class="custom-select" data-input="seniority-input">
+                        <button type="button" class="custom-select-trigger" aria-expanded="false">
+                            <span class="custom-select-label">{{ selected_seniority|default:"Seniority level" }}</span>
+                        </button>
+                        <div class="custom-select-menu" role="listbox">
+                            <button type="button"
+                                    class="custom-select-option {% if not selected_seniority %}is-selected{% endif %}"
+                                    data-value="">Seniority level</button>
+                            {% for seniority in seniority_levels %}
+                                <button type="button"
+                                        class="custom-select-option {% if selected_seniority == seniority %}is-selected{% endif %}"
+                                        data-value="{{ seniority }}">{{ seniority }}</button>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    <input type="hidden"
+                           id="experience-input"
+                           name="experience"
+                           value="{{ selected_experience }}">
+                    <div class="custom-select" data-input="experience-input">
+                        <button type="button" class="custom-select-trigger" aria-expanded="false">
+                            <span class="custom-select-label">
+                                {% if selected_experience %}
+                                    {% for value, label in experience_options %}
+                                        {% if selected_experience == value %}{{ label }}{% endif %}
+                                    {% endfor %}
+                                {% else %}
+                                    Years of experience
+                                {% endif %}
+                            </span>
+                        </button>
+                        <div class="custom-select-menu" role="listbox">
+                            <button type="button"
+                                    class="custom-select-option {% if not selected_experience %}is-selected{% endif %}"
+                                    data-value="">Years of experience</button>
+                            {% for value, label in experience_options %}
+                                <button type="button"
+                                        class="custom-select-option {% if selected_experience == value %}is-selected{% endif %}"
+                                        data-value="{{ value }}">{{ label }}</button>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    <input type="hidden"
+                           id="salary-input"
+                           name="salary"
+                           value="{{ selected_salary }}">
+                    <div class="custom-select" data-input="salary-input">
+                        <button type="button" class="custom-select-trigger" aria-expanded="false">
+                            <span class="custom-select-label">
+                                {% if selected_salary %}
+                                    {% for value, label in salary_options %}
+                                        {% if selected_salary == value %}{{ label }}{% endif %}
+                                    {% endfor %}
+                                {% else %}
+                                    Salary range
+                                {% endif %}
+                            </span>
+                        </button>
+                        <div class="custom-select-menu" role="listbox">
+                            <button type="button"
+                                    class="custom-select-option {% if not selected_salary %}is-selected{% endif %}"
+                                    data-value="">Salary range</button>
+                            {% for value, label in salary_options %}
+                                <button type="button"
+                                        class="custom-select-option {% if selected_salary == value %}is-selected{% endif %}"
+                                        data-value="{{ value }}">{{ label }}</button>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    <input type="hidden"
+                           id="location-input"
+                           name="location"
+                           value="{{ selected_location }}">
+                    <div class="custom-select custom-select-location"
+                         data-input="location-input">
+                        <button type="button" class="custom-select-trigger" aria-expanded="false">
+                            <span class="custom-select-label">{{ selected_location|default:"Location" }}</span>
+                        </button>
+                        <div class="custom-select-menu" role="listbox">
+                            <div class="custom-select-search-wrap">
+                                <input type="search"
+                                       class="custom-select-search"
+                                       placeholder="Search location"
+                                       autocomplete="off">
+                            </div>
+                            <button type="button"
+                                    class="custom-select-option {% if not selected_location %}is-selected{% endif %}"
+                                    data-value="">All locations</button>
+                            {% for city in cities %}
+                                <button type="button"
+                                        class="custom-select-option {% if selected_location == city %}is-selected{% endif %}"
+                                        data-value="{{ city }}">{{ city }}</button>
+                            {% endfor %}
+                            <div class="custom-select-empty" hidden>No matching locations</div>
+                        </div>
+                    </div>
+                    <button type="submit" class="jobs-filter-submit">Search</button>
+                </form>
+                {{ keywords|json_script:"keyword-data" }}
                 <section class="jobs-content">
                     <div class="jobs-heading">
                         <div>
@@ -76,13 +168,19 @@
                             <p>{{ jobs|length }} jobs found</p>
                         </div>
                         <form method="get" action="{% url 'jobs' %}" class="jobs-sort-controls">
+                            <input type="hidden" name="keyword" value="{{ selected_keyword }}">
+                            <input type="hidden" name="seniority" value="{{ selected_seniority }}">
+                            <input type="hidden" name="experience" value="{{ selected_experience }}">
+                            <input type="hidden" name="salary" value="{{ selected_salary }}">
+                            <input type="hidden" name="location" value="{{ selected_location }}">
                             <input type="hidden"
                                    id="platform-input"
                                    name="platform"
                                    value="{{ selected_platform }}">
                             <input type="hidden" id="sort-input" name="sort" value="{{ selected_sort }}">
                             <div class="custom-select custom-select-platform"
-                                 data-input="platform-input">
+                                 data-input="platform-input"
+                                 data-auto-submit="true">
                                 <button type="button" class="custom-select-trigger" aria-expanded="false">
                                     <span class="custom-select-label">
                                         {% if selected_platform %}
@@ -103,7 +201,9 @@
                                     {% endfor %}
                                 </div>
                             </div>
-                            <div class="custom-select custom-select-sort" data-input="sort-input">
+                            <div class="custom-select custom-select-sort"
+                                 data-input="sort-input"
+                                 data-auto-submit="true">
                                 <button type="button" class="custom-select-trigger" aria-expanded="false">
                                     <span class="custom-select-label">
                                         {% if selected_sort == "oldest" %}
@@ -238,7 +338,9 @@
 
                 select.classList.remove("is-open");
                 trigger.setAttribute("aria-expanded", "false");
-                select.closest("form").requestSubmit();
+                if (select.dataset.autoSubmit === "true") {
+    select.closest("form").requestSubmit();
+}
             });
         });
     });
@@ -250,6 +352,187 @@
             closeCustomSelects();
         }
     });
+
+const keywordInput = document.getElementById("keyword-input");
+const keywordSuggestions = document.getElementById("keyword-suggestions");
+const keywordData = document.getElementById("keyword-data");
+const jobKeywords = keywordData ? JSON.parse(keywordData.textContent) : [];
+
+let activeSuggestionIndex = -1;
+
+function normalizeSearchText(value) {
+    return value
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .trim();
+}
+
+function closeKeywordSuggestions() {
+    keywordSuggestions.hidden = true;
+    keywordSuggestions.innerHTML = "";
+    activeSuggestionIndex = -1;
+}
+
+function selectKeywordSuggestion(title) {
+    keywordInput.value = title;
+    closeKeywordSuggestions();
+    keywordInput.focus();
+}
+
+function updateActiveSuggestion(items) {
+    items.forEach((item, index) => {
+        item.classList.toggle("is-active", index === activeSuggestionIndex);
+    });
+
+    if (activeSuggestionIndex >= 0) {
+        items[activeSuggestionIndex].scrollIntoView({ block: "nearest" });
+    }
+}
+
+function showKeywordSuggestions() {
+    const query = normalizeSearchText(keywordInput.value);
+
+    if (!query) {
+        closeKeywordSuggestions();
+        return;
+    }
+
+    const matches = jobKeywords
+        .filter(keyword => normalizeSearchText(keyword).includes(query))
+        .sort((a, b) => {
+            const aText = normalizeSearchText(a);
+            const bText = normalizeSearchText(b);
+            const aStarts = aText.startsWith(query);
+            const bStarts = bText.startsWith(query);
+
+            if (aStarts !== bStarts) {
+                return aStarts ? -1 : 1;
+            }
+
+            return a.length - b.length || a.localeCompare(b);
+        })
+        .slice(0, 8);
+
+    keywordSuggestions.innerHTML = "";
+    activeSuggestionIndex = -1;
+
+    if (!matches.length) {
+        const emptyItem = document.createElement("div");
+        emptyItem.className = "keyword-suggestion-empty";
+        emptyItem.textContent = "No matching job titles";
+        keywordSuggestions.appendChild(emptyItem);
+        keywordSuggestions.hidden = false;
+        return;
+    }
+
+matches.forEach(keyword => {
+    const option = document.createElement("button");
+    option.type = "button";
+    option.className = "keyword-suggestion-item";
+    option.textContent = keyword;
+
+    option.addEventListener("click", () => {
+        selectKeywordSuggestion(keyword);
+    });
+
+    keywordSuggestions.appendChild(option);
+});
+
+    keywordSuggestions.hidden = false;
+}
+
+keywordInput.addEventListener("input", showKeywordSuggestions);
+
+keywordInput.addEventListener("focus", () => {
+    if (keywordInput.value.trim()) {
+        showKeywordSuggestions();
+    }
+});
+
+keywordInput.addEventListener("keydown", event => {
+    const items = [...keywordSuggestions.querySelectorAll(".keyword-suggestion-item")];
+
+    if (keywordSuggestions.hidden || !items.length) {
+        return;
+    }
+
+    if (event.key === "ArrowDown") {
+        event.preventDefault();
+        activeSuggestionIndex = (activeSuggestionIndex + 1) % items.length;
+        updateActiveSuggestion(items);
+    } else if (event.key === "ArrowUp") {
+        event.preventDefault();
+        activeSuggestionIndex =
+            (activeSuggestionIndex - 1 + items.length) % items.length;
+        updateActiveSuggestion(items);
+    } else if (event.key === "Enter" && activeSuggestionIndex >= 0) {
+        event.preventDefault();
+        selectKeywordSuggestion(items[activeSuggestionIndex].textContent);
+    } else if (event.key === "Escape") {
+        closeKeywordSuggestions();
+    }
+});
+
+document.addEventListener("click", event => {
+    if (!event.target.closest(".keyword-search")) {
+        closeKeywordSuggestions();
+    }
+});
+
+document.querySelectorAll(".custom-select-search").forEach(searchInput => {
+    const select = searchInput.closest(".custom-select");
+    const menu = searchInput.closest(".custom-select-menu");
+    const trigger = select.querySelector(".custom-select-trigger");
+    const emptyMessage = menu.querySelector(".custom-select-empty");
+    const options = [...menu.querySelectorAll(".custom-select-option")]
+        .filter(option => option.dataset.value);
+
+    menu.addEventListener("click", event => {
+        event.stopPropagation();
+    });
+
+    trigger.addEventListener("click", () => {
+        setTimeout(() => {
+            if (!select.classList.contains("is-open")) {
+                return;
+            }
+
+            searchInput.value = "";
+            options.forEach(option => option.style.display = "");
+            emptyMessage.hidden = true;
+            searchInput.focus();
+        });
+    });
+
+    searchInput.addEventListener("input", () => {
+        const query = searchInput.value
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .toLowerCase()
+            .trim();
+
+        let matchCount = 0;
+
+        options.forEach(option => {
+            const city = option.textContent
+                .normalize("NFD")
+                .replace(/[\u0300-\u036f]/g, "")
+                .toLowerCase();
+
+            const matched = city.includes(query);
+            option.style.display = matched ? "" : "none";
+
+            if (matched) {
+                matchCount++;
+            }
+        });
+
+        emptyMessage.hidden = matchCount > 0;
+    });
+});
+
+
         </script>
     </body>
 </html>

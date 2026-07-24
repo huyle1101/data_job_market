@@ -539,6 +539,23 @@ textarea {
     width: 100%;
 }
 
+.jobs-filter .custom-select {
+    width: 100%;
+    min-width: 0;
+}
+
+.jobs-filter .custom-select-trigger {
+    min-height: 46px;
+}
+
+.jobs-filter .custom-select-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+
+
 .keyword-suggestions {
     position: absolute;
     top: calc(100% + 6px);
@@ -553,10 +570,45 @@ textarea {
     box-shadow: 0 12px 24px rgba(15, 23, 42, 0.12);
 }
 
+.keyword-suggestions {
+    padding: 6px;
+}
+
+.jobs-filter .keyword-suggestion-item {
+    display: block;
+    width: 100%;
+    min-height: 40px;
+    padding: 9px 11px;
+    overflow: hidden;
+    color: var(--text);
+    background: transparent;
+    border: 0;
+    border-radius: 7px;
+    font-size: 13.5px;
+    font-weight: 400;
+    line-height: 1.4;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.jobs-filter .keyword-suggestion-item:hover,
+.jobs-filter .keyword-suggestion-item.is-active {
+    color: var(--primary);
+    background: var(--primary-light);
+}
+
+.keyword-suggestion-empty {
+    padding: 10px 11px;
+    color: var(--text-muted);
+    font-size: 13px;
+}
+
 
 .jobs-filter input,
 .jobs-filter select,
-.jobs-filter button,
+.jobs-filter-submit,
 .jobs-heading select {
     min-height: 46px;
     padding: 0 14px;
@@ -576,7 +628,7 @@ textarea {
     box-shadow: 0 0 0 3px var(--primary-light);
 }
 
-.jobs-filter button {
+.jobs-filter-submit {
     padding: 0 24px;
     color: var(--surface);
     background: var(--primary);
@@ -586,7 +638,7 @@ textarea {
     cursor: pointer;
 }
 
-.jobs-filter button:hover {
+.jobs-filter-submit:hover {
     background: var(--primary-dark);
 }
 
@@ -718,6 +770,44 @@ textarea {
     font-size: 13px;
     content: "✓";
 }
+
+.custom-select-location .custom-select-menu {
+    max-height: 320px;
+}
+
+.custom-select-search-wrap {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    padding: 4px 4px 8px;
+    background: var(--surface);
+}
+
+.jobs-filter .custom-select-search {
+    width: 100%;
+    min-height: 36px;
+    padding: 0 10px;
+    color: var(--text);
+    background: var(--background);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    font-size: 13px;
+    outline: none;
+}
+
+.jobs-filter .custom-select-search:focus {
+    background: var(--surface);
+    border-color: var(--primary);
+    box-shadow: 0 0 0 2px var(--primary-light);
+}
+
+.custom-select-empty {
+    padding: 10px;
+    color: var(--text-muted);
+    font-size: 13px;
+    text-align: center;
+}
+
 
 
 
@@ -1015,7 +1105,7 @@ textarea {
         grid-template-columns: repeat(2, 1fr);
     }
 
-    .jobs-filter button {
+    .jobs-filter-submit {
         grid-column: span 2;
     }
 
@@ -1058,7 +1148,7 @@ textarea {
         grid-template-columns: 1fr;
     }
 
-    .jobs-filter button {
+    .jobs-filter-submit {
         grid-column: auto;
     }
 
