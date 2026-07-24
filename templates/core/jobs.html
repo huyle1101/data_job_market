@@ -78,18 +78,48 @@
                 <div class="jobs-heading">
                     <div>
                         <h1>Find your next Data job</h1>
-                        <p>3 jobs found</p>
+                        <p>{{ jobs|length }} jobs found</p>
                     </div>
 
-                    <select>
-                        <option>Newest first</option>
-                    </select>
+                    <form method="get" action="{% url 'jobs' %}" class="jobs-sort-controls">
+                        <select id="platform-filter" name="platform" aria-label="Filter by platform"
+                            onchange="this.form.submit()">
+                            <option value="" {% if not selected_platform %}selected{% endif %}>
+                                All platforms
+                            </option>
+
+                            {% for platform in platforms %}
+                            <option value="{{ platform }}" {% if selected_platform == platform %}selected{% endif %}>
+                                {{ platform }}
+                            </option>
+                            {% endfor %}
+                        </select>
+
+                        <select id="sort-filter" name="sort" aria-label="Sort jobs" onchange="this.form.submit()">
+                            <option value="newest" {% if selected_sort == "newest" %}selected{% endif %}>
+                                Newest first
+                            </option>
+
+                            <option value="oldest" {% if selected_sort == "oldest" %}selected{% endif %}>
+                                Oldest first
+                            </option>
+                        </select>
+                    </form>
                 </div>
 
                 <div class="jobs-grid">
+                    {% for job in jobs %}
                     <article class="job-card">
                         <div class="job-card-top">
-                            <span class="job-posted-date">Posted today</span>
+                            <div class="job-card-source">
+                                <span class="job-posted-date">
+                                    {{ job.posted_date_display }}
+                                </span>
+
+                                <span class="job-platform platform-{{ job.platform_name|slugify }}">
+                                    {{ job.platform_name }}
+                                </span>
+                            </div>
 
                             <button type="button" class="job-save-button" aria-label="Save job"
                                 title="Add to my watchlist">
@@ -99,31 +129,57 @@
 
                         <div class="job-card-main">
                             <div class="job-card-heading">
-                                <p class="job-company-name">Company name</p>
-                                <h2>Data Engineer</h2>
+                                <p class="job-company-name">
+                                    {{ job.company_name }}
+                                </p>
+
+                                <h2>{{ job.title }}</h2>
                             </div>
 
-                            <div class="job-company-logo" aria-label="Company logo">
-                                D
+                            <div class="job-company-logo">
+                                {% if job.company_logo_url %}
+                                <img src="{{ job.company_logo_url }}" alt="{{ job.company_name }} logo">
+                                {% else %}
+                                {{ job.company_name|first|upper }}
+                                {% endif %}
                             </div>
                         </div>
 
                         <div class="job-card-tags">
-                            <span>Mid-level</span>
-                            <span>Full-time</span>
-                            <span>Remote</span>
+                            {% if job.seniority_level %}
+                            <span>{{ job.seniority_level }}</span>
+                            {% endif %}
+
+                            {% if job.employment_type %}
+                            <span>{{ job.employment_type }}</span>
+                            {% endif %}
+
+                            {% if job.work_type %}
+                            <span>{{ job.work_type }}</span>
+                            {% endif %}
                         </div>
 
                         <div class="job-card-skills">
-                            <span>Python</span>
-                            <span>SQL</span>
-                            <span>+4 skills</span>
+                            {% for skill in job.display_skills %}
+                            <span>{{ skill }}</span>
+                            {% endfor %}
+
+                            {% if job.extra_skill_count %}
+                            <span>+{{ job.extra_skill_count }} skills</span>
+                            {% endif %}
                         </div>
 
                         <div class="job-card-footer">
                             <div class="job-card-meta">
-                                <strong>₫25M–₫40M/month</strong>
-                                <span>Da Nang</span>
+                                <strong>{{ job.salary_display }}</strong>
+
+                                <span>
+                                    {% if job.cities %}
+                                    {{ job.cities|join:", " }}
+                                    {% else %}
+                                    Location not specified
+                                    {% endif %}
+                                </span>
                             </div>
 
                             <a href="#" class="job-details-button">
@@ -131,89 +187,9 @@
                             </a>
                         </div>
                     </article>
-
-                    <article class="job-card">
-                        <div class="job-card-top">
-                            <span class="job-posted-date">Posted 2 days ago</span>
-
-                            <button type="button" class="job-save-button" aria-label="Save job"
-                                title="Add to my watchlist">
-                                ♡
-                            </button>
-                        </div>
-
-                        <div class="job-card-main">
-                            <div class="job-card-heading">
-                                <p class="job-company-name">Tech Solutions Vietnam</p>
-                                <h2>Senior Data Analyst</h2>
-                            </div>
-
-                            <div class="job-company-logo">T</div>
-                        </div>
-
-                        <div class="job-card-tags">
-                            <span>Senior</span>
-                            <span>Full-time</span>
-                            <span>Hybrid</span>
-                        </div>
-
-                        <div class="job-card-skills">
-                            <span>SQL</span>
-                            <span>Power BI</span>
-                            <span>+5 skills</span>
-                        </div>
-
-                        <div class="job-card-footer">
-                            <div class="job-card-meta">
-                                <strong>₫30M–₫45M/month</strong>
-                                <span>Ho Chi Minh City</span>
-                            </div>
-
-                            <a href="#" class="job-details-button">Details</a>
-                        </div>
-                    </article>
-
-                    <article class="job-card">
-                        <div class="job-card-top">
-                            <span class="job-posted-date">Posted 5 days ago</span>
-
-                            <button type="button" class="job-save-button" aria-label="Save job"
-                                title="Add to my watchlist">
-                                ♡
-                            </button>
-                        </div>
-
-                        <div class="job-card-main">
-                            <div class="job-card-heading">
-                                <p class="job-company-name">Data Innovation Group</p>
-                                <h2>Machine Learning Engineer</h2>
-                            </div>
-
-                            <div class="job-company-logo">D</div>
-                        </div>
-
-                        <div class="job-card-tags">
-                            <span>Mid-level</span>
-                            <span>Full-time</span>
-                            <span>On-site</span>
-                        </div>
-
-                        <div class="job-card-skills">
-                            <span>Python</span>
-                            <span>PyTorch</span>
-                            <span>+6 skills</span>
-                        </div>
-
-                        <div class="job-card-footer">
-                            <div class="job-card-meta">
-                                <strong>Salary not disclosed</strong>
-                                <span>Ha Noi</span>
-                            </div>
-
-                            <a href="#" class="job-details-button">Details</a>
-                        </div>
-                    </article>
-
+                    {% empty %}
+                    <p>No jobs found.</p>
+                    {% endfor %}
                 </div>
             </section>
         </div>
