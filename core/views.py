@@ -9,6 +9,7 @@ from .queries import (
     fetch_jobs,
     fetch_platforms,
     fetch_seniority_levels,
+    count_jobs
 )
 
 EXPERIENCE_OPTIONS = [
@@ -116,16 +117,36 @@ def jobs(request):
     if selected_location not in cities:
         selected_location = ""
 
+    filter_args = {
+        "platform": selected_platform or None,
+        "sort": selected_sort,
+        "keyword": selected_keyword or None,
+        "seniority": selected_seniority or None,
+        "experience": selected_experience or None,
+        "salary": selected_salary or None,
+        "location": selected_location or None,
+    }
+
+    per_page = 30
+    total_jobs = count_jobs(**filter_args)
+    total_pages = max((total_jobs + per_page - 1) // per_page, 1)
+
+    try:
+        current_page = int(request.GET.get("page", 1))
+    except (TypeError, ValueError):
+        current_page = 1
+
+    current_page = max(1, min(current_page, total_pages))
+    offset = (current_page - 1) * per_page
+
     jobs_data = fetch_jobs(
-        limit=30,
-        platform=selected_platform or None,
-        sort=selected_sort,
-        keyword=selected_keyword or None,
-        seniority=selected_seniority or None,
-        experience=selected_experience or None,
-        salary=selected_salary or None,
-        location=selected_location or None,
+        limit=per_page,
+        offset=offset,
+        **filter_args,
     )
+
+    query_params = request.GET.copy()
+    query_params.pop("page", None)
 
     return render(
         request,
@@ -146,6 +167,14 @@ def jobs(request):
             "selected_experience": selected_experience,
             "selected_salary": selected_salary,
             "selected_location": selected_location,
+            "total_jobs": total_jobs,
+            "current_page": current_page,
+            "total_pages": total_pages,
+            "has_previous": current_page > 1,
+            "has_next": current_page < total_pages,
+            "previous_page": current_page - 1,
+            "next_page": current_page + 1,
+            "query_string": query_params.urlencode(),
         },
     )
     

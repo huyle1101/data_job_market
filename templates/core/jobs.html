@@ -127,7 +127,7 @@
                 <div class="jobs-heading">
                     <div>
                         <h1>Find your next Data job</h1>
-                        <p>{{ jobs|length }} jobs found</p>
+                        <p>{{ total_jobs }} job{{ total_jobs|pluralize }} found</p>
                     </div>
                     <form method="get" action="{% url 'jobs' %}" class="jobs-sort-controls">
                         <input type="hidden" name="keyword" value="{{ selected_keyword }}">
@@ -259,12 +259,29 @@
                         <p>No jobs found.</p>
                     {% endfor %}
                 </div>
+                {% if total_pages > 1 %}
+                    <nav class="jobs-pagination" aria-label="Job results pages">
+                        {% if has_previous %}
+                            <a href="?{% if query_string %}{{ query_string }}&{% endif %}page={{ previous_page }}"
+                               class="pagination-button">Previous</a>
+                        {% else %}
+                            <span class="pagination-button disabled">Previous</span>
+                        {% endif %}
+                        <span class="pagination-status">Page {{ current_page }} of {{ total_pages }}</span>
+                        {% if has_next %}
+                            <a href="?{% if query_string %}{{ query_string }}&{% endif %}page={{ next_page }}"
+                               class="pagination-button">Next</a>
+                        {% else %}
+                            <span class="pagination-button disabled">Next</span>
+                        {% endif %}
+                    </nav>
+                {% endif %}
             </section>
         </div>
     </main>
 {% endblock %}
 {% block scripts %}
-<script>
+    <script>
     const customSelects = document.querySelectorAll(".custom-select");
 
     function closeCustomSelects(except = null) {
@@ -497,5 +514,5 @@ document.querySelectorAll(".custom-select-search").forEach(searchInput => {
 });
 
 
-</script>
+    </script>
 {% endblock %}
