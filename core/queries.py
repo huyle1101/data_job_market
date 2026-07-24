@@ -49,6 +49,36 @@ def _format_salary(job):
 
     return f"{salary}/{unit}" if unit else salary
 
+def _format_year_value(months):
+    if months is None:
+        return None
+
+    years = months / 12
+
+    if float(years).is_integer():
+        return str(int(years))
+
+    return f"{years:.1f}".rstrip("0").rstrip(".")
+
+
+def _format_experience_range(min_months, max_months):
+    if min_months is None and max_months is None:
+        return "Not specified"
+
+    if min_months is None:
+        min_months = max_months
+
+    if max_months is None:
+        max_months = min_months
+
+    min_years = _format_year_value(min_months)
+    max_years = _format_year_value(max_months)
+
+    if min_years == max_years:
+        return f"{min_years} year" if min_years == "1" else f"{min_years} years"
+
+    return f"{min_years} – {max_years} years"
+
 
 def _format_posted_date(posted_date):
     if posted_date is None:
@@ -365,6 +395,231 @@ def fetch_jobs(
 
     return jobs
 
+def fetch_job_detail(job_id):
+    query = """
+        WITH city_data AS (
+            SELECT
+                bjc.job_id,
+                ARRAY_AGG(
+                    DISTINCT c.city_name::TEXT
+                    ORDER BY c.city_name::TEXT
+                ) AS cities
+            FROM main.bridge_job_city AS bjc
+            JOIN main.city AS c
+                ON bjc.city_id = c.city_id
+            GROUP BY bjc.job_id
+        ),
+
+        skill_cleaned AS (
+            SELECT
+                bjs.job_id,
+                REGEXP_REPLACE(
+                    BTRIM(s.skill_name),
+                    '\\s+',
+                    ' ',
+                    'g'
+                ) AS skill_name
+            FROM main.bridge_job_skill AS bjs
+            JOIN main.skills AS s
+                ON bjs.skill_id = s.skill_id
+            WHERE NULLIF(BTRIM(s.skill_name), '') IS NOT NULL
+        ),
+
+        skill_deduplicated AS (
+            SELECT
+                job_id,
+                LOWER(skill_name) AS skill_key,
+                MIN(skill_name) AS skill_name
+            FROM skill_cleaned
+            GROUP BY
+                job_id,
+                LOWER(skill_name)
+        ),
+
+        skill_data AS (
+            SELECT
+                job_id,
+                ARRAY_AGG(
+                    skill_name
+                    ORDER BY skill_name
+                ) AS skills
+            FROM skill_deduplicated
+            GROUP BY job_id
+        )
+
+        SELECT
+            j.job_id,
+            j.title,
+            j.job_url,
+            j.keyword::TEXT AS keyword,
+            j.employment_type::TEXT AS employment_type,
+            j.seniority_level::TEXT AS seniority_level,
+            j.education_level::TEXT AS education_level,
+            j.work_type::TEXT AS work_type,
+            j.min_salary,
+            j.max_salary,
+            j.is_salary_disclosed,
+            j.salary_currency::TEXT AS salary_currency,
+            j.salary_unit_text::TEXT AS salary_unit_text,
+            j.min_months_of_experience,
+            j.max_months_of_experience,
+
+            d.full_date AS posted_date,
+            due_date.full_date AS due_date,
+
+            p.platform_name::TEXT AS platform_name,
+
+            c.company_name,
+            c.company_logo_url,
+
+            i.industry_name,
+            i.industry_category::TEXT AS industry_category,
+
+            jd.job_description,
+            jd.benefits,
+
+            COALESCE(cd.cities, ARRAY[]::TEXT[]) AS cities,
+            COALESCE(sd.skills, ARRAY[]::TEXT[]) AS skills
+
+        FROM main.job AS j
+
+        JOIN main.date AS d
+            ON j.posted_date_key = d.date_key
+
+        LEFT JOIN main.date AS due_date
+            ON j.due_date_key = due_date.date_key
+
+        JOIN main.platform AS p
+            ON j.platform_id = p.platform_id
+
+        JOIN main.company AS c
+            ON j.company_id = c.company_id
+
+        LEFT JOIN main.industry AS i
+            ON j.industry_id = i.industry_id
+
+        LEFT JOIN main.job_details AS jd
+            ON j.job_id = jd.job_id
+
+        LEFT JOIN city_data AS cd
+            ON j.job_id = cd.job_id
+
+        LEFT JOIN skill_data AS sd
+            ON j.job_id = sd.job_id
+
+        WHERE j.job_id = %s
+        LIMIT 1;
+    """
+
+    with connection.cursor() as cursor:
+        cursor.execute(query, [job_id])
+        row = cursor.fetchone()
+
+        if row is None:
+            return None
+
+        columns = [column[0] for column in cursor.description]
+        job = dict(zip(columns, row))
+
+    job["salary_display"] = _format_salary(job)
+    job["posted_date_display"] = _format_posted_date(job.get("posted_date"))
+    job["experience_display"] = _format_experience_range(
+    job.get("min_months_of_experience"),
+    job.get("max_months_of_experience"),
+)
+
+    return job
+
+
+def fetch_next_jobs(job_id, limit=4):
+    query = """
+        WITH current_job AS (
+            SELECT
+                j.job_id,
+                d.full_date AS posted_date
+            FROM main.job AS j
+            JOIN main.date AS d
+                ON j.posted_date_key = d.date_key
+            WHERE j.job_id = %s
+        ),
+
+        city_data AS (
+            SELECT
+                bjc.job_id,
+                ARRAY_AGG(
+                    DISTINCT c.city_name::TEXT
+                    ORDER BY c.city_name::TEXT
+                ) AS cities
+            FROM main.bridge_job_city AS bjc
+            JOIN main.city AS c
+                ON bjc.city_id = c.city_id
+            GROUP BY bjc.job_id
+        )
+
+        SELECT
+            j.job_id,
+            j.title,
+            j.job_url,
+            j.employment_type::TEXT AS employment_type,
+            j.seniority_level::TEXT AS seniority_level,
+            j.work_type::TEXT AS work_type,
+            j.min_salary,
+            j.max_salary,
+            j.is_salary_disclosed,
+            j.salary_currency::TEXT AS salary_currency,
+            j.salary_unit_text::TEXT AS salary_unit_text,
+            d.full_date AS posted_date,
+            p.platform_name::TEXT AS platform_name,
+            c.company_name,
+            c.company_logo_url,
+            COALESCE(cd.cities, ARRAY[]::TEXT[]) AS cities
+
+        FROM main.job AS j
+
+        JOIN main.date AS d
+            ON j.posted_date_key = d.date_key
+
+        JOIN current_job AS current
+            ON (
+                d.full_date < current.posted_date
+                OR (
+                    d.full_date = current.posted_date
+                    AND j.job_id < current.job_id
+                )
+            )
+
+        JOIN main.platform AS p
+            ON j.platform_id = p.platform_id
+
+        JOIN main.company AS c
+            ON j.company_id = c.company_id
+
+        LEFT JOIN city_data AS cd
+            ON j.job_id = cd.job_id
+
+        ORDER BY
+            d.full_date DESC,
+            j.job_id DESC
+
+        LIMIT %s;
+    """
+
+    with connection.cursor() as cursor:
+        cursor.execute(query, [job_id, limit])
+        columns = [column[0] for column in cursor.description]
+
+        jobs = [
+            dict(zip(columns, row))
+            for row in cursor.fetchall()
+        ]
+
+    for job in jobs:
+        job["salary_display"] = _format_salary(job)
+        job["posted_date_display"] = _format_posted_date(
+            job.get("posted_date")
+        )
+
+    return jobs
 
 def count_jobs(
     platform=None,

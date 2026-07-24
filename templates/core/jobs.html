@@ -252,7 +252,7 @@
                                         {% endif %}
                                     </span>
                                 </div>
-                                <a href="#" class="job-details-button">Details</a>
+                                <a href="{% url 'job_detail' job.job_id %}" class="job-details-button">Details</a>
                             </div>
                         </article>
                     {% empty %}

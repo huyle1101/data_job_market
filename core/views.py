@@ -4,13 +4,16 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
 from django.contrib.auth.forms import UserCreationForm
 from .queries import (
+    count_jobs,
     fetch_cities,
-    fetch_keywords,
+    fetch_job_detail,
     fetch_jobs,
+    fetch_keywords,
+    fetch_next_jobs,
     fetch_platforms,
     fetch_seniority_levels,
-    count_jobs
 )
+from django.http import Http404
 
 EXPERIENCE_OPTIONS = [
     ("no_experience", "No experience"),
@@ -178,6 +181,32 @@ def jobs(request):
         },
     )
     
+def job_detail(request, job_id):
+    is_guest = (
+        not request.user.is_authenticated
+        and request.session.get("is_guest", False)
+    )
+
+    if not request.user.is_authenticated and not is_guest:
+        return redirect("home")
+
+    job = fetch_job_detail(job_id)
+
+    if job is None:
+        raise Http404("Job not found.")
+
+    next_jobs = fetch_next_jobs(job_id, limit=4)
+
+    return render(
+        request,
+        "core/job_detail.html",
+        {
+            "is_guest": is_guest,
+            "job": job,
+            "next_jobs": next_jobs,
+        },
+    )
+   
     
 @require_POST
 def logout_view(request):
