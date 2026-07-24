@@ -89,6 +89,11 @@ def fetch_jobs(limit=30, platform=None, sort="newest"):
         conditions.append("p.platform_name::TEXT = %s")
         params.append(platform)
 
+    if sort == "past_7_days":
+        conditions.append("d.full_date >= CURRENT_DATE - INTERVAL '6 days'")
+    elif sort == "past_month":
+        conditions.append("d.full_date >= CURRENT_DATE - INTERVAL '1 month'")
+
     where_clause = (
         f"WHERE {' AND '.join(conditions)}"
         if conditions
