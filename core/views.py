@@ -3,7 +3,30 @@ from django.views.decorators.http import require_POST
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
 from django.contrib.auth.forms import UserCreationForm
-from .queries import fetch_jobs, fetch_platforms
+from .queries import (
+    fetch_cities,
+    fetch_keywords,
+    fetch_jobs,
+    fetch_platforms,
+    fetch_seniority_levels,
+)
+
+EXPERIENCE_OPTIONS = [
+    ("no_experience", "No experience"),
+    ("under_1_year", "Under 1 year"),
+    ("1_2_years", "1–2 years"),
+    ("2_3_years", "2–3 years"),
+    ("3_5_years", "3–5 years"),
+    ("5_plus_years", "5+ years"),
+]
+
+SALARY_OPTIONS = [
+    ("under_10m", "Under ₫10M/month"),
+    ("10_20m", "₫10M–20M/month"),
+    ("20_30m", "₫20M–30M/month"),
+    ("30_50m", "₫30M–50M/month"),
+    ("50m_plus", "₫50M+/month"),
+]
 
 
 def home(request):
@@ -63,8 +86,17 @@ def jobs(request):
         return redirect("home")
 
     platforms = fetch_platforms()
+    seniority_levels = fetch_seniority_levels()
+    cities = fetch_cities()
+    keywords = fetch_keywords()
+
     selected_platform = request.GET.get("platform", "").strip()
     selected_sort = request.GET.get("sort", "newest").strip().lower()
+    selected_keyword = request.GET.get("keyword", "").strip()
+    selected_seniority = request.GET.get("seniority", "").strip()
+    selected_experience = request.GET.get("experience", "").strip()
+    selected_salary = request.GET.get("salary", "").strip()
+    selected_location = request.GET.get("location", "").strip()
 
     if selected_platform not in platforms:
         selected_platform = ""
@@ -72,10 +104,27 @@ def jobs(request):
     if selected_sort not in {"newest", "oldest", "past_7_days", "past_month"}:
         selected_sort = "newest"
 
+    if selected_seniority not in seniority_levels:
+        selected_seniority = ""
+
+    if selected_experience not in dict(EXPERIENCE_OPTIONS):
+        selected_experience = ""
+
+    if selected_salary not in dict(SALARY_OPTIONS):
+        selected_salary = ""
+
+    if selected_location not in cities:
+        selected_location = ""
+
     jobs_data = fetch_jobs(
         limit=30,
         platform=selected_platform or None,
         sort=selected_sort,
+        keyword=selected_keyword or None,
+        seniority=selected_seniority or None,
+        experience=selected_experience or None,
+        salary=selected_salary or None,
+        location=selected_location or None,
     )
 
     return render(
@@ -84,9 +133,19 @@ def jobs(request):
         {
             "is_guest": is_guest,
             "jobs": jobs_data,
+            "keywords": keywords,
             "platforms": platforms,
+            "seniority_levels": seniority_levels,
+            "cities": cities,
+            "experience_options": EXPERIENCE_OPTIONS,
+            "salary_options": SALARY_OPTIONS,
             "selected_platform": selected_platform,
             "selected_sort": selected_sort,
+            "selected_keyword": selected_keyword,
+            "selected_seniority": selected_seniority,
+            "selected_experience": selected_experience,
+            "selected_salary": selected_salary,
+            "selected_location": selected_location,
         },
     )
     

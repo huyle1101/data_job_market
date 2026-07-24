@@ -81,13 +81,120 @@ def fetch_platforms():
         return [row[0] for row in cursor.fetchall()]
 
 
-def fetch_jobs(limit=30, platform=None, sort="newest"):
+def fetch_seniority_levels():
+    query = """
+        SELECT DISTINCT seniority_level::TEXT
+        FROM main.job
+        WHERE seniority_level IS NOT NULL
+        ORDER BY seniority_level::TEXT;
+    """
+
+    with connection.cursor() as cursor:
+        cursor.execute(query)
+        return [row[0] for row in cursor.fetchall()]
+
+
+def fetch_cities():
+    query = """
+        SELECT city_name::TEXT
+        FROM main.city
+        ORDER BY
+            CASE city_name::TEXT
+                WHEN 'Ha Noi' THEN 1
+                WHEN 'Ho Chi Minh City' THEN 2
+                WHEN 'Da Nang' THEN 3
+                ELSE 4
+            END,
+            city_name::TEXT;
+    """
+
+    with connection.cursor() as cursor:
+        cursor.execute(query)
+        return [row[0] for row in cursor.fetchall()]
+
+def fetch_keywords():
+    query = """
+        SELECT DISTINCT
+            keyword::TEXT AS keyword
+        FROM main.job
+        WHERE keyword IS NOT NULL
+        ORDER BY keyword::TEXT;
+    """
+
+    with connection.cursor() as cursor:
+        cursor.execute(query)
+        return [row[0] for row in cursor.fetchall()]
+
+def fetch_jobs(
+    limit=30,
+    platform=None,
+    sort="newest",
+    keyword=None,
+    seniority=None,
+    experience=None,
+    salary=None,
+    location=None,
+):
     conditions = []
     params = []
 
     if platform:
         conditions.append("p.platform_name::TEXT = %s")
         params.append(platform)
+
+    if keyword:
+        conditions.append("j.keyword::TEXT ILIKE %s")
+        params.append(f"%{keyword}%")
+
+    if seniority:
+        conditions.append("j.seniority_level::TEXT = %s")
+        params.append(seniority)
+
+    if location:
+        conditions.append("""
+            EXISTS (
+                SELECT 1
+                FROM main.bridge_job_city AS filter_bjc
+                JOIN main.city AS filter_city
+                    ON filter_bjc.city_id = filter_city.city_id
+                WHERE filter_bjc.job_id = j.job_id
+                    AND filter_city.city_name::TEXT = %s
+            )
+        """)
+        params.append(location)
+
+    experience_months = """
+        COALESCE(
+            j.min_months_of_experience,
+            j.max_months_of_experience
+        )
+    """
+
+    experience_conditions = {
+        "no_experience": f"{experience_months} = 0",
+        "under_1_year": f"{experience_months} > 0 AND {experience_months} < 12",
+        "1_2_years": f"{experience_months} >= 12 AND {experience_months} < 24",
+        "2_3_years": f"{experience_months} >= 24 AND {experience_months} < 36",
+        "3_5_years": f"{experience_months} >= 36 AND {experience_months} < 60",
+        "5_plus_years": f"{experience_months} >= 60",
+    }
+
+    if experience in experience_conditions:
+        conditions.append(experience_conditions[experience])
+
+    salary_floor = "COALESCE(sn.min_monthly_vnd, sn.max_monthly_vnd)"
+    salary_ceiling = "COALESCE(sn.max_monthly_vnd, sn.min_monthly_vnd)"
+
+    salary_conditions = {
+        "under_10m": f"{salary_floor} < 10000000",
+        "10_20m": f"{salary_ceiling} >= 10000000 AND {salary_floor} < 20000000",
+        "20_30m": f"{salary_ceiling} >= 20000000 AND {salary_floor} < 30000000",
+        "30_50m": f"{salary_ceiling} >= 30000000 AND {salary_floor} < 50000000",
+        "50m_plus": f"{salary_ceiling} >= 50000000",
+    }
+
+    if salary in salary_conditions:
+        conditions.append(salary_conditions[salary])
 
     if sort == "past_7_days":
         conditions.append("d.full_date >= CURRENT_DATE - INTERVAL '6 days'")
@@ -105,8 +212,7 @@ def fetch_jobs(limit=30, platform=None, sort="newest"):
         if sort == "oldest"
         else "d.full_date DESC, j.job_id DESC"
     )
-    
-    
+
     query = f"""
         WITH city_data AS (
             SELECT
@@ -126,7 +232,7 @@ def fetch_jobs(limit=30, platform=None, sort="newest"):
                 bjs.job_id,
                 REGEXP_REPLACE(
                     BTRIM(s.skill_name),
-                    '\s+',
+                    '\\s+',
                     ' ',
                     'g'
                 ) AS skill_name
@@ -156,6 +262,44 @@ def fetch_jobs(limit=30, platform=None, sort="newest"):
                 ) AS skills
             FROM skill_deduplicated
             GROUP BY job_id
+        ),
+
+        salary_normalized AS (
+            SELECT
+                job_id,
+                min_salary * currency_rate * unit_rate AS min_monthly_vnd,
+                max_salary * currency_rate * unit_rate AS max_monthly_vnd
+            FROM (
+                SELECT
+                    job_id,
+                    min_salary,
+                    max_salary,
+
+                    CASE UPPER(COALESCE(salary_currency::TEXT, ''))
+                        WHEN 'VND' THEN 1::NUMERIC
+                        WHEN 'USD' THEN 26294::NUMERIC
+                        WHEN 'EUR' THEN 30500::NUMERIC
+                        WHEN 'GBP' THEN 35500::NUMERIC
+                        ELSE NULL
+                    END AS currency_rate,
+
+                    CASE
+                        WHEN LOWER(salary_unit_text::TEXT) IN ('hour', 'hourly')
+                            THEN 160::NUMERIC
+                        WHEN LOWER(salary_unit_text::TEXT) IN ('day', 'daily')
+                            THEN 22::NUMERIC
+                        WHEN LOWER(salary_unit_text::TEXT) IN ('week', 'weekly')
+                            THEN 4.33::NUMERIC
+                        WHEN LOWER(salary_unit_text::TEXT) IN ('month', 'monthly')
+                            THEN 1::NUMERIC
+                        WHEN LOWER(salary_unit_text::TEXT) IN ('year', 'yearly')
+                            THEN 1.0 / 12
+                        ELSE NULL
+                    END AS unit_rate
+
+                FROM main.job
+                WHERE is_salary_disclosed IS TRUE
+            ) AS salary_source
         )
 
         SELECT
@@ -193,6 +337,8 @@ def fetch_jobs(limit=30, platform=None, sort="newest"):
             ON j.job_id = cd.job_id
         LEFT JOIN skill_data AS sd
             ON j.job_id = sd.job_id
+        LEFT JOIN salary_normalized AS sn
+            ON j.job_id = sn.job_id
         {where_clause}
         ORDER BY {order_by}
         LIMIT %s;
@@ -214,4 +360,5 @@ def fetch_jobs(limit=30, platform=None, sort="newest"):
         job["extra_skill_count"] = max(len(skills) - 3, 0)
         job["salary_display"] = _format_salary(job)
         job["posted_date_display"] = _format_posted_date(job.get("posted_date"))
+
     return jobs
