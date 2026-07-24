@@ -100,7 +100,7 @@ def fetch_cities():
         FROM main.city
         ORDER BY
             CASE city_name::TEXT
-                WHEN 'Ha Noi' THEN 1
+                WHEN 'Hanoi' THEN 1
                 WHEN 'Ho Chi Minh City' THEN 2
                 WHEN 'Da Nang' THEN 3
                 ELSE 4
