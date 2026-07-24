@@ -422,3 +422,252 @@ textarea {
 .errorlist li+li {
     margin-top: 4px;
 }
+
+.jobs-page {
+    min-height: 100vh;
+    background: var(--background);
+}
+
+.jobs-container {
+    width: min(1280px, calc(100% - 48px));
+    margin: 0 auto;
+}
+
+.jobs-header {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+}
+
+.jobs-navbar {
+    display: flex;
+    min-height: 72px;
+    align-items: center;
+    gap: 48px;
+}
+
+.jobs-brand-logo {
+    display: block;
+    width: 220px;
+    max-height: 56px;
+    object-fit: contain;
+}
+
+.jobs-nav {
+    display: flex;
+    align-self: stretch;
+    gap: 32px;
+}
+
+.jobs-nav a {
+    display: flex;
+    position: relative;
+    align-items: center;
+    color: var(--text-muted);
+    font-size: 14px;
+    font-weight: 500;
+    text-decoration: none;
+}
+
+.jobs-nav a:hover,
+.jobs-nav a.active {
+    color: var(--text);
+}
+
+.jobs-nav a.active::after {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: 3px;
+    border-radius: 3px 3px 0 0;
+    background: var(--primary);
+    content: "";
+}
+
+.jobs-user {
+    display: flex;
+    margin-left: auto;
+    align-items: center;
+    gap: 16px;
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.jobs-user form {
+    margin: 0;
+}
+
+.jobs-user button {
+    padding: 8px 14px;
+    color: var(--primary);
+    background: var(--surface);
+    border: 1px solid var(--primary);
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.jobs-user button:hover {
+    background: var(--primary-light);
+}
+
+.jobs-main {
+    padding: 32px 0 64px;
+}
+
+.jobs-filter {
+    display: grid;
+    padding: 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    grid-template-columns: 2fr repeat(3, 1fr) auto;
+    gap: 12px;
+}
+
+.keyword-search {
+    position: relative;
+    min-width: 0;
+}
+
+.keyword-search input {
+    width: 100%;
+}
+
+.keyword-suggestions {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    left: 0;
+    z-index: 50;
+    max-height: 240px;
+    overflow-y: auto;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: 0 12px 24px rgba(15, 23, 42, 0.12);
+}
+
+
+.jobs-filter input,
+.jobs-filter select,
+.jobs-filter button,
+.jobs-heading select {
+    min-height: 46px;
+    padding: 0 14px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--text);
+    outline: none;
+}
+
+.jobs-filter input:focus,
+.jobs-filter select:focus,
+.jobs-heading select:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px var(--primary-light);
+}
+
+.jobs-filter button {
+    padding: 0 24px;
+    color: var(--surface);
+    background: var(--primary);
+    border-color: var(--primary);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.jobs-filter button:hover {
+    background: var(--primary-dark);
+}
+
+.jobs-content {
+    margin-top: 32px;
+}
+
+.jobs-heading {
+    display: flex;
+    margin-bottom: 20px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+}
+
+.jobs-heading h1 {
+    margin: 0;
+    font-size: 28px;
+    letter-spacing: -0.02em;
+}
+
+.jobs-heading p {
+    margin: 6px 0 0;
+    color: var(--text-muted);
+    font-size: 14px;
+}
+
+.jobs-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+}
+
+@media (max-width: 1024px) {
+    .jobs-nav {
+        display: none;
+    }
+
+    .jobs-filter {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .jobs-filter button {
+        grid-column: span 2;
+    }
+
+    .jobs-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 640px) {
+    .jobs-brand-logo {
+        width: 160px;
+        max-height: 44px;
+    }
+
+    .jobs-container {
+        width: min(100% - 32px, 1280px);
+    }
+
+    .jobs-navbar {
+        min-height: 64px;
+        gap: 16px;
+    }
+
+    .jobs-user span {
+        display: none;
+    }
+
+    .jobs-filter,
+    .jobs-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .jobs-filter button {
+        grid-column: auto;
+    }
+
+    .jobs-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .jobs-heading select {
+        width: 100%;
+    }
+}
