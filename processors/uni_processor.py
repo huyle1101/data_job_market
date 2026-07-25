@@ -163,7 +163,8 @@ def cast_column_types(df: pd.DataFrame) -> pd.DataFrame:
         if col in int_cols:
             df[col] = pd.to_numeric(df[col], errors='coerce').round().astype('Int64')  # round before cast to avoid truncation
         elif col in datetime_cols:
-            df[col] = pd.to_datetime(df[col], errors='coerce')
+            df[col] = pd.to_datetime(df[col], errors='coerce', utc=True)
+            df[col] = df[col].dt.tz_convert('Asia/Ho_Chi_Minh')
         elif col in bool_cols:
             df[col] = df[col].astype('boolean')
         elif col in title_cols:
@@ -301,7 +302,7 @@ def load_to_postgres(
         return
     
     df = df.copy()
-    df['inserted_at'] = pd.Timestamp.now(tz='Asia/Ho_Chi_Minh').tz_localize(None)
+    df['inserted_at'] = pd.Timestamp.now(tz='Asia/Ho_Chi_Minh')
 
     engine = create_engine(conn_str)
 
