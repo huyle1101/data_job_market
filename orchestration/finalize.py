@@ -106,7 +106,7 @@ def finalize_one(result_path: Path, skills_store, industries_store):
     platform = parts[0]
     date_str = parts[1] 
     log = setup_process_log(platform)
-    log.info(f"Finalizing {platform} for {date_str}, timestamp {parts[2]}")
+    log.info(f"Finalizing {platform} for {date_str}")
 
     df_new = pd.read_parquet(result_path)
     df_new = tu.normalize_output_schema(df_new)
