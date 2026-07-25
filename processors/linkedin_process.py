@@ -8,6 +8,7 @@ from shared.processor_utils import parse_date
 from shared.log_utils import setup_process_log
 from shared import transform_utils as tu
 import hashlib
+from datetime import datetime
 
 PLATFORM = "linkedin"
 log = setup_process_log(PLATFORM)
@@ -24,6 +25,24 @@ UNTOUCH_COLS = [
 ]
 CONTEXT_COLS = ['job_description', 'title', 'location', 'work_type_context', 'salary_range']
 FILL_NULL_COLS = []
+
+
+STATE_FILENAME = "_processed_files.json"
+def _load_processed_files(date_input_dir: Path) -> set:
+    '''Load processed jsonl file from the state file, return a set of processed file names'''
+    state_path = date_input_dir / STATE_FILENAME
+    if not state_path.exists():
+        return set()
+    return set(json.loads(state_path.read_text(encoding="utf-8")).get("processed_files", []))
+
+def _save_processed_files(date_input_dir: Path, processed: set):
+    state_path = date_input_dir / STATE_FILENAME
+    state_path.write_text(
+        json.dumps({"processed_files": sorted(processed)}, indent=2, ensure_ascii=False),
+        encoding="utf-8",
+    )
+
+
 
 def setup_dirs(recursive=False):
     global target_date, input_dir, export_base
@@ -44,7 +63,14 @@ def setup_dirs(recursive=False):
 def _process_one_date(log, date_str, date_input_dir, date_export_base):
     """Read/clean/normalize/export a single date's data. Returns (df_path, meta_path) or None."""
     records = []
-    for input_file in date_input_dir.glob("*.jsonl"):
+    already_processed = _load_processed_files(date_input_dir)
+    new_files = [f for f in date_input_dir.glob("*.jsonl") if f.name not in already_processed]
+
+    if not new_files:
+        log.info(f"[{date_str}] No new files to process, skipping")
+        return None
+
+    for input_file in new_files:
         with open(input_file, encoding="utf-8") as f:
             for line in f:
                 line = line.strip()
@@ -85,8 +111,9 @@ def _process_one_date(log, date_str, date_input_dir, date_export_base):
     log.info(f"[{date_str}] Model will be asked to return: {llm_fields}")
 
     # export df to a file: parquet (data) + json (run metadata) sharing a base name
-    df_export_path = date_export_base.with_suffix(".parquet")
-    meta_export_path = date_export_base.with_suffix(".json")
+    run_ts = datetime.now().strftime("%H%M%S")
+    df_export_path = date_export_base.parent / f"{date_export_base.name}_{run_ts}.parquet"
+    meta_export_path = date_export_base.parent / f"{date_export_base.name}_{run_ts}.json" 
     df.to_parquet(df_export_path, index=False)
     metadata = {
         "platform": PLATFORM,
@@ -96,6 +123,8 @@ def _process_one_date(log, date_str, date_input_dir, date_export_base):
         "check_job_relevance": check_job_relevance,
     }
     meta_export_path.write_text(json.dumps(metadata, indent=2), encoding="utf-8")
+        
+    _save_processed_files(date_input_dir, already_processed | {f.name for f in new_files})
 
     log.info(f"[{date_str}] Exported {len(df)} rows to {df_export_path}")
     return df_export_path, meta_export_path
