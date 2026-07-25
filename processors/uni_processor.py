@@ -2,6 +2,7 @@ import pandas as pd
 pd.set_option('display.max_colwidth', None)
 pd.set_option('display.max_columns', None)
 import os
+import json
 from pathlib import Path
 import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -16,49 +17,70 @@ log = setup_process_log("uni_processor")
 
 PLATFORMS = ["careerviet", "facebook", "itviec", "linkedin", "topcv", "vietnamworks"]
 
+# name of the state file (one per platform's silver dir) tracking which
+# parquet files have already been loaded into Postgres
+STATE_FILENAME = "_loaded_files.json"
 
-def read_input(platform: str, recursive: bool = False) -> pd.DataFrame:
+
+def _load_loaded_files(platform_dir: Path) -> set:
+    """Read the set of parquet filenames already loaded into Postgres for this platform."""
+    state_path = platform_dir / STATE_FILENAME
+    if not state_path.exists():
+        return set()
+    return set(json.loads(state_path.read_text(encoding="utf-8")).get("loaded_files", []))
+
+
+def _save_loaded_files(platform_dir: Path, loaded: set):
+    """Persist the set of parquet filenames already loaded into Postgres for this platform."""
+    state_path = platform_dir / STATE_FILENAME
+    state_path.write_text(
+        json.dumps({"loaded_files": sorted(loaded)}, indent=2, ensure_ascii=False),
+        encoding="utf-8",
+    )
+
+
+def read_input(platform: str, recursive: bool = False) -> tuple[pd.DataFrame, list[Path]]:
     input_dir = Path(f"f:/data_job_market_repo/data/silver/{platform}")
-    
-    parquet_files = list(input_dir.rglob("data_*.parquet")) # recursive search for all parquet files matching the pattern
+
+    # filenames now keep their original timestamped name (no more "data_*" prefix
+    # guarantee), so match all parquet files instead of a fixed pattern
+    parquet_files = list(input_dir.rglob("*.parquet"))
+
+    if not recursive:
+        # incremental mode: skip files already loaded into Postgres in a previous run
+        already_loaded = _load_loaded_files(input_dir)
+        parquet_files = [f for f in parquet_files if f.name not in already_loaded]
+
     if not parquet_files:
-        log.warning(f"[{platform}] No parquet files found in {input_dir}")
-        return pd.DataFrame()
- 
-    if recursive:
-        # file parquet files of all dates
-        log.info(f"[{platform}] Recursive mode: reading all {len(parquet_files)} files")
-        dfs = []
-        for f in parquet_files:
-            date_str = f.stem.split("_")[1]
-            log.info(f"[{platform}] Reading file for date: {date_str}")
-            df_part = pd.read_parquet(f)
-            log.info(f"[{platform}] Read {len(df_part)} rows from {f.name}")
-            dfs.append(df_part)
-        df = pd.concat(dfs, ignore_index=True)
-        log.info(f"[{platform}] Total rows after concat: {len(df)}")
-    else: # pick the most recent date
-        target_file = max(parquet_files, key=lambda f: f.stem.split("_")[1])
-        target_date = target_file.stem.split("_")[1]
-        log.info(f"[{platform}] Date found: {target_date}")
- 
-        df = pd.read_parquet(target_file)
-        log.info(f"[{platform}] Read {len(df)} rows from {target_file.name}")
- 
-    return df
+        log.warning(f"[{platform}] No new parquet files found in {input_dir}")
+        return pd.DataFrame(), []
+
+    log.info(f"[{platform}] Reading {len(parquet_files)} files")
+    dfs = []
+    for f in parquet_files:
+        df_part = pd.read_parquet(f)
+        log.info(f"[{platform}] Read {len(df_part)} rows from {f.name}")
+        dfs.append(df_part)
+    df = pd.concat(dfs, ignore_index=True)
+    log.info(f"[{platform}] Total rows after concat: {len(df)}")
+
+    return df, parquet_files
 
 
-def load_platform_data(platforms: list, recursive: bool = True) -> dict:
-    """Read raw input data for each platform into a dict of {platform: DataFrame}."""
+def load_platform_data(platforms: list, recursive: bool = True) -> tuple[dict, dict]:
+    """Read raw input data for each platform into a dict of {platform: DataFrame},
+    plus a dict of {platform: [files read]} so callers can mark them as loaded later."""
     data = {}
+    files_used = {}
     for platform in platforms:
-        df = read_input(platform, recursive=recursive)
+        df, files = read_input(platform, recursive=recursive)
         if df.empty:
             continue
         data[platform] = df
+        files_used[platform] = files
 
     # default any platform not set above to an empty DataFrame
-    return {platform: data.get(platform, pd.DataFrame()) for platform in platforms}
+    return {platform: data.get(platform, pd.DataFrame()) for platform in platforms}, files_used
 
 
 def filter_relevant_data(df: pd.DataFrame) -> pd.DataFrame:
@@ -241,10 +263,13 @@ def clean_salary_and_experience(stg_df: pd.DataFrame) -> pd.DataFrame:
     return stg_df
 
 
-def run(recursive: bool=False) -> pd.DataFrame:
-    """Run the full silver -> staging union pipeline, validate, and return valid_df."""
+def run(recursive: bool=False) -> tuple[pd.DataFrame, dict]:
+    """Run the full silver -> staging union pipeline, validate, and return
+    (valid_df, files_used). files_used maps platform -> list of parquet files
+    read this run, so the caller can mark them as loaded only after a
+    successful Postgres load (all-or-nothing)."""
 
-    data = load_platform_data(PLATFORMS, recursive=recursive)
+    data, files_used = load_platform_data(PLATFORMS, recursive=recursive)
     filtered = filter_all_platforms(data)
     stg_df = union_platforms(filtered, PLATFORMS)
     stg_df = dedup_stg(stg_df)
@@ -261,8 +286,7 @@ def run(recursive: bool=False) -> pd.DataFrame:
         date_str = pd.Timestamp.now().strftime("%Y%m%d")
         dump_rejected(rejected_df, date_str)
     
-    # valid_df['inserted_at'] = pd.Timestamp.now(tz='Asia/Ho_Chi_Minh').tz_localize(None)
-    return valid_df
+    return valid_df, files_used
 
 def load_to_postgres(
     df: pd.DataFrame,
@@ -346,5 +370,11 @@ def load_to_postgres(
         engine.dispose()
 
 if __name__ == "__main__":
-    valid_df = run(recursive=False)
-    load_to_postgres(valid_df)
+    valid_df, files_used = run(recursive=False)
+    load_to_postgres(valid_df)  # raises on failure, so nothing below runs if this fails
+
+    # only reached if load_to_postgres succeeded -> safe to mark files as loaded
+    for platform, files in files_used.items():
+        platform_dir = Path(f"f:/data_job_market_repo/data/silver/{platform}")
+        already_loaded = _load_loaded_files(platform_dir)
+        _save_loaded_files(platform_dir, already_loaded | {f.name for f in files})
