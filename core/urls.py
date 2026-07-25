@@ -8,6 +8,7 @@ from .views import (
     jobs,
     logout_view,
     signup,
+    dashboard,
 )
 
 
@@ -19,4 +20,5 @@ urlpatterns = [
     path("logout/", logout_view, name="logout"),
     path("guest/", guest_access, name="guest_access"),
     path("guest/exit/", exit_guest, name="exit_guest"),
+    path("dashboard/", dashboard, name="dashboard"),
 ]
