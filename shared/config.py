@@ -2,19 +2,15 @@ SEARCH_KEYWORDS = [
     # 1. DATA CORE
     # Data Analyst
     "data-analyst",
-    "data-operations-analyst",
     "intern-data-analyst",
     
     # Data Engineer
     "data-engineer",
-    "data-pipeline-engineer",
     "intern-data-engineer",
     
     # Data Scientist
     "data-scientist",
-    "data-science-specialist",
     "intern-data-scientist",
-    "intern-data-science-specialist",
     
     # Data Architect
     "data-architect",
