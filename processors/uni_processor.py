@@ -268,13 +268,14 @@ def load_to_postgres(
     df: pd.DataFrame,
     table_name: str = "stg_jobs",
     schema: str = "staging",
-    if_exists: str = "append",
 ) -> None:
-    '''Load valid_df to staging table in Postgres'''
-    from sqlalchemy import create_engine
+    '''Load valid_df to staging table in Postgres, skip rows whose (platform, external_id) already exist'''
+    from sqlalchemy import create_engine, text
     from urllib.parse import quote_plus
     from sqlalchemy import Text, DateTime
     from sqlalchemy.dialects.postgresql import ARRAY
+    import uuid
+
     dtype_map = {
         "city_name": ARRAY(Text()),
         "skills": ARRAY(Text()),
@@ -292,33 +293,52 @@ def load_to_postgres(
     pg_user = os.getenv("DB_USER")
     pg_password = os.getenv("DB_PASSWORD")
 
-    # use encode to handle special characters in password
     pg_password_enc = quote_plus(pg_password)
-
     conn_str = f"postgresql+psycopg2://{pg_user}:{pg_password_enc}@{pg_host}:{pg_port}/{pg_db}"
 
     if df.empty:
         log.warning(f"[load_to_postgres] Empty DataFrame, load failed: {schema}.{table_name}")
         return
-    
+
     df = df.copy()
     df['inserted_at'] = pd.Timestamp.now(tz='Asia/Ho_Chi_Minh')
+
+    if 'staging_id' in df.columns:
+        df = df.drop(columns=['staging_id']) # let Postgres handle the auto-incrementing primary key
+
+    temp_table = f"_tmp_{table_name}_{uuid.uuid4().hex[:8]}"
 
     engine = create_engine(conn_str)
 
     try:
         with engine.begin() as conn:
             df.to_sql(
-                table_name,
+                temp_table,
                 con=conn,
                 schema=schema,
-                if_exists=if_exists,
+                if_exists="replace",
                 index=False,
                 method="multi",
                 chunksize=1000,
                 dtype=dtype_map,
             )
-        log.info(f"[load_to_postgres] Loaded {len(df)} rows into {schema}.{table_name}")
+
+            cols = ", ".join([f'"{c}"' for c in df.columns])
+
+            result = conn.execute(text(f'''
+                INSERT INTO "{schema}"."{table_name}" ({cols})
+                SELECT {cols} FROM "{schema}"."{temp_table}"
+                ON CONFLICT ON CONSTRAINT uq_stg_jobs_platform_external_id DO NOTHING
+            '''))
+
+            inserted = result.rowcount
+
+            conn.execute(text(f'DROP TABLE IF EXISTS "{schema}"."{temp_table}"'))
+
+        log.info(
+            f"[load_to_postgres] Loaded {inserted}/{len(df)} rows into {schema}.{table_name} "
+            f"({len(df) - inserted} skipped as already existing)"
+        )
     except Exception as e:
         log.error(f"[load_to_postgres] Failed to load data into {schema}.{table_name}: {e}")
         raise
