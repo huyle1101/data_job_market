@@ -102,17 +102,20 @@ def finalize_one(result_path: Path, skills_store, industries_store):
     corresponding Kaggle log, then removes the source result file."""
     # filenames are {platform}_{date}.parquet, platform names have no underscores
 
-    platform, date_str = result_path.stem.split("_", 1)  # .stem get the filename without the extension
+    parts = result_path.stem.split("_")  # .stem get the filename without the extension
+    platform = parts[0]
+    date_str = parts[1] 
     log = setup_process_log(platform)
-    log.info(f"Finalizing {platform} for {date_str}")
+    log.info(f"Finalizing {platform} for {date_str}, timestamp {parts[2]}")
 
     df_new = pd.read_parquet(result_path)
     df_new = tu.normalize_output_schema(df_new)
     df_new = resolve_taxonomy_for_df(df_new, skills_store, industries_store, log)
 
+    # put the result file to silver folder
     output_dir = silver_dir(platform) / date_str
     output_dir.mkdir(parents=True, exist_ok=True)
-    output_path = output_dir / f"data_{date_str}.parquet"
+    output_path = output_dir / result_path.name
 
     df_new.to_parquet(str(output_path))
 
