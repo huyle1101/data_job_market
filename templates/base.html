@@ -1,6 +1,7 @@
 <!DOCTYPE html>
-{% load static %}
-<html lang="en">
+{% load static i18n %}
+{% get_current_language as LANGUAGE_CODE %}
+<html lang="{{ LANGUAGE_CODE }}">
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -24,25 +25,43 @@
                 </a>
                 <nav class="jobs-nav">
                     <a href="{% url 'jobs' %}"
-                       class="{% if request.resolver_match.url_name == 'jobs' %}active{% endif %}">Find Jobs</a>
+                       class="{% if request.resolver_match.url_name == 'jobs' %}active{% endif %}">
+                        {% trans "Find Jobs" %}
+                    </a>
                     <a href="#">Dashboard</a>
-                    <a href="#">Job Tracker</a>
+                    <a href="#">{% trans "Job Tracker" %}</a>
                     <a href="#">J.A.R.V.I.S</a>
                 </nav>
                 <div class="jobs-user">
-                    {% if request.user.is_authenticated %}
-                        <span>{{ request.user.username }}</span>
-                        <form method="post" action="{% url 'logout' %}">
-                            {% csrf_token %}
-                            <button type="submit">Log out</button>
-                        </form>
-                    {% elif request.session.is_guest %}
-                        <span>Guest</span>
-                        <form method="post" action="{% url 'exit_guest' %}">
-                            {% csrf_token %}
-                            <button type="submit">Exit guest</button>
-                        </form>
-                    {% endif %}
+                    <div class="jobs-account">
+                        {% if request.user.is_authenticated %}
+                            <span>{{ request.user.username }}</span>
+                            <form method="post" action="{% url 'logout' %}">
+                                {% csrf_token %}
+                                <button type="submit">{% trans "Log out" %}</button>
+                            </form>
+                        {% elif request.session.is_guest %}
+                            <span>{% trans "Guest" %}</span>
+                            <form method="post" action="{% url 'exit_guest' %}">
+                                {% csrf_token %}
+                                <button type="submit">{% trans "Exit guest" %}</button>
+                            </form>
+                        {% endif %}
+                    </div>
+                    <form action="{% url 'set_language' %}"
+                          method="post"
+                          class="language-switch">
+                        {% csrf_token %}
+                        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                        <button type="submit"
+                                name="language"
+                                value="en"
+                                {% if LANGUAGE_CODE == "en" %}aria-current="true"{% endif %}>EN</button>
+                        <button type="submit"
+                                name="language"
+                                value="vi"
+                                {% if LANGUAGE_CODE == "vi" %}aria-current="true"{% endif %}>VI</button>
+                    </form>
                 </div>
             </div>
         </header>

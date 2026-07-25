@@ -457,7 +457,7 @@ textarea {
     display: flex;
     margin-left: auto;
     align-items: center;
-    gap: 16px;
+    gap: 20px;
     font-size: 14px;
     font-weight: 500;
 }
@@ -466,7 +466,13 @@ textarea {
     margin: 0;
 }
 
-.jobs-user button {
+.jobs-account {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.jobs-account button {
     padding: 8px 14px;
     color: var(--primary);
     background: var(--surface);
@@ -477,8 +483,38 @@ textarea {
     cursor: pointer;
 }
 
-.jobs-user button:hover {
+.jobs-account button:hover {
     background: var(--primary-light);
+}
+
+.language-switch {
+    display: flex;
+    padding: 3px;
+    background: var(--background);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+}
+
+.language-switch button {
+    min-width: 38px;
+    padding: 6px 10px;
+    color: var(--text-muted);
+    background: transparent;
+    border: 0;
+    border-radius: 7px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.language-switch button:hover {
+    color: var(--primary);
+    background: var(--primary-light);
+}
+
+.language-switch button[aria-current="true"] {
+    color: var(--surface);
+    background: var(--primary);
 }
 
 .jobs-main {
@@ -1543,7 +1579,7 @@ textarea {
     font-size: 16px;
 }
 
-.other-job-header > div:last-child {
+.other-job-header>div:last-child {
     min-width: 0;
     flex: 1;
 }
@@ -1648,6 +1684,7 @@ textarea {
 }
 
 @media (max-width: 576px) {
+
     .job-detail-content,
     .job-detail-sidebar {
         border-radius: 12px;
