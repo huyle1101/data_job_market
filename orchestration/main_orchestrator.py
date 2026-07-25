@@ -452,20 +452,23 @@ def main_orchestrator() -> list[dict]:
     for result in kaggle_results:
         log.info(f"Kaggle pipeline's explicit result: {result}")
 
-    # finalize
-    finalize_result = run_finalize_task.submit().result()
-    log.info(f"Finalize's explicit result: {finalize_result}")
 
-    # uni_processor + staging load — only runs if all Kaggle tasks succeed
+
+    # finalize + uni_processor + staging load — only runs if all Kaggle tasks succeed
     kaggle_success = all(r["status"] == "success" for r in kaggle_results)
 
     if kaggle_success:
+        finalize_result = run_finalize_task.submit().result()
         staging_result = run_staging_task.submit().result()
     else:
+        log.warning("Skipping finalize: Kaggle pipeline did not succeed")
         log.warning("Skipping staging load: Kaggle pipeline did not succeed")
+        finalize_result = {"stage": "finalize", "status": "skipped", "reason": "kaggle_pipeline not successful"}
         staging_result = {"stage": "staging", "status": "skipped", "reason": "kaggle_pipeline not successful"}
-
+        
+    log.info(f"Finalize's explicit result: {finalize_result}")
     log.info(f"Staging's explicit result: {staging_result}")
+    
 
 
     # dbt build — only runs if staging load succeeds
