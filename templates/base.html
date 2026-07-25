@@ -28,7 +28,8 @@
                        class="{% if request.resolver_match.url_name == 'jobs' %}active{% endif %}">
                         {% trans "Find Jobs" %}
                     </a>
-                    <a href="#">Dashboard</a>
+                    <a href="{% url 'dashboard' %}"
+                       class="{% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">Dashboard</a>
                     <a href="#">{% trans "Job Tracker" %}</a>
                     <a href="#">J.A.R.V.I.S</a>
                 </nav>

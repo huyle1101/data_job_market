@@ -180,7 +180,11 @@ def jobs(request):
             "query_string": query_params.urlencode(),
         },
     )
-    
+
+def dashboard(request):
+    return render(request, "core/dashboard.html")
+
+
 def job_detail(request, job_id):
     is_guest = (
         not request.user.is_authenticated
