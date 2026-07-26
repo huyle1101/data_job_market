@@ -1,141 +1,206 @@
 {% extends "base.html" %}
 {% load static %}
 {% block title %}DataVia{% endblock %}
+{% block extra_css %}
+    <style>
+        .feature-job .feature-bar {
+            background: #2563EB;
+        }
 
+        .feature-job .feature-icon {
+            color: #2563EB;
+            background: #DBEAFE;
+        }
+
+        .feature-tracker .feature-bar {
+            background: #16A34A;
+        }
+
+        .feature-tracker .feature-icon {
+            color: #16A34A;
+            background: #DCFCE7;
+        }
+
+        .feature-dashboard .feature-bar {
+            background: #9333EA;
+        }
+
+        .feature-dashboard .feature-icon {
+            color: #9333EA;
+            background: #F3E8FF;
+        }
+
+        .feature-jarvis .feature-bar {
+            background: #06B6D4;
+        }
+
+        .feature-jarvis .feature-icon {
+            color: #06B6D4;
+            background: #CFFAFE;
+        }
+    </style>
+{% endblock %}
 {% block content %}
-<main class="login-page">
-    <section class="login-layout">
-        <div class="login-column">
-            <div class="login-panel">
-                <h1>Log in</h1>
-
-                {% if login_error %}
-                <p class="login-error">{{ login_error }}</p>
-                {% endif %}
-
-                <form class="login-form" method="post">
-                    {% csrf_token %}
-                    <div class="form-group">
-                        <label for="username">Username</label>
-                        <input type="text" name="username" autocomplete="username" required>
+    <main class="login-page">
+        <section class="login-layout">
+            <div class="login-column">
+                <div class="login-panel">
+                    <h1>Log in</h1>
+                    {% if login_error %}
+                        <p class="login-error">{{ login_error }}</p>
+                    {% endif %}
+                    <form class="login-form" method="post">
+                        {% csrf_token %}
+                        <div class="form-group">
+                            <label for="username">Username</label>
+                            <input id="username"
+                                   type="text"
+                                   name="username"
+                                   autocomplete="username"
+                                   required>
+                        </div>
+                        <div class="form-group">
+                            <label for="password">Password</label>
+                            <input id="password"
+                                   type="password"
+                                   name="password"
+                                   autocomplete="current-password"
+                                   required>
+                        </div>
+                        <div class="form-actions">
+                            <button type="submit" class="btn btn-primary">Log in</button>
+                            <a href="{% url 'signup' %}" class="btn btn-outline">Sign up</a>
+                        </div>
+                    </form>
+                    <div class="divider">
+                        <span>OR</span>
                     </div>
-
-                    <div class="form-group">
-                        <label for="password">Password</label>
-                        <input type="password" name="password" autocomplete="current-password" required>
-                    </div>
-
-                    <div class="form-actions">
-                        <button type="submit" class="btn btn-primary">Log in</button>
-                        <a href="{% url 'signup' %}" class="btn btn-outline">Sign up</a>
-                    </div>
-                </form>
-
-                <div class="divider">
-                    <span>OR</span>
+                    <form method="post" action="{% url 'guest_access' %}">
+                        {% csrf_token %}
+                        <button type="submit" class="guest-button">Quick start without login</button>
+                    </form>
                 </div>
-
-                <form method="post" action="{% url 'guest_access' %}">
-                    {% csrf_token %}
-                    <button type="submit" class="guest-button">
-                        Quick start without login
-                    </button>
-                </form>
+                <footer class="login-footer">
+                    <span class="footer-author">Made by Huy Le</span>
+                    <div class="footer-divider"></div>
+                    <div class="footer-emails">
+                        <a href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=ltuquanghuy1101@gmail.com&amp;su=Contact%20from%20DataVia"
+                           target="_blank"
+                           rel="noopener noreferrer">ltuquanghuy1101@gmail.com</a>
+                        <a href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=241124029221@due.udn.vn&amp;su=Contact%20from%20DataVia"
+                           target="_blank"
+                           rel="noopener noreferrer">241124029221@due.udn.vn</a>
+                    </div>
+                </footer>
             </div>
-
-            <footer class="login-footer">
-                <span class="footer-author">Made by Huy Le</span>
-
-                <div class="footer-divider"></div>
-
-                <div class="footer-emails">
-                    <a href="mailto:ltuquanghuy1101@gmail.com">
-                        ltuquanghuy1101@gmail.com
-                    </a>
-
-                    <a href="mailto:241124029221@due.udn.vn">
-                        241124029221@due.udn.vn
-                    </a>
+            <div class="brand-panel">
+                <div class="brand-content">
+                    <p class="brand-welcome">Welcome to 👋</p>
+                    <img class="brand-logo"
+                         src="{% static 'images/DataVia.png' %}"
+                         alt="DataVia - Your companion on the Data journey">
+                    <div class="brand-features">
+                        <div class="feature-item feature-job">
+                            <div class="feature-bar"></div>
+                            <div class="feature-icon">
+                                <svg width="18"
+                                     height="18"
+                                     viewBox="0 0 24 24"
+                                     fill="none"
+                                     stroke="currentColor"
+                                     stroke-width="2"
+                                     stroke-linecap="round"
+                                     stroke-linejoin="round"
+                                     aria-hidden="true">
+                                    <rect x="2" y="7" width="20" height="14" rx="2"></rect>
+                                    <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
+                                </svg>
+                            </div>
+                            <div class="feature-text">
+                                <p>
+                                    <span class="feature-title">Job Aggregation</span>
+                                    — Data/AI jobs from trusted sources, updated daily.
+                                </p>
+                            </div>
+                        </div>
+                        <div class="feature-item feature-tracker">
+                            <div class="feature-bar"></div>
+                            <div class="feature-icon">
+                                <svg width="18"
+                                     height="18"
+                                     viewBox="0 0 24 24"
+                                     fill="none"
+                                     stroke="currentColor"
+                                     stroke-width="2"
+                                     stroke-linecap="round"
+                                     stroke-linejoin="round"
+                                     aria-hidden="true">
+                                    <path d="M9 11l3 3L22 4"></path>
+                                    <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+                                </svg>
+                            </div>
+                            <div class="feature-text">
+                                <p>
+                                    <span class="feature-title">Personalized Job Tracker</span>
+                                    — Track and manage your applications.
+                                </p>
+                            </div>
+                        </div>
+                        <div class="feature-item feature-dashboard">
+                            <div class="feature-bar"></div>
+                            <div class="feature-icon">
+                                <svg width="18"
+                                     height="18"
+                                     viewBox="0 0 24 24"
+                                     fill="none"
+                                     stroke="currentColor"
+                                     stroke-width="2"
+                                     stroke-linecap="round"
+                                     stroke-linejoin="round"
+                                     aria-hidden="true">
+                                    <line x1="18" y1="20" x2="18" y2="10"></line>
+                                    <line x1="12" y1="20" x2="12" y2="4"></line>
+                                    <line x1="6" y1="20" x2="6" y2="14"></line>
+                                </svg>
+                            </div>
+                            <div class="feature-text">
+                                <p>
+                                    <span class="feature-title">Dashboard</span>
+                                    — Daily insights into Vietnam's Data job market.
+                                </p>
+                            </div>
+                        </div>
+                        <div class="feature-item feature-jarvis">
+                            <div class="feature-bar"></div>
+                            <div class="feature-icon">
+                                <svg width="18"
+                                     height="18"
+                                     viewBox="0 0 24 24"
+                                     fill="none"
+                                     stroke="currentColor"
+                                     stroke-width="2"
+                                     stroke-linecap="round"
+                                     stroke-linejoin="round"
+                                     aria-hidden="true">
+                                    <rect x="3" y="11" width="18" height="10" rx="2"></rect>
+                                    <circle cx="12" cy="5" r="2"></circle>
+                                    <path d="M12 7v4"></path>
+                                    <line x1="8" y1="16" x2="8" y2="16"></line>
+                                    <line x1="16" y1="16" x2="16" y2="16"></line>
+                                    <path d="M3 16H2"></path>
+                                    <path d="M22 16h-1"></path>
+                                </svg>
+                            </div>
+                            <div class="feature-text">
+                                <p>
+                                    <span class="feature-title">J.A.R.V.I.S.</span>
+                                    — Your AI assistant.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
                 </div>
-            </footer>
-        </div>
-
-        <div class="brand-panel">
-            <div class="brand-content">
-                <p class="brand-welcome">Welcome to 👋</p>
-
-                <img class="brand-logo" src="{% static 'images/DataVia.png' %}"
-                    alt="DataVia - Your companion on the Data journey">
-
-                <div class="brand-features">
-                    <div class="feature-item">
-                        <div class="feature-bar" style="background:#2563EB;"></div>
-                        <div class="feature-icon" style="color:#2563EB; background:#DBEAFE;">
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <rect x="2" y="7" width="20" height="14" rx="2" />
-                                <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
-                            </svg>
-                        </div>
-                        <div class="feature-text">
-                            <p><span class="feature-title">Job Aggregation</span> — Data/AI jobs from trusted sources,
-                                updated daily.
-                            </p>
-                        </div>
-                    </div>
-
-                    <div class="feature-item">
-                        <div class="feature-bar" style="background:#16A34A;"></div>
-                        <div class="feature-icon" style="color:#16A34A; background:#DCFCE7;">
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M9 11l3 3L22 4" />
-                                <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
-                            </svg>
-                        </div>
-                        <div class="feature-text">
-                            <p><span class="feature-title">Personalized Job Tracker</span> — Track and manage your
-                                applications.</p>
-                        </div>
-                    </div>
-
-                    <div class="feature-item">
-                        <div class="feature-bar" style="background:#9333EA;"></div>
-                        <div class="feature-icon" style="color:#9333EA; background:#F3E8FF;">
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <line x1="18" y1="20" x2="18" y2="10" />
-                                <line x1="12" y1="20" x2="12" y2="4" />
-                                <line x1="6" y1="20" x2="6" y2="14" />
-                            </svg>
-                        </div>
-                        <div class="feature-text">
-                            <p><span class="feature-title">Dashboard</span> — Daily insights into Vietnam's Data job
-                                market.</p>
-                        </div>
-                    </div>
-
-                    <div class="feature-item">
-                        <div class="feature-bar" style="background:#06B6D4;"></div>
-                        <div class="feature-icon" style="color:#06B6D4; background:#CFFAFE;">
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <rect x="3" y="11" width="18" height="10" rx="2" />
-                                <circle cx="12" cy="5" r="2" />
-                                <path d="M12 7v4" />
-                                <line x1="8" y1="16" x2="8" y2="16" />
-                                <line x1="16" y1="16" x2="16" y2="16" />
-                                <path d="M3 16h-1" />
-                                <path d="M22 16h-1" />
-                            </svg>
-                        </div>
-                        <div class="feature-text">
-                            <p><span class="feature-title">J.A.R.V.I.S</span> — Your AI assistant.
-                            </p>
-                        </div>
-                    </div>
-                </div>
-
-    </section>
-</main>
+            </div>
+        </section>
+    </main>
 {% endblock %}
