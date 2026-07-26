@@ -3,12 +3,11 @@
 # This file is distributed under the same license as the PACKAGE package.
 # FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
 #
-#, fuzzy
 msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-07-26 09:48+0700\n"
+"POT-Creation-Date: 2026-07-26 14:30+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -46,26 +45,20 @@ msgid "Posted date unavailable"
 msgstr "Không rõ ngày đăng"
 
 #: .\core\queries.py:97
-#, fuzzy
-#| msgid "Due today"
 msgid "Posted today"
-msgstr "Hết hạn hôm nay"
+msgstr "Đăng hôm nay"
 
 #: .\core\queries.py:100
 msgid "Posted yesterday"
 msgstr "Đăng hôm qua"
 
 #: .\core\queries.py:103
-#, fuzzy, python-format
-#| msgid "Due in %(days)s days"
 msgid "Posted %(days)s days ago"
-msgstr "Còn %(days)s ngày"
+msgstr "Đăng %(days)s ngày trước"
 
 #: .\core\queries.py:109
-#, fuzzy
-#| msgid "Interview"
 msgid "Intern"
-msgstr "Vòng phỏng vấn"
+msgstr "Thực tập sinh"
 
 #: .\core\queries.py:110
 msgid "Entry Level"
@@ -104,10 +97,8 @@ msgid "Contract"
 msgstr "Contract"
 
 #: .\core\queries.py:119
-#, fuzzy
-#| msgid "Interview"
 msgid "Internship"
-msgstr "Vòng phỏng vấn"
+msgstr "Thực tập"
 
 #: .\core\queries.py:120
 msgid "Freelance"
@@ -118,10 +109,8 @@ msgid "On-site"
 msgstr "On-site"
 
 #: .\core\queries.py:122
-#, fuzzy
-#| msgid "Remove"
 msgid "Remote"
-msgstr "Xóa"
+msgstr "Từ xa"
 
 #: .\core\queries.py:123
 msgid "Hybrid"
@@ -137,17 +126,89 @@ msgstr "Tìm việc"
 msgid "Job Tracker"
 msgstr "Theo dõi việc làm"
 
-#: .\templates\base.html:45
+#: .\templates\base.html:46
 msgid "Log out"
 msgstr "Đăng xuất"
 
-#: .\templates\base.html:48
+#: .\templates\base.html:49
 msgid "Guest"
 msgstr "Khách"
 
-#: .\templates\base.html:51
+#: .\templates\base.html:52
 msgid "Exit guest"
 msgstr "Thoát chế độ khách"
+
+#: .\templates\core\jarvis.html:6
+msgid "Find Data Engineer jobs in Da Nang"
+msgstr "Tìm job Data Engineer tại Đà Nẵng"
+
+#: .\templates\core\jarvis.html:7
+msgid "Compare Data Engineer salaries in Hanoi"
+msgstr "So sánh mức lương Data Engineer tại Hà Nội"
+
+#: .\templates\core\jarvis.html:8
+msgid "Show the top skills for Data Analyst"
+msgstr "Xem các kỹ năng hàng đầu cho Data Analyst"
+
+#: .\templates\core\jarvis.html:9
+msgid "How many Junior Data Engineer jobs are in Hanoi?"
+msgstr "Có bao nhiêu job Junior Data Engineer tại Hà Nội?"
+
+#: .\templates\core\jarvis.html:21 .\templates\core\jarvis.html:75
+msgid "J.A.R.V.I.S. is in Beta and may provide inaccurate results."
+msgstr "J.A.R.V.I.S. đang trong giai đoạn Beta và có thể đưa ra kết quả chưa chính xác."
+
+#: .\templates\core\jarvis.html:24
+msgid "Suggested questions"
+msgstr "Bạn có thể hỏi"
+
+#: .\templates\core\jarvis.html:25
+msgid "Try asking"
+msgstr "Thử hỏi"
+
+#: .\templates\core\jarvis.html:71
+msgid "Conversation with J.A.R.V.I.S."
+msgstr "Trò chuyện với J.A.R.V.I.S."
+
+#: .\templates\core\jarvis.html:80
+msgid "Thinking..."
+msgstr "Đang xử lý..."
+
+#: .\templates\core\jarvis.html:81
+msgid "J.A.R.V.I.S. could not process that request."
+msgstr "J.A.R.V.I.S. không thể xử lý yêu cầu này."
+
+#: .\templates\core\jarvis.html:82
+msgid "Related jobs"
+msgstr "Việc làm liên quan"
+
+#: .\templates\core\jarvis.html:83
+msgid "You"
+msgstr "Bạn"
+
+#: .\templates\core\jarvis.html:84
+msgid "Open job details"
+msgstr "Xem chi tiết việc làm"
+
+#: .\templates\core\jarvis.html:86
+msgid "Ask J.A.R.V.I.S. a question"
+msgstr "Đặt câu hỏi cho J.A.R.V.I.S."
+
+#: .\templates\core\jarvis.html:91
+msgid "Example: Find Data Engineer jobs in Da Nang"
+msgstr "Ví dụ: Tìm việc Data Engineer tại Đà Nẵng"
+
+#: .\templates\core\jarvis.html:94
+msgid "Send question"
+msgstr "Gửi câu hỏi"
+
+#: .\templates\core\jarvis.html:95 .\templates\core\jarvis.html:96
+msgid "Send"
+msgstr "Gửi"
+
+#: .\templates\core\jarvis.html:99
+msgid "Answers are based on DataVia job-market data and may contain errors."
+msgstr "Câu trả lời dựa trên dữ liệu thị trường việc làm của DataVia và có thể có sai sót."
 
 #: .\templates\core\job_detail.html:4
 #, python-format
@@ -156,12 +217,12 @@ msgstr "Xem vị trí %(title)s tại %(company)s trên DataVia."
 
 #: .\templates\core\job_detail.html:11
 msgid "Back to jobs"
-msgstr "Quy về"
+msgstr "Quay lại danh sách job"
 
 #: .\templates\core\job_detail.html:50
 #, python-format
 msgid "Apply on %(platform)s"
-msgstr "Ứng tuyền trên %(platform)s"
+msgstr "Ứng tuyển qua %(platform)s"
 
 #: .\templates\core\job_detail.html:60 .\templates\core\job_detail.html:61
 #: .\templates\core\jobs.html:240 .\templates\core\jobs.html:241
@@ -170,16 +231,12 @@ msgstr "Bỏ theo dõi"
 
 #: .\templates\core\job_detail.html:60 .\templates\core\job_detail.html:61
 #: .\templates\core\jobs.html:240 .\templates\core\jobs.html:241
-#, fuzzy
-#| msgid "Saved"
 msgid "Save job"
-msgstr "Đã lưu"
+msgstr "Lưu job"
 
 #: .\templates\core\job_detail.html:69
-#, fuzzy
-#| msgid "Salary & bonus"
 msgid "Salary"
-msgstr "Lương & thưởng"
+msgstr "Mức lương"
 
 #: .\templates\core\job_detail.html:73
 msgid "Posted"
@@ -202,10 +259,9 @@ msgid "Job description"
 msgstr "Mô tả công việc"
 
 #: .\templates\core\job_detail.html:109
-#, fuzzy
 #| msgid "Job no longer available"
 msgid "No job description available."
-msgstr "Việc làm không còn khả dụng."
+msgstr "Không có mô tả công việc."
 
 #: .\templates\core\job_detail.html:115
 msgid "Benefits"
@@ -213,17 +269,16 @@ msgstr "Quyền lợi"
 
 #: .\templates\core\job_detail.html:121
 msgid "Other Jobs"
-msgstr "Jobs khác"
+msgstr "Các job khác"
 
 #: .\templates\core\job_detail.html:158 .\templates\core\jobs.html:285
 msgid "Location not specified"
 msgstr "Không rõ địa điểm"
 
 #: .\templates\core\job_detail.html:164
-#, fuzzy
 #| msgid "No other jobs found."
 msgid "No other jobs available."
-msgstr "Không còn jobs nào khác"
+msgstr "Không còn job nào khác."
 
 #: .\templates\core\job_tracker.html:12
 #, python-format
@@ -240,10 +295,9 @@ msgid "All changes saved"
 msgstr "Đã lưu thay đổi"
 
 #: .\templates\core\job_tracker.html:24
-#, fuzzy
 #| msgid "Save changes"
 msgid "Could not save changes"
-msgstr "Lưu thay đổi"
+msgstr "Không thể lưu thay đổi"
 
 #: .\templates\core\job_tracker.html:32 .\templates\core\job_tracker.html:33
 msgid "Remove"
@@ -288,7 +342,7 @@ msgstr "Đã nhận offer"
 
 #: .\templates\core\job_tracker.html:105 .\templates\core\job_tracker.html:115
 msgid "Failed (keep working 💪)"
-msgstr "Trượt  (cố lên nhé 💪)"
+msgstr "Không thành công (cố lên nhé 💪)"
 
 #: .\templates\core\job_tracker.html:121 .\templates\core\job_tracker.html:136
 msgid "Last updated"
@@ -299,13 +353,11 @@ msgid "Details"
 msgstr "Chi tiết"
 
 #: .\templates\core\job_tracker.html:131
-#, fuzzy
 #| msgid "Job no longer available"
 msgid "Job no longer available."
 msgstr "Việc làm không còn khả dụng."
 
 #: .\templates\core\job_tracker.html:132
-#, fuzzy
 #| msgid "This job may have been removed from the job database."
 msgid "This job may have been removed."
 msgstr "Việc làm này có thể đã bị xóa."
@@ -340,11 +392,11 @@ msgstr "Môi trường làm việc"
 
 #: .\templates\core\job_tracker.html:172
 msgid "No tracked jobs yet"
-msgstr "Bạn chưa theo dõi jobs nào hết"
+msgstr "Bạn chưa theo dõi job nào"
 
 #: .\templates\core\job_tracker.html:173
 msgid "Save jobs from Find Jobs to start tracking them here."
-msgstr "Nhấn lưu job ở trang Tìm việc trước bạn nhé"
+msgstr "Hãy lưu job từ trang Tìm việc để bắt đầu theo dõi tại đây."
 
 #: .\templates\core\jobs.html:5
 msgid "Explore Data jobs across multiple platforms with DataVia."
@@ -352,7 +404,7 @@ msgstr "Tìm việc làm Data trên mọi nền tảng với DataVia"
 
 #: .\templates\core\jobs.html:19
 msgid "Search by keyword"
-msgstr "Tìm theo keyword"
+msgstr "Tìm theo từ khóa"
 
 #: .\templates\core\jobs.html:33 .\templates\core\jobs.html:40
 msgid "Seniority level"
@@ -394,12 +446,12 @@ msgstr "Find your next Data job"
 #, python-format
 msgid "%(job_count)s job found"
 msgid_plural "%(job_count)s jobs found"
-msgstr[0] "Tìm thấy %(job_count)s jobs"
+msgstr[0] "Tìm thấy %(job_count)s job"
 
 #: .\templates\core\jobs.html:142
 #, python-format
 msgid "Last updated on %(updated_date)s at %(updated_time)s"
-msgstr "Cập nhật lần cuối vào %(updated_date)s at %(updated_time)s"
+msgstr "Cập nhật lần cuối vào %(updated_date)s lúc %(updated_time)s"
 
 #: .\templates\core\jobs.html:164 .\templates\core\jobs.html:171
 msgid "All platforms"
@@ -427,10 +479,9 @@ msgid "+%(count)s skills"
 msgstr "+%(count)s kỹ năng"
 
 #: .\templates\core\jobs.html:293
-#, fuzzy
 #| msgid "No other jobs found."
 msgid "No jobs found."
-msgstr "Không còn jobs nào khác"
+msgstr "Không tìm thấy job nào."
 
 #: .\templates\core\jobs.html:297
 msgid "Job results pages"
@@ -441,13 +492,12 @@ msgid "Previous"
 msgstr "Trước"
 
 #: .\templates\core\jobs.html:304
-#, fuzzy, python-format
 #| msgid ""
 #| "\n"
 #| "                Page %(current)s of %(total)s\n"
 #| "            "
 msgid "Page %(current)s of %(total)s"
-msgstr "Trang %(current)s / %(total)s\n"
+msgstr "Trang %(current)s / %(total)s"
 
 #: .\templates\core\jobs.html:307 .\templates\core\jobs.html:309
 msgid "Next"

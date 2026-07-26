@@ -2679,3 +2679,627 @@ html[lang="vi"] .tracker-status-menu button {
 html[lang="vi"] .tracker-status-dropdown.status-rejected .tracker-status-trigger {
     font-size: 11.5px;
 }
+
+/* J.A.R.V.I.S. */
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    border: 0;
+    clip: rect(0, 0, 0, 0);
+}
+
+.jarvis-main {
+    min-height: calc(100dvh - 72px);
+    padding: 24px 0;
+    background:
+        radial-gradient(circle at 50% 15%, rgba(245, 158, 11, 0.05), transparent 28%),
+        var(--background);
+}
+
+.jarvis-container {
+    width: min(1040px, calc(100% - 48px));
+}
+
+.jarvis-shell {
+    display: grid;
+    min-height: calc(100dvh - 120px);
+    overflow: hidden;
+    grid-template-rows: minmax(0, 1fr) auto;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    box-shadow: 0 18px 48px rgba(15, 23, 42, 0.07);
+}
+
+.jarvis-hero {
+    display: flex;
+    min-height: 500px;
+    padding: 56px 24px 36px;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    text-align: center;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.jarvis-shell.has-conversation .jarvis-hero {
+    display: none;
+}
+
+.jarvis-icon-wrap {
+    position: relative;
+    width: 156px;
+    height: 156px;
+    margin-bottom: 28px;
+    isolation: isolate;
+}
+
+.jarvis-icon,
+.jarvis-icon-scan {
+    position: absolute;
+    inset: 12px;
+    -webkit-mask-image: url("../images/jarvis-icon-transparent.png");
+    mask-image: url("../images/jarvis-icon-transparent.png");
+    -webkit-mask-position: center;
+    mask-position: center;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-size: contain;
+    mask-size: contain;
+}
+
+.jarvis-icon {
+    z-index: 2;
+    background: linear-gradient(145deg,
+            #8F2D2D 0%,
+            #6F1D1B 48%,
+            #4C1717 100%);
+    filter: drop-shadow(0 3px 7px rgba(76, 23, 23, 0.14));
+    opacity: 0.92;
+}
+
+.jarvis-eyes {
+    position: absolute;
+    inset: 12px;
+    z-index: 4;
+    pointer-events: none;
+}
+
+
+.jarvis-icon-scan {
+    display: none;
+}
+
+.jarvis-icon-glow {
+    position: absolute;
+    inset: 20px;
+    z-index: 1;
+    background: radial-gradient(circle,
+            rgba(212, 166, 74, 0.08),
+            rgba(122, 31, 31, 0.04) 45%,
+            transparent 72%);
+    border-radius: 50%;
+    filter: blur(16px);
+    animation: jarvis-glow 6s ease-in-out infinite;
+}
+
+.jarvis-icon-wrap::before,
+.jarvis-icon-wrap::after {
+    position: absolute;
+    border-radius: 50%;
+    content: "";
+}
+
+.jarvis-icon-wrap::before {
+    inset: 0;
+    border: 1px solid rgba(122, 31, 31, 0.08);
+    animation: jarvis-ring 16s linear infinite;
+}
+
+.jarvis-icon-wrap::after {
+    inset: 7px;
+    border-top: 2px solid rgba(245, 158, 11, 0.22);
+    border-right: 2px solid transparent;
+    border-bottom: 2px solid rgba(122, 31, 31, 0.12);
+    border-left: 2px solid transparent;
+    animation: jarvis-ring 12s linear infinite reverse;
+}
+
+.jarvis-greeting {
+    max-width: 640px;
+    margin: 0;
+    color: #1E293B;
+    font-family: "Manrope", sans-serif;
+    font-size: clamp(20px, 2.6vw, 28px);
+    font-weight: 500;
+    line-height: 1.45;
+    letter-spacing: -0.02em;
+}
+
+.jarvis-warning {
+    display: inline-flex;
+    margin: 18px 0 0;
+    padding: 8px 12px;
+    align-items: center;
+    gap: 7px;
+    color: #A16207;
+    background: #FFFBEB;
+    border: 1px solid #FDE68A;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 500;
+    line-height: 1.4;
+}
+
+.jarvis-warning span {
+    color: #D97706;
+    font-size: 13px;
+}
+
+.jarvis-warning-chat {
+    display: none;
+    width: fit-content;
+    margin: 0 auto 11px;
+}
+
+.jarvis-suggestions {
+    width: min(680px, 100%);
+    margin-top: 26px;
+}
+
+.jarvis-suggestions-label {
+    margin: 0 0 10px;
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 600;
+    text-align: left;
+}
+
+.jarvis-suggestion-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.jarvis-suggestion {
+    display: flex;
+    min-height: 54px;
+    padding: 12px 14px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    color: #334155;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.4;
+    text-align: left;
+    cursor: pointer;
+    transition:
+        color 0.18s ease,
+        background 0.18s ease,
+        border-color 0.18s ease,
+        box-shadow 0.18s ease,
+        transform 0.18s ease;
+}
+
+.jarvis-suggestion::after {
+    flex-shrink: 0;
+    color: #94A3B8;
+    font-size: 16px;
+    content: "→";
+    transition: color 0.18s ease, transform 0.18s ease;
+}
+
+.jarvis-suggestion:hover {
+    color: var(--text);
+    background: #FFFCFA;
+    border-color: rgba(143, 45, 45, 0.28);
+    box-shadow: 0 6px 16px rgba(127, 29, 29, 0.06);
+    transform: translateY(-1px);
+}
+
+.jarvis-suggestion:hover::after {
+    color: #8F2D2D;
+    transform: translateX(2px);
+}
+
+.jarvis-suggestion:focus-visible {
+    outline: 3px solid rgba(37, 99, 235, 0.14);
+    outline-offset: 2px;
+    border-color: var(--primary);
+}
+
+
+
+.jarvis-shell.has-conversation .jarvis-warning-chat {
+    display: flex;
+}
+
+.jarvis-messages {
+    display: none;
+    min-height: 0;
+    padding: 30px;
+    overflow-y: auto;
+    flex-direction: column;
+    gap: 20px;
+    scroll-behavior: smooth;
+}
+
+.jarvis-shell.has-conversation .jarvis-messages {
+    display: flex;
+}
+
+.jarvis-message {
+    display: flex;
+    width: min(82%, 720px);
+    align-items: flex-start;
+    gap: 11px;
+}
+
+.jarvis-message-user {
+    margin-left: auto;
+    flex-direction: row-reverse;
+}
+
+.jarvis-avatar {
+    display: flex;
+    width: 36px;
+    height: 36px;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    color: #FFF;
+    background: var(--primary);
+    border-radius: 11px;
+    font-size: 12px;
+    font-weight: 700;
+    box-shadow: 0 5px 14px rgba(37, 99, 235, 0.18);
+}
+
+.jarvis-message-assistant .jarvis-avatar {
+    position: relative;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    overflow: visible;
+}
+
+.jarvis-avatar-icon::before {
+    position: absolute;
+    inset: 2px;
+    content: "";
+    background: linear-gradient(145deg,
+            #8F2D2D 0%,
+            #6F1D1B 100%);
+    opacity: 0.95;
+    -webkit-mask-image: url("../images/jarvis-icon-transparent.png");
+    mask-image: url("../images/jarvis-icon-transparent.png");
+    -webkit-mask-position: center;
+    mask-position: center;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-size: contain;
+    mask-size: contain;
+}
+
+.jarvis-message-user .jarvis-avatar {
+    color: var(--text-muted);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    box-shadow: none;
+    font-size: 10px;
+}
+
+.jarvis-bubble {
+    padding: 13px 16px;
+    color: var(--text);
+    background: var(--background);
+    border: 1px solid var(--border);
+    border-radius: 5px 15px 15px;
+    font-size: 14px;
+    line-height: 1.65;
+}
+
+.jarvis-message-user .jarvis-bubble {
+    color: #FFF;
+    background: #1E293B;
+    border-color: #1E293B;
+    border-radius: 15px 5px 15px 15px;
+}
+
+.jarvis-bubble p {
+    margin: 0;
+    white-space: pre-wrap;
+}
+
+.jarvis-message-loading .jarvis-avatar {
+    animation: jarvis-avatar-pulse 1s ease-in-out infinite;
+}
+
+.jarvis-message-loading .jarvis-bubble {
+    color: var(--text-muted);
+}
+
+.jarvis-sources {
+    width: min(calc(82% - 47px), 673px);
+    margin-left: 47px;
+}
+
+.jarvis-sources-title {
+    margin: 0 0 9px;
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.jarvis-source-list {
+    display: grid;
+    gap: 8px;
+}
+
+.jarvis-source-card {
+    display: flex;
+    padding: 12px 14px;
+    flex-direction: column;
+    gap: 3px;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    text-decoration: none;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.jarvis-source-card:hover {
+    border-color: #BFDBFE;
+    box-shadow: 0 7px 18px rgba(37, 99, 235, 0.09);
+    transform: translateY(-1px);
+}
+
+.jarvis-source-card strong {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.jarvis-source-card span {
+    color: var(--text-muted);
+    font-size: 11.5px;
+}
+
+.jarvis-composer {
+    padding: 14px 22px 16px;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+}
+
+.jarvis-form {
+    display: grid;
+    padding: 5px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 7px;
+    background: var(--surface);
+    border: 1px solid #CBD5E1;
+    border-radius: 15px;
+    box-shadow: 0 7px 20px rgba(15, 23, 42, 0.06);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.jarvis-form:focus-within {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px var(--primary-light);
+}
+
+.jarvis-form textarea {
+    width: 100%;
+    min-height: 46px;
+    max-height: 140px;
+    padding: 12px 13px;
+    color: var(--text);
+    background: transparent;
+    border: 0;
+    border-radius: 10px;
+    font: inherit;
+    font-size: 14px;
+    line-height: 1.5;
+    outline: none;
+    resize: none;
+}
+
+.jarvis-form textarea::placeholder {
+    color: #94A3B8;
+}
+
+.jarvis-form button {
+    min-width: 90px;
+    min-height: 46px;
+    padding: 0 18px;
+    color: #FFF;
+    background: #1E293B;
+    ;
+    border: 0;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.jarvis-form button:hover:not(:disabled) {
+    background: #0F172A;
+    transform: translateY(-1px);
+}
+
+.jarvis-form button:disabled,
+.jarvis-form textarea:disabled {
+    cursor: not-allowed;
+    opacity: 0.68;
+}
+
+.jarvis-disclaimer {
+    margin: 9px 0 0;
+    color: #94A3B8;
+    font-size: 10.5px;
+    line-height: 1.5;
+    text-align: center;
+}
+
+.jarvis-shell.is-loading .jarvis-form button {
+    background: linear-gradient(110deg, #1E293B, #475569, #1E293B);
+    background-size: 220% 100%;
+    animation: jarvis-button-loading 1.4s linear infinite;
+}
+
+@keyframes jarvis-scan {
+    from {
+        background-position: center -160%;
+    }
+
+    to {
+        background-position: center 160%;
+    }
+}
+
+@keyframes jarvis-glow {
+
+    0%,
+    100% {
+        opacity: 0.55;
+        transform: scale(0.94);
+    }
+
+    50% {
+        opacity: 1;
+        transform: scale(1.06);
+    }
+}
+
+@keyframes jarvis-ring {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes jarvis-avatar-pulse {
+
+    0%,
+    100% {
+        box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.16);
+    }
+
+    50% {
+        box-shadow: 0 0 0 8px rgba(245, 158, 11, 0);
+    }
+}
+
+@keyframes jarvis-button-loading {
+    to {
+        background-position: -220% 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    .jarvis-icon,
+    .jarvis-icon-scan,
+    .jarvis-icon-glow,
+    .jarvis-icon-wrap::before,
+    .jarvis-icon-wrap::after,
+    .jarvis-message-loading .jarvis-avatar,
+    .jarvis-shell.is-loading .jarvis-form button {
+        animation: none;
+    }
+}
+
+@media (max-width: 640px) {
+    .jarvis-main {
+        min-height: calc(100dvh - 64px);
+        padding: 14px 0;
+    }
+
+    .jarvis-container {
+        width: calc(100% - 28px);
+    }
+
+    .jarvis-shell {
+        min-height: calc(100dvh - 92px);
+        border-radius: 16px;
+    }
+
+    .jarvis-hero {
+        min-height: 430px;
+        padding: 38px 18px 28px;
+    }
+
+    .jarvis-icon-wrap {
+        width: 126px;
+        height: 126px;
+        margin-bottom: 22px;
+    }
+
+    .jarvis-greeting {
+        font-size: 22px;
+    }
+
+    .jarvis-warning {
+        max-width: 310px;
+        border-radius: 12px;
+    }
+
+    .jarvis-messages {
+        padding: 20px 14px;
+    }
+
+    .jarvis-message {
+        width: 94%;
+    }
+
+    .jarvis-avatar {
+        width: 32px;
+        height: 32px;
+        border-radius: 9px;
+    }
+
+    .jarvis-bubble {
+        padding: 11px 13px;
+        font-size: 13px;
+    }
+
+    .jarvis-sources {
+        width: calc(94% - 43px);
+        margin-left: 43px;
+    }
+
+    .jarvis-composer {
+        padding: 12px;
+    }
+
+    .jarvis-form {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .jarvis-form button {
+        min-width: 68px;
+        padding: 0 12px;
+    }
+
+    .jarvis-suggestions {
+        margin-top: 22px;
+    }
+
+    .jarvis-suggestion-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .jarvis-suggestion {
+        min-height: 50px;
+    }
+}

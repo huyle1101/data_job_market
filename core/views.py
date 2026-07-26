@@ -19,6 +19,10 @@ from django.http import Http404, JsonResponse
 from .models import JobTracker
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.shortcuts import get_object_or_404, redirect, render
+import json
+import logging
+logger = logging.getLogger(__name__)
+from jarvis.router import answer_question
 
 EXPERIENCE_OPTIONS = [
     ("no_experience", "No experience"),
@@ -324,3 +328,87 @@ def toggle_job_tracker(request, job_id):
 def logout_view(request):
     logout(request)
     return redirect("home")
+
+def jarvis(request):
+    is_guest = (
+        not request.user.is_authenticated
+        and request.session.get("is_guest", False)
+    )
+
+    if not request.user.is_authenticated and not is_guest:
+        return redirect("home")
+
+    return render(
+        request,
+        "core/jarvis.html",
+        {"is_guest": is_guest},
+    )
+
+
+@require_POST
+def jarvis_chat(request):
+    is_guest = (
+        not request.user.is_authenticated
+        and request.session.get("is_guest", False)
+    )
+
+    if not request.user.is_authenticated and not is_guest:
+        return JsonResponse(
+            {"ok": False, "error": "Authentication required."},
+            status=403,
+        )
+
+    try:
+        payload = json.loads(request.body or "{}")
+    except json.JSONDecodeError:
+        return JsonResponse(
+            {"ok": False, "error": "Invalid JSON request."},
+            status=400,
+        )
+
+    question = payload.get("question")
+
+    if not isinstance(question, str):
+        return JsonResponse(
+            {"ok": False, "error": "Question must be a string."},
+            status=400,
+        )
+
+    question = " ".join(question.split())
+
+    if not question:
+        return JsonResponse(
+            {"ok": False, "error": "Please enter a question."},
+            status=400,
+        )
+
+    if len(question) > 500:
+        return JsonResponse(
+            {"ok": False, "error": "The question is too long."},
+            status=400,
+        )
+
+    try:
+        result = answer_question(
+            question,
+            language=request.LANGUAGE_CODE,
+        ).to_dict()
+    except ValueError as exc:
+        return JsonResponse(
+            {"ok": False, "error": str(exc)},
+            status=400,
+        )
+    except Exception:
+        logger.exception("J.A.R.V.I.S. request failed.")
+        return JsonResponse(
+            {
+                "ok": False,
+                "error": "J.A.R.V.I.S. could not process that request.",
+            },
+            status=503,
+        )
+
+    return JsonResponse({
+        "ok": True,
+        **result,
+    })
