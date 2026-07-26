@@ -12,6 +12,8 @@ from .views import (
     signup,
     toggle_job_tracker,
     update_job_tracker,
+    jarvis,
+    jarvis_chat,
 )
 
 
@@ -27,4 +29,6 @@ urlpatterns = [
     path("dashboard/", dashboard, name="dashboard"),
     path("job-tracker/", job_tracker, name="job_tracker"),
     path("job-tracker/<str:job_id>/update/", update_job_tracker, name="update_job_tracker"),
+    path("jarvis/", jarvis, name="jarvis"),
+    path("api/jarvis/chat/", jarvis_chat, name="jarvis_chat"),
 ]

@@ -20,6 +20,14 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 load_dotenv(BASE_DIR / ".env")
 
+GEMINI_API_KEYS = [
+    key
+    for i in range(1, 27)
+    if (key := os.getenv(f"GEMINI_KEY_{i}", "").strip())
+]
+
+GEMINI_MODEL = os.getenv("GEMINI_MODEL_MAIN", "gemini-3.1-flash-lite")
+GEMINI_FALLBACK_MODEL = os.getenv("GEMINI_MODEL_FALLBACK", "gemini-3.5-flash")
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
