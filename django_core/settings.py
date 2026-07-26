@@ -38,8 +38,20 @@ SECRET_KEY = 'django-insecure-=dex*%15bva65n7_3&(^nim48z8h)d*h_7mrjnsy$)h5l8a+h&
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = False
 
-ALLOWED_HOSTS = ['103.69.193.179', 'localhost', '127.0.0.1']
+ALLOWED_HOSTS = [
+    "103.69.193.179",
+    "localhost",
+    "127.0.0.1",
+    "dataguida.vn",
+    "www.dataguida.vn",
+]
 
+CSRF_TRUSTED_ORIGINS = [
+    "https://dataguida.vn",
+    "https://www.dataguida.vn",
+]
+
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 # Application definition
 
