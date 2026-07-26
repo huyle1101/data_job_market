@@ -38,8 +38,20 @@ SECRET_KEY = 'REMOVED_OLD_KEY'
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = False
 
-ALLOWED_HOSTS = ['SERVER_IP', 'localhost', '127.0.0.1']
+ALLOWED_HOSTS = [
+    "SERVER_IP",
+    "localhost",
+    "127.0.0.1",
+    "dataguida.vn",
+    "www.dataguida.vn",
+]
 
+CSRF_TRUSTED_ORIGINS = [
+    "https://dataguida.vn",
+    "https://www.dataguida.vn",
+]
+
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 # Application definition
 
