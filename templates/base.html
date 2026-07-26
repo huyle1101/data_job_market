@@ -15,10 +15,73 @@
         <link rel="icon"
               type="image/png"
               href="{% static 'images/DataGuida-favicon-v2.png' %}">
+        <style>
+            .login-required-toast {
+                position: fixed;
+                top: 88px;
+                left: 50%;
+                z-index: 1000;
+                display: flex;
+                padding: 12px 18px;
+                align-items: center;
+                gap: 10px;
+                color: #1E293B;
+                background: #FFFFFF;
+                border: 1px solid #BFDBFE;
+                border-radius: 12px;
+                box-shadow: 0 12px 30px rgba(15, 23, 42, 0.14);
+                font-size: 14px;
+                font-weight: 500;
+                opacity: 0;
+                transform: translate(-50%, -10px);
+                transition: opacity 0.2s ease, transform 0.2s ease;
+            }
+
+            .login-required-toast.is-visible {
+                opacity: 1;
+                transform: translate(-50%, 0);
+            }
+
+            .login-required-toast-icon {
+                display: grid;
+                width: 22px;
+                height: 22px;
+                place-items: center;
+                color: #FFFFFF;
+                background: #2563EB;
+                border-radius: 50%;
+                font-size: 13px;
+                font-weight: 700;
+            }
+
+            @media (max-width: 640px) {
+                .login-required-toast {
+                    top: 76px;
+                    width: calc(100% - 32px);
+                    justify-content: center;
+                }
+            }
+        </style>
         <link rel="stylesheet" href="{% static 'css/main.css' %}">
         {% block extra_css %}{% endblock %}
     </head>
     <body class="{% block body_class %}{% endblock %}">
+        {% if not request.user.is_authenticated %}
+            <div id="login-required-toast"
+                 class="login-required-toast"
+                 role="status"
+                 aria-live="polite"
+                 hidden>
+                <span class="login-required-toast-icon" aria-hidden="true">!</span>
+                <span>
+                    {% if LANGUAGE_CODE == "vi" %}
+                        Bạn cần đăng nhập trước
+                    {% else %}
+                        You need to log in first
+                    {% endif %}
+                </span>
+            </div>
+        {% endif %}
         <header class="jobs-header">
             <div class="jobs-container jobs-navbar">
                 <a href="{% url 'jobs' %}" class="jobs-brand">
@@ -34,7 +97,8 @@
                     <a href="{% url 'dashboard' %}"
                        class="{% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">Dashboard</a>
                     <a href="{% url 'job_tracker' %}"
-                       class="{% if request.resolver_match.url_name == 'job_tracker' %}active{% endif %}">
+                       class="{% if request.resolver_match.url_name == 'job_tracker' %}active{% endif %}"
+                       {% if not request.user.is_authenticated %}data-login-required{% endif %}>
                         {% trans "Job Tracker" %}
                     </a>
                     <a href="{% url 'jarvis' %}"
@@ -149,6 +213,47 @@
                 </div>
             </footer>
         {% endblock %}
+        {% if not request.user.is_authenticated %}
+            <script>
+                const loginRequiredToast = document.getElementById("login-required-toast");
+                let loginRequiredTimer;
+
+                function showLoginRequiredToast() {
+                    if (!loginRequiredToast) return;
+
+                    clearTimeout(loginRequiredTimer);
+                    loginRequiredToast.hidden = false;
+
+                    requestAnimationFrame(() => {
+                        loginRequiredToast.classList.add("is-visible");
+                    });
+
+                    loginRequiredTimer = setTimeout(() => {
+                        loginRequiredToast.classList.remove("is-visible");
+
+                        setTimeout(() => {
+                            loginRequiredToast.hidden = true;
+                        }, 200);
+                    }, 2500);
+                }
+
+                document.addEventListener("click", event => {
+                    const target = event.target.closest("[data-login-required]");
+
+                    if (!target) return;
+
+                    event.preventDefault();
+                    showLoginRequiredToast();
+                });
+
+                document.addEventListener("submit", event => {
+                    if (!event.target.matches(".job-save-form")) return;
+
+                    event.preventDefault();
+                    showLoginRequiredToast();
+                });
+            </script>
+        {% endif %}
         {% block scripts %}{% endblock %}
     </body>
 </html>
