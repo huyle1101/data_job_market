@@ -204,10 +204,18 @@
                                     <span class="job-posted-date">{{ job.posted_date_display }}</span>
                                     <span class="job-platform platform-{{ job.platform_name|slugify }}">{{ job.platform_name }}</span>
                                 </div>
-                                <button type="button"
-                                        class="job-save-button"
-                                        aria-label="Save job"
-                                        title="Add to my watchlist">♡</button>
+                                <form method="post"
+                                      action="{% url 'toggle_job_tracker' job.job_id %}"
+                                      class="job-save-form">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                    <button type="submit"
+                                            class="job-save-button{% if job.is_tracked %} is-tracked{% endif %}"
+                                            aria-label="{% if job.is_tracked %}Remove from tracker{% else %}Save job{% endif %}"
+                                            title="{% if job.is_tracked %}Remove from tracker{% else %}Save job{% endif %}">
+                                        {% if job.is_tracked %}♥{% else %}♡{% endif %}
+                                    </button>
+                                </form>
                             </div>
                             <div class="job-card-main">
                                 <div class="job-card-heading">

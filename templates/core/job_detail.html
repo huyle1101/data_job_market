@@ -47,10 +47,17 @@
                  class="job-apply-button"
                  target="_blank"
                  rel="noopener noreferrer">Apply on {{ job.platform_name }}</a>
-              <button type="button"
-                      class="job-bookmark-button"
-                      aria-label="Save job"
-                      title="Save job">♡</button>
+              <form method="post"
+                    action="{% url 'toggle_job_tracker' job.job_id %}"
+                    class="job-bookmark-form">
+                {% csrf_token %}
+                <button type="submit"
+                        class="job-bookmark-button{% if is_tracked %} is-tracked{% endif %}"
+                        aria-label="{% if is_tracked %}Remove from tracker{% else %}Save job{% endif %}"
+                        title="{% if is_tracked %}Remove from tracker{% else %}Save job{% endif %}">
+                  {% if is_tracked %}♥{% else %}♡{% endif %}
+                </button>
+              </form>
             </div>
           </header>
           <section class="job-detail-summary">

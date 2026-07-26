@@ -1,0 +1,329 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Job Tracker" %} | DataVia{% endblock %}
+{% block body_class %}job-tracker-page{% endblock %}
+{% block content %}
+  <main class="tracker-main">
+    <div class="tracker-container">
+      <div class="tracker-header">
+        <div>
+          <h1>{% trans "Job Tracker" %}</h1>
+          <p>
+            {% blocktrans count tracker_count=tracked_jobs|length %}{{ tracker_count }} tracked job{% plural %}{{ tracker_count }} tracked jobs{% endblocktrans %}
+          </p>
+        </div>
+      </div>
+      {% if tracked_jobs %}
+        <div class="tracker-list">
+          {% for item in tracked_jobs %}
+            <article class="tracker-card"
+                     data-tracker-card
+                     data-update-url="{% url 'update_job_tracker' item.tracker.job_id %}"
+                     data-saving-text="{% trans 'Saving...' %}"
+                     data-saved-text="{% trans 'All changes saved' %}"
+                     data-error-text="{% trans 'Could not save' %}">
+              <form method="post"
+                    action="{% url 'toggle_job_tracker' item.tracker.job_id %}"
+                    class="tracker-remove-form">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{% url 'job_tracker' %}">
+                <button type="submit"
+                        class="tracker-remove-icon"
+                        aria-label="{% trans 'Remove' %}"
+                        title="{% trans 'Remove' %}">
+                  <span aria-hidden="true"></span>
+                </button>
+              </form>
+              <div class="tracker-card-main">
+                {% if item.job %}
+                  <div class="tracker-card-topline">
+                    <span class="tracker-posted-date">{{ item.job.posted_date_display }}</span>
+                    {% if item.job.platform_name %}
+                      <span class="job-platform platform-{{ item.job.platform_name|slugify }}">{{ item.job.platform_name }}</span>
+                    {% endif %}
+                  </div>
+                  <div class="tracker-card-heading">
+                    <div class="tracker-heading-copy">
+                      <p class="tracker-company-name">{{ item.job.company_name }}</p>
+                      <h2>
+                        <a href="{% url 'job_detail' item.job.job_id %}">{{ item.job.title }}</a>
+                      </h2>
+                      <div class="tracker-job-tags">
+                        {% if item.job.seniority_level %}
+                          <span>{{ item.job.seniority_level }}</span>
+                        {% endif %}
+                        {% if item.job.employment_type %}
+                          <span>{{ item.job.employment_type }}</span>
+                        {% endif %}
+                        {% if item.job.work_type %}
+                          <span>{{ item.job.work_type }}</span>
+                        {% endif %}
+                      </div>
+                    </div>
+                    <div class="tracker-job-logo">
+                      {% if item.job.company_logo_url %}
+                        <img src="{{ item.job.company_logo_url }}"
+                             alt="{{ item.job.company_name }}">
+                      {% endif %}
+                    </div>
+                  </div>
+                  <div class="tracker-job-meta">
+                    <strong>{{ item.job.salary_display }}</strong>
+                    {% if item.job.cities %}
+                      <span>{{ item.job.cities|join:", " }}</span>
+                    {% endif %}
+                  </div>
+                  <div class="tracker-status-row">
+                    <label>{% trans "Status" %}</label>
+                    <div class="tracker-status-dropdown status-{{ item.tracker.status }}"
+                         data-status-dropdown>
+                      <input type="hidden" value="{{ item.tracker.status }}" data-status-input>
+                      <button type="button" class="tracker-status-trigger" data-status-trigger>
+                        <span data-status-label>
+                          {% if item.tracker.status == "saved" %}
+                            {% trans "Saved" %}
+                          {% elif item.tracker.status == "applied" %}
+                            {% trans "Applied" %}
+                          {% elif item.tracker.status == "interview" %}
+                            {% trans "Interview" %}
+                          {% elif item.tracker.status == "offer" %}
+                            {% trans "Offer" %}
+                          {% else %}
+                            {% trans "Failed (keep working 💪)" %}
+                          {% endif %}
+                        </span>
+                        <span class="tracker-status-chevron"></span>
+                      </button>
+                      <div class="tracker-status-menu">
+                        <button type="button" data-status-option="saved">{% trans "Saved" %}</button>
+                        <button type="button" data-status-option="applied">{% trans "Applied" %}</button>
+                        <button type="button" data-status-option="interview">{% trans "Interview" %}</button>
+                        <button type="button" data-status-option="offer">{% trans "Offer" %}</button>
+                        <button type="button" data-status-option="rejected">{% trans "Failed (keep working 💪)" %}</button>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="tracker-card-footer">
+                    <p class="tracker-last-updated">
+                      {% trans "Last updated" %}
+                      <time data-updated-time>
+                        {{ item.tracker.updated_at|date:"d/m/Y H:i" }}
+                      </time>
+                    </p>
+                    <a href="{% url 'job_detail' item.job.job_id %}"
+                       class="tracker-details-button">{% trans "Details" %}</a>
+                  </div>
+                {% else %}
+                  <div class="tracker-job-unavailable">
+                    <h2>{% trans "Job no longer available." %}</h2>
+                    <p>{% trans "This job may have been removed." %}</p>
+                  </div>
+                  <div class="tracker-card-footer">
+                    <p class="tracker-last-updated">
+                      {% trans "Last updated" %}
+                      <time data-updated-time>
+                        {{ item.tracker.updated_at|date:"d/m/Y H:i" }}
+                      </time>
+                    </p>
+                  </div>
+                {% endif %}
+              </div>
+              {% comment %} <button type="button"
+                      class="tracker-expand-button"
+                      data-expand-button
+                      data-show-label="{% trans 'Show notes' %}"
+                      data-hide-label="{% trans 'Hide notes' %}"
+                      aria-expanded="false"
+                      aria-label="{% trans 'Show notes' %}">
+                <span aria-hidden="true"></span>
+              </button>
+              {% endcomment %}
+              <button type="button"
+                      class="tracker-expand-button"
+                      data-expand-button
+                      data-show-label="{% trans 'Show notes' %}"
+                      data-hide-label="{% trans 'Hide notes' %}"
+                      aria-expanded="false"
+                      aria-label="{% trans 'Show notes' %}">
+                <span aria-hidden="true"></span>
+              </button>
+              <div class="tracker-expanded-content"
+                   data-expanded-content
+                   aria-hidden="true">
+                <div class="tracker-note-field">
+                  <label for="note-{{ item.tracker.id }}">{% trans "Notes" %}</label>
+                  <textarea id="note-{{ item.tracker.id }}"
+                            rows="5"
+                            data-note-input
+                            placeholder="{% trans 'Distance from home' %}&#10;{% trans 'Weekend work' %}&#10;{% trans 'Salary & bonus' %}&#10;{% trans 'Work environment' %}">{{ item.tracker.note }}</textarea>
+                </div>
+                <div class="tracker-note-footer">
+                  <span class="tracker-save-state is-saved" data-save-state>{% trans "All changes saved" %}</span>
+                </div>
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="tracker-empty">
+          <h2>{% trans "No tracked jobs yet" %}</h2>
+          <p>{% trans "Save jobs from Find Jobs to start tracking them here." %}</p>
+          <a href="{% url 'jobs' %}">{% trans "Find Jobs" %}</a>
+        </div>
+      {% endif %}
+    </div>
+  </main>
+{% endblock %}
+{% block scripts %}
+  <script>
+document.addEventListener("DOMContentLoaded", () => {
+    const statusClasses = [
+        "status-saved",
+        "status-applied",
+        "status-interview",
+        "status-offer",
+        "status-rejected"
+    ];
+
+    const getCookie = name => {
+        const cookie = document.cookie
+            .split("; ")
+            .find(row => row.startsWith(`${name}=`));
+
+        return cookie ? decodeURIComponent(cookie.split("=")[1]) : "";
+    };
+
+    const formatUpdatedTime = value => {
+        const date = new Date(value);
+        const pad = number => String(number).padStart(2, "0");
+
+        return [
+            pad(date.getDate()),
+            pad(date.getMonth() + 1),
+            date.getFullYear()
+        ].join("/") + ` ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    };
+
+    document.querySelectorAll("[data-tracker-card]").forEach(card => {
+        const updateUrl = card.dataset.updateUrl;
+        const expandButton = card.querySelector("[data-expand-button]");
+        const noteInput = card.querySelector("[data-note-input]");
+        const saveState = card.querySelector("[data-save-state]");
+        const updatedTime = card.querySelector("[data-updated-time]");
+        const dropdown = card.querySelector("[data-status-dropdown]");
+        const trigger = dropdown.querySelector("[data-status-trigger]");
+        const label = dropdown.querySelector("[data-status-label]");
+        const statusInput = dropdown.querySelector("[data-status-input]");
+        const options = dropdown.querySelectorAll("[data-status-option]");
+        let noteTimer;
+
+        const setSaveState = (text, className) => {
+            if (!saveState) return;
+
+            saveState.textContent = text;
+            saveState.classList.remove("is-saving", "is-saved", "is-error");
+            if (className) saveState.classList.add(className);
+        };
+
+        const save = async data => {
+            setSaveState("{% trans 'Saving...' %}", "is-saving");
+
+            try {
+                const body = new FormData();
+
+                Object.entries(data).forEach(([key, value]) => {
+                    body.append(key, value);
+                });
+
+                const response = await fetch(updateUrl, {
+                    method: "POST",
+                    headers: {
+                        "X-CSRFToken": getCookie("csrftoken"),
+                        "X-Requested-With": "XMLHttpRequest"
+                    },
+                    body
+                });
+
+                const result = await response.json();
+
+                if (!response.ok || !result.ok) {
+                    throw new Error(result.error || "Save failed");
+                }
+
+                if (updatedTime && result.updated_at) {
+                    updatedTime.textContent = formatUpdatedTime(result.updated_at);
+                }
+
+                setSaveState("{% trans 'All changes saved' %}", "is-saved");
+            } catch (error) {
+                console.error(error);
+                setSaveState("{% trans 'Could not save changes' %}", "is-error");
+            }
+        };
+
+        const syncStatus = (value, text) => {
+            statusInput.value = value;
+            label.textContent = text;
+            dropdown.classList.remove(...statusClasses);
+            dropdown.classList.add(`status-${value}`);
+
+            options.forEach(option => {
+                option.classList.toggle(
+                    "is-active",
+                    option.dataset.statusOption === value
+                );
+            });
+        };
+
+        expandButton.addEventListener("click", () => {
+            const isExpanded = card.classList.toggle("is-expanded");
+
+            expandButton.setAttribute("aria-expanded", String(isExpanded));
+            expandButton.setAttribute(
+                "aria-label",
+                isExpanded
+                    ? expandButton.dataset.hideLabel
+                    : expandButton.dataset.showLabel
+            );
+
+            if (isExpanded) noteInput.focus();
+        });
+
+        trigger.addEventListener("click", event => {
+            event.stopPropagation();
+            dropdown.classList.toggle("is-open");
+        });
+
+        options.forEach(option => {
+            option.addEventListener("click", () => {
+                const value = option.dataset.statusOption;
+
+                syncStatus(value, option.textContent.trim());
+                dropdown.classList.remove("is-open");
+                save({status: value});
+            });
+        });
+
+        noteInput.addEventListener("input", () => {
+            clearTimeout(noteTimer);
+            setSaveState("{% trans 'Waiting to save...' %}");
+
+            noteTimer = setTimeout(() => {
+                save({note: noteInput.value});
+            }, 700);
+        });
+
+        syncStatus(statusInput.value, label.textContent.trim());
+    });
+
+    document.addEventListener("click", event => {
+        document.querySelectorAll("[data-status-dropdown].is-open")
+            .forEach(dropdown => {
+                if (!dropdown.contains(event.target)) {
+                    dropdown.classList.remove("is-open");
+                }
+            });
+    });
+});
+  </script>
+{% endblock %}
