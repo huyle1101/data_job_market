@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static i18n %}
 {% block title %}DataGuida{% endblock %}
 {% block extra_css %}
     <style>
@@ -45,14 +45,14 @@
         <section class="login-layout">
             <div class="login-column">
                 <div class="login-panel">
-                    <h1>Log in</h1>
+                    <h1>{% trans "Log in" %}</h1>
                     {% if login_error %}
                         <p class="login-error">{{ login_error }}</p>
                     {% endif %}
                     <form class="login-form" method="post">
                         {% csrf_token %}
                         <div class="form-group">
-                            <label for="username">Username</label>
+                            <label for="username">{% trans "Username" %}</label>
                             <input id="username"
                                    type="text"
                                    name="username"
@@ -60,7 +60,7 @@
                                    required>
                         </div>
                         <div class="form-group">
-                            <label for="password">Password</label>
+                            <label for="password">{% trans "Password" %}</label>
                             <input id="password"
                                    type="password"
                                    name="password"
@@ -68,20 +68,20 @@
                                    required>
                         </div>
                         <div class="form-actions">
-                            <button type="submit" class="btn btn-primary">Log in</button>
-                            <a href="{% url 'signup' %}" class="btn btn-outline">Sign up</a>
+                            <button type="submit" class="btn btn-primary">{% trans "Log in" %}</button>
+                            <a href="{% url 'signup' %}" class="btn btn-outline">{% trans "Sign up" %}</a>
                         </div>
                     </form>
                     <div class="divider">
-                        <span>OR</span>
+                        <span>{% trans "OR" %}</span>
                     </div>
                     <form method="post" action="{% url 'guest_access' %}">
                         {% csrf_token %}
-                        <button type="submit" class="guest-button">Quick start without login</button>
+                        <button type="submit" class="guest-button">{% trans "Quick start without login" %}</button>
                     </form>
                 </div>
                 <footer class="login-footer">
-                    <span class="footer-author">Made by Huy Le</span>
+                    <span class="footer-author">{% trans "Made by Huy Le" %}</span>
                     <div class="footer-divider"></div>
                     <div class="footer-emails">
                         <a href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=ltuquanghuy1101@gmail.com&amp;su=Contact%20from%20DataGuida"
