@@ -16,12 +16,12 @@
       {% if tracked_jobs %}
         <div class="tracker-list">
           {% for item in tracked_jobs %}
-            <article class="tracker-card"
+            <article class="tracker-card{% if item.job and item.job.is_overdue %} is-overdue{% elif item.job and item.job.is_due_soon %} is-due-soon{% endif %}"
                      data-tracker-card
                      data-update-url="{% url 'update_job_tracker' item.tracker.job_id %}"
                      data-saving-text="{% trans 'Saving...' %}"
                      data-saved-text="{% trans 'All changes saved' %}"
-                     data-error-text="{% trans 'Could not save' %}">
+                     data-error-text="{% trans 'Could not save changes' %}">
               <form method="post"
                     action="{% url 'toggle_job_tracker' item.tracker.job_id %}"
                     class="tracker-remove-form">
@@ -40,6 +40,19 @@
                     <span class="tracker-posted-date">{{ item.job.posted_date_display }}</span>
                     {% if item.job.platform_name %}
                       <span class="job-platform platform-{{ item.job.platform_name|slugify }}">{{ item.job.platform_name }}</span>
+                    {% endif %}
+                    {% if item.job.has_due_date_status %}
+                      <span class="job-due-badge{% if item.job.is_overdue %} is-overdue{% elif item.job.is_due_soon %} is-urgent{% endif %}">
+                        {% if item.job.is_overdue %}
+                          {% trans "Overdue" %}
+                        {% elif item.job.days_until_due == 0 %}
+                          {% trans "Due today" %}
+                        {% elif item.job.days_until_due == 1 %}
+                          {% trans "Due tomorrow" %}
+                        {% else %}
+                          {% blocktrans with days=item.job.days_until_due %}Due in {{ days }} days{% endblocktrans %}
+                        {% endif %}
+                      </span>
                     {% endif %}
                   </div>
                   <div class="tracker-card-heading">
@@ -128,16 +141,6 @@
                   </div>
                 {% endif %}
               </div>
-              {% comment %} <button type="button"
-                      class="tracker-expand-button"
-                      data-expand-button
-                      data-show-label="{% trans 'Show notes' %}"
-                      data-hide-label="{% trans 'Hide notes' %}"
-                      aria-expanded="false"
-                      aria-label="{% trans 'Show notes' %}">
-                <span aria-hidden="true"></span>
-              </button>
-              {% endcomment %}
               <button type="button"
                       class="tracker-expand-button"
                       data-expand-button
@@ -185,144 +188,238 @@ document.addEventListener("DOMContentLoaded", () => {
         "status-rejected"
     ];
 
-    const getCookie = name => {
-        const cookie = document.cookie
-            .split("; ")
-            .find(row => row.startsWith(`${name}=`));
+    const closeDropdown = dropdown => {
+        if (!dropdown) return;
 
-        return cookie ? decodeURIComponent(cookie.split("=")[1]) : "";
+        dropdown.classList.remove("is-open");
+        dropdown.style.zIndex = "";
+
+        const trigger = dropdown.querySelector("[data-status-trigger]");
+        const menu = dropdown.querySelector(".tracker-status-menu");
+        const card = dropdown.closest("[data-tracker-card]");
+
+        trigger?.setAttribute("aria-expanded", "false");
+
+        if (menu) menu.style.zIndex = "";
+
+        if (card) {
+            card.classList.remove("has-open-dropdown");
+            card.style.zIndex = "";
+        }
     };
 
-    const formatUpdatedTime = value => {
-        const date = new Date(value);
-        const pad = number => String(number).padStart(2, "0");
-
-        return [
-            pad(date.getDate()),
-            pad(date.getMonth() + 1),
-            date.getFullYear()
-        ].join("/") + ` ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    const closeDropdowns = except => {
+        document.querySelectorAll("[data-status-dropdown].is-open")
+            .forEach(dropdown => {
+                if (dropdown !== except) closeDropdown(dropdown);
+            });
     };
 
     document.querySelectorAll("[data-tracker-card]").forEach(card => {
         const updateUrl = card.dataset.updateUrl;
-        const expandButton = card.querySelector("[data-expand-button]");
-        const noteInput = card.querySelector("[data-note-input]");
+        const csrfInput = card.querySelector("[name='csrfmiddlewaretoken']");
         const saveState = card.querySelector("[data-save-state]");
         const updatedTime = card.querySelector("[data-updated-time]");
+        const expandButton = card.querySelector("[data-expand-button]");
+        const expandedContent = card.querySelector("[data-expanded-content]");
+        const noteInput = card.querySelector("[data-note-input]");
         const dropdown = card.querySelector("[data-status-dropdown]");
-        const trigger = dropdown.querySelector("[data-status-trigger]");
-        const label = dropdown.querySelector("[data-status-label]");
-        const statusInput = dropdown.querySelector("[data-status-input]");
-        const options = dropdown.querySelectorAll("[data-status-option]");
-        let noteTimer;
+        const csrfToken = csrfInput?.value ?? "";
+        let noteTimer = null;
+        let lastSavedNote = noteInput?.value ?? "";
+        let saveVersion = 0;
 
-        const setSaveState = (text, className) => {
+        const setSaveState = state => {
             if (!saveState) return;
 
-            saveState.textContent = text;
             saveState.classList.remove("is-saving", "is-saved", "is-error");
-            if (className) saveState.classList.add(className);
-        };
 
-        const save = async data => {
-            setSaveState("{% trans 'Saving...' %}", "is-saving");
-
-            try {
-                const body = new FormData();
-
-                Object.entries(data).forEach(([key, value]) => {
-                    body.append(key, value);
-                });
-
-                const response = await fetch(updateUrl, {
-                    method: "POST",
-                    headers: {
-                        "X-CSRFToken": getCookie("csrftoken"),
-                        "X-Requested-With": "XMLHttpRequest"
-                    },
-                    body
-                });
-
-                const result = await response.json();
-
-                if (!response.ok || !result.ok) {
-                    throw new Error(result.error || "Save failed");
-                }
-
-                if (updatedTime && result.updated_at) {
-                    updatedTime.textContent = formatUpdatedTime(result.updated_at);
-                }
-
-                setSaveState("{% trans 'All changes saved' %}", "is-saved");
-            } catch (error) {
-                console.error(error);
-                setSaveState("{% trans 'Could not save changes' %}", "is-error");
+            if (state === "saving") {
+                saveState.textContent = card.dataset.savingText;
+                saveState.classList.add("is-saving");
+            } else if (state === "error") {
+                saveState.textContent = card.dataset.errorText;
+                saveState.classList.add("is-error");
+            } else {
+                saveState.textContent = card.dataset.savedText;
+                saveState.classList.add("is-saved");
             }
         };
 
-        const syncStatus = (value, text) => {
-            statusInput.value = value;
-            label.textContent = text;
-            dropdown.classList.remove(...statusClasses);
-            dropdown.classList.add(`status-${value}`);
+        const formatUpdatedAt = value => {
+            const date = new Date(value);
+            const pad = number => String(number).padStart(2, "0");
 
-            options.forEach(option => {
-                option.classList.toggle(
-                    "is-active",
-                    option.dataset.statusOption === value
-                );
-            });
+            return [
+                pad(date.getDate()),
+                pad(date.getMonth() + 1),
+                date.getFullYear()
+            ].join("/") + ` ${pad(date.getHours())}:${pad(date.getMinutes())}`;
         };
 
-        expandButton.addEventListener("click", () => {
-            const isExpanded = card.classList.toggle("is-expanded");
+        const save = async payload => {
+            const currentVersion = ++saveVersion;
+            setSaveState("saving");
 
-            expandButton.setAttribute("aria-expanded", String(isExpanded));
-            expandButton.setAttribute(
-                "aria-label",
-                isExpanded
-                    ? expandButton.dataset.hideLabel
-                    : expandButton.dataset.showLabel
-            );
+            try {
+                const response = await fetch(updateUrl, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
+                        "X-CSRFToken": csrfToken,
+                        "X-Requested-With": "XMLHttpRequest"
+                    },
+                    body: new URLSearchParams(payload)
+                });
 
-            if (isExpanded) noteInput.focus();
-        });
+                const data = await response.json();
 
-        trigger.addEventListener("click", event => {
-            event.stopPropagation();
-            dropdown.classList.toggle("is-open");
-        });
+                if (!response.ok || !data.ok) {
+                    throw new Error(data.error || "Save failed");
+                }
 
-        options.forEach(option => {
-            option.addEventListener("click", () => {
-                const value = option.dataset.statusOption;
+                if (currentVersion === saveVersion) {
+                    setSaveState("saved");
 
-                syncStatus(value, option.textContent.trim());
-                dropdown.classList.remove("is-open");
-                save({status: value});
-            });
-        });
+                    if (updatedTime && data.updated_at) {
+                        updatedTime.textContent = formatUpdatedAt(data.updated_at);
+                    }
+                }
 
-        noteInput.addEventListener("input", () => {
-            clearTimeout(noteTimer);
-            setSaveState("{% trans 'Waiting to save...' %}");
+                return data;
+            } catch (error) {
+                if (currentVersion === saveVersion) setSaveState("error");
+                console.error(error);
+                throw error;
+            }
+        };
 
-            noteTimer = setTimeout(() => {
-                save({note: noteInput.value});
-            }, 700);
-        });
+        if (expandButton && expandedContent) {
+            expandButton.addEventListener("click", () => {
+                const isExpanded = card.classList.toggle("is-expanded");
 
-        syncStatus(statusInput.value, label.textContent.trim());
-    });
+                expandButton.setAttribute("aria-expanded", String(isExpanded));
+                expandButton.setAttribute(
+                    "aria-label",
+                    isExpanded
+                        ? expandButton.dataset.hideLabel
+                        : expandButton.dataset.showLabel
+                );
 
-    document.addEventListener("click", event => {
-        document.querySelectorAll("[data-status-dropdown].is-open")
-            .forEach(dropdown => {
-                if (!dropdown.contains(event.target)) {
-                    dropdown.classList.remove("is-open");
+                expandedContent.setAttribute("aria-hidden", String(!isExpanded));
+
+                if (isExpanded && noteInput) {
+                    window.setTimeout(() => noteInput.focus(), 220);
                 }
             });
+        }
+
+        if (noteInput) {
+            const saveNote = async () => {
+                const currentNote = noteInput.value;
+
+                if (currentNote === lastSavedNote) {
+                    setSaveState("saved");
+                    return;
+                }
+
+                try {
+                    await save({note: currentNote});
+                    lastSavedNote = currentNote;
+                } catch (error) {
+                    // Keep the edited text so the user can retry.
+                }
+            };
+
+            noteInput.addEventListener("input", () => {
+                window.clearTimeout(noteTimer);
+                setSaveState("saving");
+
+                noteTimer = window.setTimeout(() => {
+                    noteTimer = null;
+                    saveNote();
+                }, 700);
+            });
+
+            noteInput.addEventListener("blur", () => {
+                if (!noteTimer) return;
+
+                window.clearTimeout(noteTimer);
+                noteTimer = null;
+                saveNote();
+            });
+        }
+
+        if (dropdown) {
+            const trigger = dropdown.querySelector("[data-status-trigger]");
+            const menu = dropdown.querySelector(".tracker-status-menu");
+            const label = dropdown.querySelector("[data-status-label]");
+            const input = dropdown.querySelector("[data-status-input]");
+            const options = dropdown.querySelectorAll("[data-status-option]");
+
+            const syncStatus = (value, text) => {
+                input.value = value;
+                label.textContent = text;
+                dropdown.classList.remove(...statusClasses);
+                dropdown.classList.add(`status-${value}`);
+
+                options.forEach(option => {
+                    option.classList.toggle(
+                        "is-active",
+                        option.dataset.statusOption === value
+                    );
+                });
+            };
+
+            trigger?.setAttribute("aria-expanded", "false");
+
+            trigger?.addEventListener("click", event => {
+                event.stopPropagation();
+
+                const willOpen = !dropdown.classList.contains("is-open");
+                closeDropdowns();
+
+                if (!willOpen) return;
+
+                dropdown.classList.add("is-open");
+                trigger.setAttribute("aria-expanded", "true");
+
+                card.classList.add("has-open-dropdown");
+                card.style.zIndex = "50";
+                dropdown.style.zIndex = "60";
+
+                if (menu) menu.style.zIndex = "70";
+            });
+
+            options.forEach(option => {
+                option.addEventListener("click", async () => {
+                    const previousValue = input.value;
+                    const previousText = label.textContent.trim();
+                    const nextValue = option.dataset.statusOption;
+                    const nextText = option.textContent.trim();
+
+                    closeDropdown(dropdown);
+
+                    if (nextValue === previousValue) return;
+
+                    syncStatus(nextValue, nextText);
+
+                    try {
+                        await save({status: nextValue});
+                    } catch (error) {
+                        syncStatus(previousValue, previousText);
+                    }
+                });
+            });
+
+            syncStatus(input.value, label.textContent.trim());
+        }
+    });
+
+    document.addEventListener("click", () => closeDropdowns());
+
+    document.addEventListener("keydown", event => {
+        if (event.key === "Escape") closeDropdowns();
     });
 });
   </script>
