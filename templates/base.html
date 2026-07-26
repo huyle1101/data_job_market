@@ -89,51 +89,66 @@
                          alt="DataGuida"
                          class="jobs-brand-logo">
                 </a>
-                <nav class="jobs-nav">
-                    <a href="{% url 'jobs' %}"
-                       class="{% if request.resolver_match.url_name == 'jobs' %}active{% endif %}">
-                        {% trans "Find Jobs" %}
-                    </a>
-                    <a href="{% url 'dashboard' %}"
-                       class="{% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">Dashboard</a>
-                    <a href="{% url 'job_tracker' %}"
-                       class="{% if request.resolver_match.url_name == 'job_tracker' %}active{% endif %}"
-                       {% if not request.user.is_authenticated %}data-login-required{% endif %}>
-                        {% trans "Job Tracker" %}
-                    </a>
-                    <a href="{% url 'jarvis' %}"
-                       class="{% if request.resolver_match.url_name == 'jarvis' %}active{% endif %}">J.A.R.V.I.S.</a>
-                </nav>
-                <div class="jobs-user">
-                    <div class="jobs-account">
-                        {% if request.user.is_authenticated %}
-                            <span>{{ request.user.username }}</span>
-                            <form method="post" action="{% url 'logout' %}">
-                                {% csrf_token %}
-                                <button type="submit">{% trans "Log out" %}</button>
-                            </form>
-                        {% elif request.session.is_guest %}
-                            <span>{% trans "Guest" %}</span>
-                            <form method="post" action="{% url 'exit_guest' %}">
-                                {% csrf_token %}
-                                <button type="submit">{% trans "Exit guest" %}</button>
-                            </form>
-                        {% endif %}
+
+                <button type="button"
+                        class="mobile-nav-toggle"
+                        aria-label="Toggle navigation menu"
+                        aria-controls="mobile-navigation"
+                        aria-expanded="false">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </button>
+
+                <div id="mobile-navigation" class="mobile-nav-panel">
+                    <nav class="jobs-nav">
+                        <a href="{% url 'jobs' %}"
+                           class="{% if request.resolver_match.url_name == 'jobs' %}active{% endif %}">
+                            {% trans "Find Jobs" %}
+                        </a>
+                        <a href="{% url 'dashboard' %}"
+                           class="{% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">Dashboard</a>
+                        <a href="{% url 'job_tracker' %}"
+                           class="{% if request.resolver_match.url_name == 'job_tracker' %}active{% endif %}"
+                           {% if not request.user.is_authenticated %}data-login-required{% endif %}>
+                            {% trans "Job Tracker" %}
+                        </a>
+                        <a href="{% url 'jarvis' %}"
+                           class="{% if request.resolver_match.url_name == 'jarvis' %}active{% endif %}">J.A.R.V.I.S.</a>
+                    </nav>
+
+                    <div class="jobs-user">
+                        <div class="jobs-account">
+                            {% if request.user.is_authenticated %}
+                                <span>{{ request.user.username }}</span>
+                                <form method="post" action="{% url 'logout' %}">
+                                    {% csrf_token %}
+                                    <button type="submit">{% trans "Log out" %}</button>
+                                </form>
+                            {% elif request.session.is_guest %}
+                                <span>{% trans "Guest" %}</span>
+                                <form method="post" action="{% url 'exit_guest' %}">
+                                    {% csrf_token %}
+                                    <button type="submit">{% trans "Exit guest" %}</button>
+                                </form>
+                            {% endif %}
+                        </div>
+
+                        <form action="{% url 'set_language' %}"
+                              method="post"
+                              class="language-switch">
+                            {% csrf_token %}
+                            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                            <button type="submit"
+                                    name="language"
+                                    value="en"
+                                    {% if LANGUAGE_CODE == "en" %}aria-current="true"{% endif %}>EN</button>
+                            <button type="submit"
+                                    name="language"
+                                    value="vi"
+                                    {% if LANGUAGE_CODE == "vi" %}aria-current="true"{% endif %}>VI</button>
+                        </form>
                     </div>
-                    <form action="{% url 'set_language' %}"
-                          method="post"
-                          class="language-switch">
-                        {% csrf_token %}
-                        <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                        <button type="submit"
-                                name="language"
-                                value="en"
-                                {% if LANGUAGE_CODE == "en" %}aria-current="true"{% endif %}>EN</button>
-                        <button type="submit"
-                                name="language"
-                                value="vi"
-                                {% if LANGUAGE_CODE == "vi" %}aria-current="true"{% endif %}>VI</button>
-                    </form>
                 </div>
             </div>
         </header>
@@ -213,6 +228,43 @@
                 </div>
             </footer>
         {% endblock %}
+        <script>
+            const mobileNavToggle = document.querySelector(".mobile-nav-toggle");
+            const mobileNavPanel = document.getElementById("mobile-navigation");
+
+            function closeMobileNav() {
+                if (!mobileNavToggle || !mobileNavPanel) return;
+
+                mobileNavPanel.classList.remove("is-open");
+                mobileNavToggle.classList.remove("is-open");
+                mobileNavToggle.setAttribute("aria-expanded", "false");
+            }
+
+            if (mobileNavToggle && mobileNavPanel) {
+                mobileNavToggle.addEventListener("click", () => {
+                    const isOpen = mobileNavPanel.classList.toggle("is-open");
+
+                    mobileNavToggle.classList.toggle("is-open", isOpen);
+                    mobileNavToggle.setAttribute("aria-expanded", String(isOpen));
+                });
+
+                mobileNavPanel.querySelectorAll("a").forEach(link => {
+                    link.addEventListener("click", closeMobileNav);
+                });
+
+                document.addEventListener("click", event => {
+                    if (!event.target.closest(".jobs-navbar")) closeMobileNav();
+                });
+
+                document.addEventListener("keydown", event => {
+                    if (event.key === "Escape") closeMobileNav();
+                });
+
+                window.addEventListener("resize", () => {
+                    if (window.innerWidth > 1024) closeMobileNav();
+                });
+            }
+        </script>
         {% if not request.user.is_authenticated %}
             <script>
                 const loginRequiredToast = document.getElementById("login-required-toast");
