@@ -28,7 +28,7 @@
                     <button type="button" class="custom-select-trigger" aria-expanded="false">
                         <span class="custom-select-label">
                             {% if selected_seniority %}
-                                {% trans selected_seniority %}
+                                {{ selected_seniority }}
                             {% else %}
                                 {% trans "Seniority level" %}
                             {% endif %}
@@ -41,7 +41,7 @@
                         {% for seniority in seniority_levels %}
                             <button type="button"
                                     class="custom-select-option {% if selected_seniority == seniority %}is-selected{% endif %}"
-                                    data-value="{{ seniority }}">{% trans seniority %}</button>
+                                    data-value="{{ seniority }}">{{ seniority }}</button>
                         {% endfor %}
                     </div>
                 </div>

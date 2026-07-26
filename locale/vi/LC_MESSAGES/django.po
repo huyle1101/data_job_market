@@ -60,7 +60,7 @@ msgstr "Đăng %(days)s ngày trước"
 
 #: .\core\queries.py:109
 msgid "Intern"
-msgstr "Thực tập sinh"
+msgstr "Intern"
 
 #: .\core\queries.py:110
 msgid "Entry Level"
@@ -118,13 +118,11 @@ msgstr "Từ xa"
 msgid "Hybrid"
 msgstr "Hybrid"
 
-#: .\templates\base.html:29 .\templates\core\job_tracker.html:174
-#: .\templates\core\jobs.html:3
+#: .\templates\base.html:29 .\templates\core\job_tracker.html:174 .\templates\core\jobs.html:3
 msgid "Find Jobs"
 msgstr "Tìm việc"
 
-#: .\templates\base.html:35 .\templates\core\job_tracker.html:3
-#: .\templates\core\job_tracker.html:10
+#: .\templates\base.html:35 .\templates\core\job_tracker.html:3 .\templates\core\job_tracker.html:10
 msgid "Job Tracker"
 msgstr "Theo dõi việc làm"
 
@@ -168,8 +166,6 @@ msgstr "Điều khoản sử dụng"
 msgid "Contact"
 msgstr "Contract"
 
-
-
 #: .\templates\core\about.html:7
 msgid "Learn about DataGuida, a platform for exploring Vietnam's Data job market."
 msgstr "Tìm hiểu về DataGuida, nền tảng giúp khám phá thị trường việc làm Data tại Việt Nam."
@@ -180,22 +176,19 @@ msgstr "Giới thiệu DataGuida"
 
 #: .\templates\core\about.html:251
 msgid ""
-"DataGuida brings job opportunities, market insights, application tracking, and AI-"
-"powered guidance together in one place for people exploring Vietnam's Data job "
-"market."
+"DataGuida brings job opportunities, market insights, application tracking, and AI-powered "
+"guidance together in one place for people exploring Vietnam's Data job market."
 msgstr ""
-"DataGuida tập hợp các cơ hội việc làm, thông tin chuyên sâu về thị trường, theo dõi ứng"
-" tuyển và hướng dẫn bằng AI trong một nơi duy nhất dành cho những ai đang khám phá "
-"thị trường việc làm Data tại Việt Nam."
+"DataGuida tập hợp các cơ hội việc làm, thông tin chuyên sâu về thị trường, theo dõi ứng tuyển và "
+"hướng dẫn bằng AI trong một nơi duy nhất dành cho những ai đang khám phá thị trường việc làm Data"
+" tại Việt Nam."
 
 #: .\templates\core\about.html:261
 msgid "What DataGuida offers"
 msgstr "DataGuida mang đến những gì"
 
 #: .\templates\core\about.html:263
-msgid ""
-"A focused set of tools designed to make the Data career journey clearer and easier to"
-" manage."
+msgid "A focused set of tools designed to make the Data career journey clearer and easier to manage."
 msgstr "Bộ công cụ tập trung giúp hành trình sự nghiệp Data rõ ràng hơn và dễ quản lý hơn."
 
 # | msgid "Find your next Data job"
@@ -205,11 +198,9 @@ msgstr "Tìm việc làm Data"
 
 #: .\templates\core\about.html:277
 msgid ""
-"Explore Data job opportunities collected from multiple recruitment platforms in one "
-"searchable place."
-msgstr ""
-"Khám phá các cơ hội việc làm Data được tổng hợp từ nhiều nền tảng tuyển dụng tại một "
-"nơi duy nhất."
+"Explore Data job opportunities collected from multiple recruitment platforms in one searchable "
+"place."
+msgstr "Khám phá các cơ hội việc làm Data được tổng hợp từ nhiều nền tảng tuyển dụng tại một nơi duy nhất."
 
 #: .\templates\core\about.html:290
 msgid "Understand the market"
@@ -217,11 +208,11 @@ msgstr "Hiểu thị trường"
 
 #: .\templates\core\about.html:292
 msgid ""
-"Use dashboards to explore hiring demand, salaries, skills, locations, and other Data "
-"job market signals."
+"Use dashboards to explore hiring demand, salaries, skills, locations, and other Data job market "
+"signals."
 msgstr ""
-"Sử dụng dashboard để khám phá nhu cầu tuyển dụng, mức lương, kỹ năng, địa điểm và các"
-" tín hiệu khác của thị trường việc làm Data."
+"Sử dụng dashboard để khám phá nhu cầu tuyển dụng, mức lương, kỹ năng, địa điểm và các tín hiệu "
+"khác của thị trường việc làm Data."
 
 # | msgid "Search location"
 #: .\templates\core\about.html:303
@@ -229,12 +220,8 @@ msgid "Track applications"
 msgstr "Theo dõi đơn ứng tuyển"
 
 #: .\templates\core\about.html:305
-msgid ""
-"Save jobs, update application stages, and keep personal notes throughout the "
-"recruitment process."
-msgstr ""
-"Lưu job, cập nhật trạng thái ứng tuyển và ghi chú cá nhân trong suốt quá trình tuyển "
-"dụng."
+msgid "Save jobs, update application stages, and keep personal notes throughout the recruitment process."
+msgstr "Lưu job, cập nhật trạng thái ứng tuyển và ghi chú cá nhân trong suốt quá trình tuyển dụng."
 
 # | msgid "Ask J.A.R.V.I.S. a question"
 #: .\templates\core\about.html:318
@@ -242,12 +229,8 @@ msgid "Ask J.A.R.V.I.S."
 msgstr "Hỏi J.A.R.V.I.S."
 
 #: .\templates\core\about.html:320
-msgid ""
-"Ask focused questions about available jobs, salary statistics, job counts, and in-"
-"demand skills."
-msgstr ""
-"Đặt câu hỏi về job đang tuyển, mức lương, số lượng việc làm và các kỹ năng được săn "
-"đón."
+msgid "Ask focused questions about available jobs, salary statistics, job counts, and in-demand skills."
+msgstr "Đặt câu hỏi về job đang tuyển, mức lương, số lượng việc làm và các kỹ năng được săn đón."
 
 #: .\templates\core\about.html:328
 msgid "Why DataGuida exists"
@@ -255,32 +238,31 @@ msgstr "Vì sao DataGuida ra đời"
 
 #: .\templates\core\about.html:330
 msgid ""
-"Information about Data careers is often scattered across job boards, dashboards, and "
-"personal notes. DataGuida was created to connect those pieces into a single, practical "
-"experience focused on Vietnam."
+"Information about Data careers is often scattered across job boards, dashboards, and personal "
+"notes. DataGuida was created to connect those pieces into a single, practical experience focused "
+"on Vietnam."
 msgstr ""
-"Thông tin về sự nghiệp Data thường phân tán trên các trang tuyển dụng, dashboard và "
-"ghi chú cá nhân. DataGuida được tạo ra để kết nối những mảnh ghép đó thành một trải "
-"nghiệm thống nhất, thiết thực và tập trung vào Việt Nam."
+"Thông tin về sự nghiệp Data thường phân tán trên các trang tuyển dụng, dashboard và ghi chú cá "
+"nhân. DataGuida được tạo ra để kết nối những mảnh ghép đó thành một trải nghiệm thống nhất, thiết"
+" thực và tập trung vào Việt Nam."
 
 #: .\templates\core\about.html:337
 msgid ""
-"The platform aims to help users discover opportunities, understand market "
-"expectations, and make more informed career decisions."
+"The platform aims to help users discover opportunities, understand market expectations, and make "
+"more informed career decisions."
 msgstr ""
-"Nền tảng hướng đến việc giúp người dùng khám phá cơ hội, hiểu kỳ vọng của thị trường "
-"và đưa ra quyết định nghề nghiệp có cơ sở hơn."
-
+"Nền tảng hướng đến việc giúp người dùng khám phá cơ hội, hiểu kỳ vọng của thị trường và đưa ra "
+"quyết định nghề nghiệp có cơ sở hơn."
 
 #: .\templates\core\about.html:352
 msgid ""
-"DataGuida provides aggregated information and analytical insights for reference. Job "
-"details may change on their original platforms, so users should verify important "
-"information with the relevant employer or recruitment source."
+"DataGuida provides aggregated information and analytical insights for reference. Job details may "
+"change on their original platforms, so users should verify important information with the "
+"relevant employer or recruitment source."
 msgstr ""
-"DataGuida cung cấp thông tin tổng hợp và các phân tích chuyên sâu để tham khảo. Chi "
-"tiết job có thể thay đổi trên nền tảng gốc, vì vậy người dùng nên xác minh thông tin "
-"quan trọng với nhà tuyển dụng hoặc nguồn tuyển dụng liên quan."
+"DataGuida cung cấp thông tin tổng hợp và các phân tích chuyên sâu để tham khảo. Chi tiết job có "
+"thể thay đổi trên nền tảng gốc, vì vậy người dùng nên xác minh thông tin quan trọng với nhà tuyển"
+" dụng hoặc nguồn tuyển dụng liên quan."
 
 #: .\templates\core\jarvis.html:6
 msgid "Find Data Engineer jobs in Da Nang"
@@ -551,7 +533,7 @@ msgstr "Cấp bậc"
 
 #: .\templates\core\jobs.html:62 .\templates\core\jobs.html:69
 msgid "Years of experience"
-msgstr "Năm kinh nghiệm"
+msgstr "Số năm kinh nghiệm"
 
 #: .\templates\core\jobs.html:91 .\templates\core\jobs.html:98
 msgid "Salary range"
@@ -658,21 +640,21 @@ msgstr "Tìm hiểu cách DataGuida thu thập, sử dụng, lưu trữ và bả
 
 #: .\templates\core\privacy.html:11
 msgid ""
-"This policy explains what information DataGuida processes, why it is needed, and the "
-"choices available to users."
+"This policy explains what information DataGuida processes, why it is needed, and the choices "
+"available to users."
 msgstr ""
-"Chính sách này giải thích DataGuida xử lý những thông tin nào, vì sao cần các thông tin"
-" đó và người dùng có những lựa chọn nào."
+"Chính sách này giải thích DataGuida xử lý những thông tin nào, vì sao cần các thông tin đó và "
+"người dùng có những lựa chọn nào."
 
 #: .\templates\core\privacy.html:15
 msgid ""
-"DataGuida is an independent Data job market project. This policy is written for the "
-"platform's current features and should be reviewed again if new analytics, "
-"advertising, payment, file-upload, or recruitment services are added."
+"DataGuida is an independent Data job market project. This policy is written for the platform's "
+"current features and should be reviewed again if new analytics, advertising, payment, file-"
+"upload, or recruitment services are added."
 msgstr ""
-"DataGuida là dự án độc lập về thị trường việc làm Data. Chính sách này được xây dựng "
-"cho các tính năng hiện tại của nền tảng và cần được rà soát lại nếu bổ sung dịch vụ "
-"phân tích mới, quảng cáo, thanh toán, tải tệp lên hoặc tuyển dụng."
+"DataGuida là dự án độc lập về thị trường việc làm Data. Chính sách này được xây dựng cho các tính"
+" năng hiện tại của nền tảng và cần được rà soát lại nếu bổ sung dịch vụ phân tích mới, quảng cáo,"
+" thanh toán, tải tệp lên hoặc tuyển dụng."
 
 #: .\templates\core\privacy.html:22
 msgid "1. Scope"
@@ -680,13 +662,13 @@ msgstr "1. Phạm vi áp dụng"
 
 #: .\templates\core\privacy.html:24
 msgid ""
-"This Privacy Policy applies when you use the DataGuida website, including Find Jobs, "
-"Dashboard, Job Tracker, and J.A.R.V.I.S. It does not govern external recruitment "
-"websites or other third-party services linked from DataGuida."
+"This Privacy Policy applies when you use the DataGuida website, including Find Jobs, Dashboard, "
+"Job Tracker, and J.A.R.V.I.S. It does not govern external recruitment websites or other third-"
+"party services linked from DataGuida."
 msgstr ""
-"Chính sách quyền riêng tư này áp dụng khi bạn sử dụng website DataGuida, bao gồm Find "
-"Jobs, Dashboard, Job Tracker và J.A.R.V.I.S. Chính sách này không điều chỉnh các "
-"website tuyển dụng bên ngoài hoặc dịch vụ bên thứ ba khác được liên kết từ DataGuida."
+"Chính sách quyền riêng tư này áp dụng khi bạn sử dụng website DataGuida, bao gồm Find Jobs, "
+"Dashboard, Job Tracker và J.A.R.V.I.S. Chính sách này không điều chỉnh các website tuyển dụng bên"
+" ngoài hoặc dịch vụ bên thứ ba khác được liên kết từ DataGuida."
 
 #: .\templates\core\privacy.html:32
 msgid "2. Information we process"
@@ -701,8 +683,8 @@ msgid ""
 "When you create or use an account, DataGuida processes the information required for "
 "authentication and account management, such as your username and login credentials."
 msgstr ""
-"Khi bạn tạo hoặc sử dụng tài khoản, DataGuida xử lý thông tin cần thiết cho việc xác "
-"thực và quản lý tài khoản, chẳng hạn như tên người dùng và thông tin đăng nhập."
+"Khi bạn tạo hoặc sử dụng tài khoản, DataGuida xử lý thông tin cần thiết cho việc xác thực và quản"
+" lý tài khoản, chẳng hạn như tên người dùng và thông tin đăng nhập."
 
 # | msgid "Job Tracker"
 #: .\templates\core\privacy.html:40
@@ -712,11 +694,11 @@ msgstr "Theo dõi việc làm"
 
 #: .\templates\core\privacy.html:42
 msgid ""
-"If you use Job Tracker, DataGuida stores the jobs you save, their application status, "
-"your personal notes, and the time those records were updated."
+"If you use Job Tracker, DataGuida stores the jobs you save, their application status, your "
+"personal notes, and the time those records were updated."
 msgstr ""
-"Nếu bạn sử dụng Job Tracker, DataGuida lưu các job bạn đã lưu, trạng thái ứng tuyển, "
-"ghi chú cá nhân và thời điểm những bản ghi đó được cập nhật."
+"Nếu bạn sử dụng Job Tracker, DataGuida lưu các job bạn đã lưu, trạng thái ứng tuyển, ghi chú cá "
+"nhân và thời điểm những bản ghi đó được cập nhật."
 
 # | msgid "Ask J.A.R.V.I.S. a question"
 #: .\templates\core\privacy.html:47
@@ -726,15 +708,13 @@ msgstr "Đặt câu hỏi cho J.A.R.V.I.S."
 
 #: .\templates\core\privacy.html:49
 msgid ""
-"When you ask J.A.R.V.I.S. a question, DataGuida processes the question, interface "
-"language, and the limited context needed to generate an answer. Do not submit "
-"passwords, identity documents, financial information, confidential employer data, or "
-"other sensitive personal information."
+"When you ask J.A.R.V.I.S. a question, DataGuida processes the question, interface language, and "
+"the limited context needed to generate an answer. Do not submit passwords, identity documents, "
+"financial information, confidential employer data, or other sensitive personal information."
 msgstr ""
-"Khi bạn đặt câu hỏi cho J.A.R.V.I.S., DataGuida xử lý câu hỏi, ngôn ngữ giao diện và "
-"lượng ngữ cảnh giới hạn cần thiết để tạo câu trả lời. Không gửi mật khẩu, giấy tờ tùy"
-" thân, thông tin tài chính, dữ liệu bí mật của nhà tuyển dụng hoặc thông tin cá nhân "
-"nhạy cảm khác."
+"Khi bạn đặt câu hỏi cho J.A.R.V.I.S., DataGuida xử lý câu hỏi, ngôn ngữ giao diện và lượng ngữ "
+"cảnh giới hạn cần thiết để tạo câu trả lời. Không gửi mật khẩu, giấy tờ tùy thân, thông tin tài "
+"chính, dữ liệu bí mật của nhà tuyển dụng hoặc thông tin cá nhân nhạy cảm khác."
 
 #: .\templates\core\privacy.html:56
 msgid "Technical and session information"
@@ -742,13 +722,13 @@ msgstr "Thông tin kỹ thuật và phiên truy cập"
 
 #: .\templates\core\privacy.html:58
 msgid ""
-"DataGuida may process session identifiers, language preferences, security tokens, IP "
-"addresses, browser information, request timestamps, and server error logs as needed "
-"to operate, secure, and troubleshoot the service."
+"DataGuida may process session identifiers, language preferences, security tokens, IP addresses, "
+"browser information, request timestamps, and server error logs as needed to operate, secure, and "
+"troubleshoot the service."
 msgstr ""
-"DataGuida có thể xử lý mã định danh phiên, tùy chọn ngôn ngữ, token bảo mật, địa chỉ "
-"IP, thông tin trình duyệt, thời điểm gửi yêu cầu và log lỗi máy chủ khi cần để vận "
-"hành, bảo mật và khắc phục sự cố của dịch vụ."
+"DataGuida có thể xử lý mã định danh phiên, tùy chọn ngôn ngữ, token bảo mật, địa chỉ IP, thông "
+"tin trình duyệt, thời điểm gửi yêu cầu và log lỗi máy chủ khi cần để vận hành, bảo mật và khắc "
+"phục sự cố của dịch vụ."
 
 #: .\templates\core\privacy.html:66
 msgid "3. How information is used"
@@ -784,15 +764,13 @@ msgstr "4. Cookie và công nghệ tương tự"
 
 #: .\templates\core\privacy.html:79
 msgid ""
-"DataGuida uses essential cookies or comparable browser storage for login sessions, "
-"guest access, CSRF protection, and language preferences. These technologies are "
-"necessary for core website functions. DataGuida does not currently use advertising "
-"cookies."
+"DataGuida uses essential cookies or comparable browser storage for login sessions, guest access, "
+"CSRF protection, and language preferences. These technologies are necessary for core website "
+"functions. DataGuida does not currently use advertising cookies."
 msgstr ""
-"DataGuida sử dụng cookie thiết yếu hoặc cơ chế lưu trữ tương đương trên trình duyệt cho"
-" phiên đăng nhập, quyền truy cập khách, bảo vệ CSRF và tùy chọn ngôn ngữ. Các công "
-"nghệ này cần thiết cho chức năng cốt lõi của website. Hiện tại, DataGuida không sử dụng"
-" cookie quảng cáo."
+"DataGuida sử dụng cookie thiết yếu hoặc cơ chế lưu trữ tương đương trên trình duyệt cho phiên "
+"đăng nhập, quyền truy cập khách, bảo vệ CSRF và tùy chọn ngôn ngữ. Các công nghệ này cần thiết "
+"cho chức năng cốt lõi của website. Hiện tại, DataGuida không sử dụng cookie quảng cáo."
 
 #: .\templates\core\privacy.html:88
 msgid "5. Service providers and third parties"
@@ -800,24 +778,23 @@ msgstr "5. Nhà cung cấp dịch vụ và bên thứ ba"
 
 #: .\templates\core\privacy.html:91
 msgid ""
-"J.A.R.V.I.S. uses the Google Gemini API. Questions and generated responses may be "
-"processed and retained by Google according to the Gemini service tier and Google's "
-"applicable terms. Data use differs between paid and unpaid Gemini services, so users "
-"should not include sensitive, confidential, or unnecessary personal information."
+"J.A.R.V.I.S. uses the Google Gemini API. Questions and generated responses may be processed and "
+"retained by Google according to the Gemini service tier and Google's applicable terms. Data use "
+"differs between paid and unpaid Gemini services, so users should not include sensitive, "
+"confidential, or unnecessary personal information."
 msgstr ""
-"J.A.R.V.I.S. sử dụng Google Gemini API. Câu hỏi và câu trả lời được tạo có thể được "
-"Google xử lý và lưu giữ tùy theo gói dịch vụ Gemini và các điều khoản áp dụng của "
-"Google. Cách dữ liệu được sử dụng khác nhau giữa dịch vụ Gemini trả phí và miễn phí, "
-"vì vậy người dùng không nên đưa vào thông tin nhạy cảm, bí mật hoặc không cần thiết."
+"J.A.R.V.I.S. sử dụng Google Gemini API. Câu hỏi và câu trả lời được tạo có thể được Google xử lý "
+"và lưu giữ tùy theo gói dịch vụ Gemini và các điều khoản áp dụng của Google. Cách dữ liệu được sử"
+" dụng khác nhau giữa dịch vụ Gemini trả phí và miễn phí, vì vậy người dùng không nên đưa vào "
+"thông tin nhạy cảm, bí mật hoặc không cần thiết."
 
 #: .\templates\core\privacy.html:100
 msgid ""
-"DataGuida uses Metabase to display job market dashboards. Loading a dashboard may "
-"generate technical requests and logs needed to deliver the visualization."
+"DataGuida uses Metabase to display job market dashboards. Loading a dashboard may generate "
+"technical requests and logs needed to deliver the visualization."
 msgstr ""
-"DataGuida sử dụng Metabase để hiển thị dashboard thị trường việc làm. Việc tải "
-"dashboard có thể tạo ra các yêu cầu kỹ thuật và log cần thiết để cung cấp phần trực "
-"quan hóa."
+"DataGuida sử dụng Metabase để hiển thị dashboard thị trường việc làm. Việc tải dashboard có thể "
+"tạo ra các yêu cầu kỹ thuật và log cần thiết để cung cấp phần trực quan hóa."
 
 #: .\templates\core\privacy.html:105
 msgid "Recruitment platforms and external links"
@@ -825,13 +802,13 @@ msgstr "Nền tảng tuyển dụng và liên kết bên ngoài"
 
 #: .\templates\core\privacy.html:107
 msgid ""
-"Job information may originate from third-party recruitment platforms. When you follow"
-" an external link, the destination website processes information under its own "
-"privacy policy, not this policy."
+"Job information may originate from third-party recruitment platforms. When you follow an external"
+" link, the destination website processes information under its own privacy policy, not this "
+"policy."
 msgstr ""
-"Thông tin job có thể đến từ các nền tảng tuyển dụng bên thứ ba. Khi bạn truy cập một "
-"liên kết bên ngoài, website đích sẽ xử lý thông tin theo chính sách quyền riêng tư "
-"riêng của họ, không phải chính sách này."
+"Thông tin job có thể đến từ các nền tảng tuyển dụng bên thứ ba. Khi bạn truy cập một liên kết bên"
+" ngoài, website đích sẽ xử lý thông tin theo chính sách quyền riêng tư riêng của họ, không phải "
+"chính sách này."
 
 #: .\templates\core\privacy.html:113
 msgid "Hosting and infrastructure"
@@ -839,11 +816,11 @@ msgstr "Dịch vụ lưu trữ và hạ tầng"
 
 #: .\templates\core\privacy.html:115
 msgid ""
-"Hosting, database, security, and infrastructure providers may process limited "
-"technical information only as needed to operate DataGuida."
+"Hosting, database, security, and infrastructure providers may process limited technical "
+"information only as needed to operate DataGuida."
 msgstr ""
-"Các nhà cung cấp dịch vụ lưu trữ, cơ sở dữ liệu, bảo mật và hạ tầng có thể xử lý một "
-"lượng thông tin kỹ thuật giới hạn, chỉ trong phạm vi cần thiết để vận hành DataGuida."
+"Các nhà cung cấp dịch vụ lưu trữ, cơ sở dữ liệu, bảo mật và hạ tầng có thể xử lý một lượng thông "
+"tin kỹ thuật giới hạn, chỉ trong phạm vi cần thiết để vận hành DataGuida."
 
 #: .\templates\core\privacy.html:122
 msgid "6. Sharing and sale of information"
@@ -851,15 +828,13 @@ msgstr "6. Chia sẻ và bán thông tin"
 
 #: .\templates\core\privacy.html:124
 msgid ""
-"DataGuida does not sell users' personal information. Information may be disclosed to "
-"service providers described above, when required by law, to protect the security and "
-"rights of DataGuida or others, or as part of a legitimate transfer of the service with "
-"appropriate safeguards."
+"DataGuida does not sell users' personal information. Information may be disclosed to service "
+"providers described above, when required by law, to protect the security and rights of DataGuida "
+"or others, or as part of a legitimate transfer of the service with appropriate safeguards."
 msgstr ""
-"DataGuida không bán thông tin cá nhân của người dùng. Thông tin có thể được tiết lộ cho"
-" các nhà cung cấp dịch vụ nêu trên, khi pháp luật yêu cầu, để bảo vệ an ninh và quyền"
-" của DataGuida hoặc người khác, hoặc trong quá trình chuyển giao dịch vụ hợp pháp với "
-"các biện pháp bảo vệ phù hợp."
+"DataGuida không bán thông tin cá nhân của người dùng. Thông tin có thể được tiết lộ cho các nhà "
+"cung cấp dịch vụ nêu trên, khi pháp luật yêu cầu, để bảo vệ an ninh và quyền của DataGuida hoặc "
+"người khác, hoặc trong quá trình chuyển giao dịch vụ hợp pháp với các biện pháp bảo vệ phù hợp."
 
 #: .\templates\core\privacy.html:133
 msgid "7. Retention"
@@ -867,17 +842,15 @@ msgstr "7. Thời gian lưu giữ"
 
 #: .\templates\core\privacy.html:135
 msgid ""
-"Account and Job Tracker information is retained while needed to provide those "
-"features, until the account or relevant records are deleted, or for a longer period "
-"when required for security or legal compliance. Technical logs are retained only for "
-"a reasonable operational period. Third-party providers apply their own retention "
-"periods."
+"Account and Job Tracker information is retained while needed to provide those features, until the"
+" account or relevant records are deleted, or for a longer period when required for security or "
+"legal compliance. Technical logs are retained only for a reasonable operational period. Third-"
+"party providers apply their own retention periods."
 msgstr ""
-"Thông tin tài khoản và Job Tracker được lưu giữ trong thời gian cần thiết để cung cấp"
-" các tính năng đó, cho đến khi tài khoản hoặc bản ghi liên quan bị xóa, hoặc lâu hơn "
-"nếu cần cho mục đích bảo mật hay tuân thủ pháp luật. Log kỹ thuật chỉ được lưu trong "
-"khoảng thời gian vận hành hợp lý. Các nhà cung cấp bên thứ ba áp dụng thời hạn lưu "
-"giữ riêng của họ."
+"Thông tin tài khoản và Job Tracker được lưu giữ trong thời gian cần thiết để cung cấp các tính "
+"năng đó, cho đến khi tài khoản hoặc bản ghi liên quan bị xóa, hoặc lâu hơn nếu cần cho mục đích "
+"bảo mật hay tuân thủ pháp luật. Log kỹ thuật chỉ được lưu trong khoảng thời gian vận hành hợp lý."
+" Các nhà cung cấp bên thứ ba áp dụng thời hạn lưu giữ riêng của họ."
 
 #: .\templates\core\privacy.html:145
 msgid "8. Security"
@@ -885,13 +858,13 @@ msgstr "8. Bảo mật"
 
 #: .\templates\core\privacy.html:147
 msgid ""
-"DataGuida uses reasonable technical and organizational measures to protect information,"
-" including access controls, secure authentication practices, secret management, and "
-"server-side validation. No internet service can guarantee absolute security."
+"DataGuida uses reasonable technical and organizational measures to protect information, including"
+" access controls, secure authentication practices, secret management, and server-side validation."
+" No internet service can guarantee absolute security."
 msgstr ""
-"DataGuida áp dụng các biện pháp kỹ thuật và tổ chức hợp lý để bảo vệ thông tin, bao gồm"
-" kiểm soát truy cập, phương thức xác thực an toàn, quản lý thông tin bí mật và xác "
-"thực phía máy chủ. Không dịch vụ internet nào có thể bảo đảm an toàn tuyệt đối."
+"DataGuida áp dụng các biện pháp kỹ thuật và tổ chức hợp lý để bảo vệ thông tin, bao gồm kiểm soát"
+" truy cập, phương thức xác thực an toàn, quản lý thông tin bí mật và xác thực phía máy chủ. Không"
+" dịch vụ internet nào có thể bảo đảm an toàn tuyệt đối."
 
 #: .\templates\core\privacy.html:155
 msgid "9. Your choices and rights"
@@ -899,15 +872,15 @@ msgstr "9. Lựa chọn và quyền của bạn"
 
 #: .\templates\core\privacy.html:157
 msgid ""
-"Subject to applicable law, you may request access to, correction of, deletion of, or "
-"information about the processing of your personal data. You may also object to or "
-"withdraw consent from processing that relies on consent. Some data may need to be "
-"retained when required by law or necessary to resolve security and legal issues."
+"Subject to applicable law, you may request access to, correction of, deletion of, or information "
+"about the processing of your personal data. You may also object to or withdraw consent from "
+"processing that relies on consent. Some data may need to be retained when required by law or "
+"necessary to resolve security and legal issues."
 msgstr ""
-"Theo pháp luật áp dụng, bạn có thể yêu cầu truy cập, chỉnh sửa, xóa hoặc nhận thông "
-"tin về việc xử lý dữ liệu cá nhân của mình. Bạn cũng có thể phản đối hoặc rút lại sự "
-"đồng ý đối với hoạt động xử lý dựa trên sự đồng ý. Một số dữ liệu có thể cần được lưu"
-" giữ khi pháp luật yêu cầu hoặc khi cần để giải quyết vấn đề bảo mật và pháp lý."
+"Theo pháp luật áp dụng, bạn có thể yêu cầu truy cập, chỉnh sửa, xóa hoặc nhận thông tin về việc "
+"xử lý dữ liệu cá nhân của mình. Bạn cũng có thể phản đối hoặc rút lại sự đồng ý đối với hoạt động"
+" xử lý dựa trên sự đồng ý. Một số dữ liệu có thể cần được lưu giữ khi pháp luật yêu cầu hoặc khi "
+"cần để giải quyết vấn đề bảo mật và pháp lý."
 
 #: .\templates\core\privacy.html:166
 msgid "10. International processing"
@@ -915,13 +888,13 @@ msgstr "10. Xử lý dữ liệu quốc tế"
 
 #: .\templates\core\privacy.html:168
 msgid ""
-"Some service providers may process information in countries outside Vietnam. DataGuida "
-"will use such providers only where reasonably necessary and will apply appropriate "
-"contractual, technical, or legal safeguards where required."
+"Some service providers may process information in countries outside Vietnam. DataGuida will use "
+"such providers only where reasonably necessary and will apply appropriate contractual, technical,"
+" or legal safeguards where required."
 msgstr ""
-"Một số nhà cung cấp dịch vụ có thể xử lý thông tin tại các quốc gia ngoài Việt Nam. "
-"DataGuida chỉ sử dụng các nhà cung cấp đó khi thực sự cần thiết và sẽ áp dụng các biện "
-"pháp bảo vệ phù hợp về hợp đồng, kỹ thuật hoặc pháp lý khi được yêu cầu."
+"Một số nhà cung cấp dịch vụ có thể xử lý thông tin tại các quốc gia ngoài Việt Nam. DataGuida chỉ"
+" sử dụng các nhà cung cấp đó khi thực sự cần thiết và sẽ áp dụng các biện pháp bảo vệ phù hợp về "
+"hợp đồng, kỹ thuật hoặc pháp lý khi được yêu cầu."
 
 #: .\templates\core\privacy.html:176
 msgid "11. Age requirement"
@@ -929,11 +902,11 @@ msgstr "11. Yêu cầu về độ tuổi"
 
 #: .\templates\core\privacy.html:178
 msgid ""
-"DataGuida and J.A.R.V.I.S. are intended for users who are at least 18 years old. "
-"DataGuida does not knowingly seek personal information from children."
+"DataGuida and J.A.R.V.I.S. are intended for users who are at least 18 years old. DataGuida does "
+"not knowingly seek personal information from children."
 msgstr ""
-"DataGuida và J.A.R.V.I.S. dành cho người dùng từ đủ 18 tuổi trở lên. DataGuida không chủ "
-"động thu thập thông tin cá nhân từ trẻ em."
+"DataGuida và J.A.R.V.I.S. dành cho người dùng từ đủ 18 tuổi trở lên. DataGuida không chủ động thu"
+" thập thông tin cá nhân từ trẻ em."
 
 #: .\templates\core\privacy.html:185
 msgid "12. Policy changes"
@@ -941,13 +914,11 @@ msgstr "12. Thay đổi chính sách"
 
 #: .\templates\core\privacy.html:187
 msgid ""
-"This policy may be updated when DataGuida changes its features, providers, or legal "
-"obligations. The latest version will be posted on this page with a revised update "
-"date."
+"This policy may be updated when DataGuida changes its features, providers, or legal obligations. "
+"The latest version will be posted on this page with a revised update date."
 msgstr ""
-"Chính sách này có thể được cập nhật khi DataGuida thay đổi tính năng, nhà cung cấp hoặc"
-" nghĩa vụ pháp lý. Phiên bản mới nhất sẽ được đăng trên trang này cùng ngày cập nhật "
-"mới."
+"Chính sách này có thể được cập nhật khi DataGuida thay đổi tính năng, nhà cung cấp hoặc nghĩa vụ "
+"pháp lý. Phiên bản mới nhất sẽ được đăng trên trang này cùng ngày cập nhật mới."
 
 # | msgid "Contract"
 #: .\templates\core\privacy.html:194
@@ -957,36 +928,33 @@ msgstr "Contract"
 
 #: .\templates\core\privacy.html:196
 msgid ""
-"For privacy questions or requests, contact the DataGuida creator. Replace the "
-"placeholder email below with the official DataGuida contact address before deployment."
+"For privacy questions or requests, contact the DataGuida creator. Replace the placeholder email "
+"below with the official DataGuida contact address before deployment."
 msgstr ""
-"Đối với câu hỏi hoặc yêu cầu về quyền riêng tư, hãy liên hệ với người tạo DataGuida. "
-"Hãy thay địa chỉ email mẫu bên dưới bằng địa chỉ liên hệ chính thức của DataGuida trước"
-" khi triển khai."
+"Đối với câu hỏi hoặc yêu cầu về quyền riêng tư, hãy liên hệ với người tạo DataGuida. Hãy thay địa"
+" chỉ email mẫu bên dưới bằng địa chỉ liên hệ chính thức của DataGuida trước khi triển khai."
 
 #: .\templates\core\terms.html:5
 msgid "Read the terms that apply when using DataGuida and its job market tools."
-msgstr ""
-"Đọc các điều khoản áp dụng khi sử dụng DataGuida và các công cụ thị trường việc làm của"
-" nền tảng."
+msgstr "Đọc các điều khoản áp dụng khi sử dụng DataGuida và các công cụ thị trường việc làm của nền tảng."
 
 #: .\templates\core\terms.html:11
 msgid ""
-"These terms describe the permitted use of DataGuida, user responsibilities, and "
-"important limitations of the service."
+"These terms describe the permitted use of DataGuida, user responsibilities, and important "
+"limitations of the service."
 msgstr ""
-"Các điều khoản này mô tả phạm vi sử dụng được phép của DataGuida, trách nhiệm của người"
-" dùng và những giới hạn quan trọng của dịch vụ."
+"Các điều khoản này mô tả phạm vi sử dụng được phép của DataGuida, trách nhiệm của người dùng và "
+"những giới hạn quan trọng của dịch vụ."
 
 #: .\templates\core\terms.html:15
 msgid ""
-"These terms are a practical draft for DataGuida's current non-commercial project scope."
-" They should be reviewed by a qualified legal professional before a commercial "
-"launch, paid service, employer partnership, or material expansion of the platform."
+"These terms are a practical draft for DataGuida's current non-commercial project scope. They "
+"should be reviewed by a qualified legal professional before a commercial launch, paid service, "
+"employer partnership, or material expansion of the platform."
 msgstr ""
-"Đây là bản dự thảo thực tế cho phạm vi dự án phi thương mại hiện tại của DataGuida. Nội"
-" dung nên được chuyên gia pháp lý có chuyên môn rà soát trước khi ra mắt thương mại, "
-"cung cấp dịch vụ trả phí, hợp tác với nhà tuyển dụng hoặc mở rộng đáng kể nền tảng."
+"Đây là bản dự thảo thực tế cho phạm vi dự án phi thương mại hiện tại của DataGuida. Nội dung nên "
+"được chuyên gia pháp lý có chuyên môn rà soát trước khi ra mắt thương mại, cung cấp dịch vụ trả "
+"phí, hợp tác với nhà tuyển dụng hoặc mở rộng đáng kể nền tảng."
 
 #: .\templates\core\terms.html:22
 msgid "1. Acceptance of these terms"
@@ -994,11 +962,11 @@ msgstr "1. Chấp nhận các điều khoản này"
 
 #: .\templates\core\terms.html:24
 msgid ""
-"By accessing or using DataGuida, you agree to these Terms of Use and the Privacy "
-"Policy. If you do not agree, do not use the service."
+"By accessing or using DataGuida, you agree to these Terms of Use and the Privacy Policy. If you "
+"do not agree, do not use the service."
 msgstr ""
-"Khi truy cập hoặc sử dụng DataGuida, bạn đồng ý với Điều khoản sử dụng này và Chính "
-"sách quyền riêng tư. Nếu không đồng ý, vui lòng không sử dụng dịch vụ."
+"Khi truy cập hoặc sử dụng DataGuida, bạn đồng ý với Điều khoản sử dụng này và Chính sách quyền "
+"riêng tư. Nếu không đồng ý, vui lòng không sử dụng dịch vụ."
 
 #: .\templates\core\terms.html:31
 msgid "2. Eligibility"
@@ -1006,11 +974,11 @@ msgstr "2. Điều kiện sử dụng"
 
 #: .\templates\core\terms.html:33
 msgid ""
-"You must be at least 18 years old and legally able to accept these terms. By using "
-"DataGuida, you confirm that you meet these requirements."
+"You must be at least 18 years old and legally able to accept these terms. By using DataGuida, you"
+" confirm that you meet these requirements."
 msgstr ""
-"Bạn phải từ đủ 18 tuổi trở lên và có đủ năng lực pháp lý để chấp nhận các điều khoản "
-"này. Khi sử dụng DataGuida, bạn xác nhận mình đáp ứng các yêu cầu đó."
+"Bạn phải từ đủ 18 tuổi trở lên và có đủ năng lực pháp lý để chấp nhận các điều khoản này. Khi sử "
+"dụng DataGuida, bạn xác nhận mình đáp ứng các yêu cầu đó."
 
 #: .\templates\core\terms.html:40
 msgid "3. What DataGuida provides"
@@ -1018,21 +986,20 @@ msgstr "3. DataGuida cung cấp những gì"
 
 #: .\templates\core\terms.html:42
 msgid ""
-"DataGuida provides tools to explore aggregated Data job listings, view job market "
-"dashboards, track applications, and ask supported job market questions through "
-"J.A.R.V.I.S."
+"DataGuida provides tools to explore aggregated Data job listings, view job market dashboards, "
+"track applications, and ask supported job market questions through J.A.R.V.I.S."
 msgstr ""
-"DataGuida cung cấp các công cụ để khám phá danh sách job Data được tổng hợp, xem "
-"dashboard thị trường việc làm, theo dõi ứng tuyển và đặt các câu hỏi được hỗ trợ về "
-"thị trường việc làm thông qua J.A.R.V.I.S."
+"DataGuida cung cấp các công cụ để khám phá danh sách job Data được tổng hợp, xem dashboard thị "
+"trường việc làm, theo dõi ứng tuyển và đặt các câu hỏi được hỗ trợ về thị trường việc làm thông "
+"qua J.A.R.V.I.S."
 
 #: .\templates\core\terms.html:49
 msgid ""
-"DataGuida is not an employer, recruitment agency, job marketplace operator, or party to"
-" any employment relationship between a user and a third party."
+"DataGuida is not an employer, recruitment agency, job marketplace operator, or party to any "
+"employment relationship between a user and a third party."
 msgstr ""
-"DataGuida không phải là nhà tuyển dụng, công ty tuyển dụng, đơn vị vận hành sàn việc "
-"làm hoặc một bên trong bất kỳ quan hệ lao động nào giữa người dùng và bên thứ ba."
+"DataGuida không phải là nhà tuyển dụng, công ty tuyển dụng, đơn vị vận hành sàn việc làm hoặc một"
+" bên trong bất kỳ quan hệ lao động nào giữa người dùng và bên thứ ba."
 
 #: .\templates\core\terms.html:56
 msgid "4. Accounts and guest access"
@@ -1049,14 +1016,12 @@ msgstr "Thông tin gửi qua tài khoản của bạn phải hợp pháp và ch�
 #: .\templates\core\terms.html:60
 msgid "You must notify DataGuida if you reasonably believe your account has been compromised."
 msgstr ""
-"Bạn phải thông báo cho DataGuida nếu có cơ sở hợp lý để tin rằng tài khoản của mình đã "
-"bị xâm phạm."
+"Bạn phải thông báo cho DataGuida nếu có cơ sở hợp lý để tin rằng tài khoản của mình đã bị xâm "
+"phạm."
 
 #: .\templates\core\terms.html:61
 msgid "Guest access may provide fewer features and may end when the browser session ends."
-msgstr ""
-"Quyền truy cập khách có thể có ít tính năng hơn và có thể kết thúc khi phiên trình "
-"duyệt đóng."
+msgstr "Quyền truy cập khách có thể có ít tính năng hơn và có thể kết thúc khi phiên trình duyệt đóng."
 
 #: .\templates\core\terms.html:65
 msgid "5. Acceptable use"
@@ -1076,25 +1041,23 @@ msgstr "Vi phạm pháp luật áp dụng hoặc xâm phạm quyền của ngư�
 
 #: .\templates\core\terms.html:70
 msgid ""
-"Attempt to access accounts, systems, databases, prompts, API keys, or credentials "
-"without authorization."
+"Attempt to access accounts, systems, databases, prompts, API keys, or credentials without "
+"authorization."
 msgstr ""
-"Cố gắng truy cập trái phép vào tài khoản, hệ thống, cơ sở dữ liệu, prompt, API key "
-"hoặc thông tin xác thực."
+"Cố gắng truy cập trái phép vào tài khoản, hệ thống, cơ sở dữ liệu, prompt, API key hoặc thông tin"
+" xác thực."
 
 #: .\templates\core\terms.html:71
 msgid "Upload, submit, or transmit malware, harmful code, spam, or disruptive content."
-msgstr ""
-"Tải lên, gửi hoặc truyền phần mềm độc hại, mã gây hại, thư rác hoặc nội dung gây gián"
-" đoạn."
+msgstr "Tải lên, gửi hoặc truyền phần mềm độc hại, mã gây hại, thư rác hoặc nội dung gây gián đoạn."
 
 #: .\templates\core\terms.html:72
 msgid ""
-"Use automated methods to overload, scrape, copy, or interfere with DataGuida without "
-"written permission."
+"Use automated methods to overload, scrape, copy, or interfere with DataGuida without written "
+"permission."
 msgstr ""
-"Sử dụng phương thức tự động để gây quá tải, thu thập dữ liệu, sao chép hoặc can thiệp"
-" vào DataGuida khi chưa có sự cho phép bằng văn bản."
+"Sử dụng phương thức tự động để gây quá tải, thu thập dữ liệu, sao chép hoặc can thiệp vào "
+"DataGuida khi chưa có sự cho phép bằng văn bản."
 
 #: .\templates\core\terms.html:73
 msgid "Circumvent rate limits, authentication, safety controls, or technical restrictions."
@@ -1114,30 +1077,29 @@ msgstr "6. Danh sách job và dịch vụ bên ngoài"
 
 #: .\templates\core\terms.html:81
 msgid ""
-"Job listings are aggregated from third-party sources and may be incomplete, delayed, "
-"duplicated, changed, or removed. DataGuida does not guarantee that a listing is "
-"current, genuine, accurate, available, or suitable for a particular user."
+"Job listings are aggregated from third-party sources and may be incomplete, delayed, duplicated, "
+"changed, or removed. DataGuida does not guarantee that a listing is current, genuine, accurate, "
+"available, or suitable for a particular user."
 msgstr ""
-"Danh sách job được tổng hợp từ các nguồn bên thứ ba và có thể không đầy đủ, bị chậm, "
-"trùng lặp, thay đổi hoặc bị gỡ bỏ. DataGuida không bảo đảm một tin tuyển dụng đang còn "
-"hiệu lực, xác thực, chính xác, khả dụng hoặc phù hợp với một người dùng cụ thể."
+"Danh sách job được tổng hợp từ các nguồn bên thứ ba và có thể không đầy đủ, bị chậm, trùng lặp, "
+"thay đổi hoặc bị gỡ bỏ. DataGuida không bảo đảm một tin tuyển dụng đang còn hiệu lực, xác thực, "
+"chính xác, khả dụng hoặc phù hợp với một người dùng cụ thể."
 
 #: .\templates\core\terms.html:88
 msgid ""
-"Always verify salary, location, requirements, deadlines, employer identity, and "
-"application instructions on the original recruitment source before acting."
+"Always verify salary, location, requirements, deadlines, employer identity, and application "
+"instructions on the original recruitment source before acting."
 msgstr ""
-"Luôn xác minh mức lương, địa điểm, yêu cầu, hạn nộp, danh tính nhà tuyển dụng và "
-"hướng dẫn ứng tuyển trên nguồn tuyển dụng gốc trước khi hành động."
+"Luôn xác minh mức lương, địa điểm, yêu cầu, hạn nộp, danh tính nhà tuyển dụng và hướng dẫn ứng "
+"tuyển trên nguồn tuyển dụng gốc trước khi hành động."
 
 #: .\templates\core\terms.html:94
 msgid ""
-"External websites are governed by their own terms and privacy policies. DataGuida is "
-"not responsible for their content, security, availability, or conduct."
+"External websites are governed by their own terms and privacy policies. DataGuida is not "
+"responsible for their content, security, availability, or conduct."
 msgstr ""
-"Các website bên ngoài chịu sự điều chỉnh của điều khoản và chính sách quyền riêng tư "
-"riêng. DataGuida không chịu trách nhiệm về nội dung, bảo mật, tính khả dụng hoặc hành "
-"vi của họ."
+"Các website bên ngoài chịu sự điều chỉnh của điều khoản và chính sách quyền riêng tư riêng. "
+"DataGuida không chịu trách nhiệm về nội dung, bảo mật, tính khả dụng hoặc hành vi của họ."
 
 #: .\templates\core\terms.html:101
 msgid "7. J.A.R.V.I.S. and AI-generated content"
@@ -1145,30 +1107,29 @@ msgstr "7. J.A.R.V.I.S. và nội dung do AI tạo"
 
 #: .\templates\core\terms.html:103
 msgid ""
-"J.A.R.V.I.S. uses automated rules, fixed DataGuida tools, and the Google Gemini API to "
-"generate responses. AI-generated content can be incomplete, outdated, or incorrect."
+"J.A.R.V.I.S. uses automated rules, fixed DataGuida tools, and the Google Gemini API to generate "
+"responses. AI-generated content can be incomplete, outdated, or incorrect."
 msgstr ""
-"J.A.R.V.I.S. sử dụng các quy tắc tự động, công cụ cố định của DataGuida và Google "
-"Gemini API để tạo câu trả lời. Nội dung do AI tạo có thể không đầy đủ, lỗi thời hoặc "
-"không chính xác."
+"J.A.R.V.I.S. sử dụng các quy tắc tự động, công cụ cố định của DataGuida và Google Gemini API để "
+"tạo câu trả lời. Nội dung do AI tạo có thể không đầy đủ, lỗi thời hoặc không chính xác."
 
 #: .\templates\core\terms.html:109
 msgid ""
-"J.A.R.V.I.S. is provided for general job market information only. It is not legal, "
-"financial, medical, immigration, recruitment, or other professional advice. You are "
-"responsible for checking important information before relying on it."
+"J.A.R.V.I.S. is provided for general job market information only. It is not legal, financial, "
+"medical, immigration, recruitment, or other professional advice. You are responsible for checking"
+" important information before relying on it."
 msgstr ""
-"J.A.R.V.I.S. chỉ cung cấp thông tin chung về thị trường việc làm. Đây không phải tư "
-"vấn pháp lý, tài chính, y tế, nhập cư, tuyển dụng hoặc tư vấn chuyên môn khác. Bạn có"
-" trách nhiệm kiểm tra thông tin quan trọng trước khi dựa vào đó."
+"J.A.R.V.I.S. chỉ cung cấp thông tin chung về thị trường việc làm. Đây không phải tư vấn pháp lý, "
+"tài chính, y tế, nhập cư, tuyển dụng hoặc tư vấn chuyên môn khác. Bạn có trách nhiệm kiểm tra "
+"thông tin quan trọng trước khi dựa vào đó."
 
 #: .\templates\core\terms.html:116
 msgid ""
-"Do not submit sensitive, confidential, proprietary, or unnecessary personal "
-"information in J.A.R.V.I.S. questions."
+"Do not submit sensitive, confidential, proprietary, or unnecessary personal information in "
+"J.A.R.V.I.S. questions."
 msgstr ""
-"Không gửi thông tin nhạy cảm, bí mật, độc quyền hoặc thông tin cá nhân không cần "
-"thiết trong câu hỏi cho J.A.R.V.I.S."
+"Không gửi thông tin nhạy cảm, bí mật, độc quyền hoặc thông tin cá nhân không cần thiết trong câu "
+"hỏi cho J.A.R.V.I.S."
 
 #: .\templates\core\terms.html:123
 msgid "8. Job Tracker and user notes"
@@ -1176,14 +1137,13 @@ msgstr "8. Job Tracker và ghi chú của người dùng"
 
 #: .\templates\core\terms.html:125
 msgid ""
-"Job Tracker is a personal organizational tool. You remain responsible for your notes,"
-" application decisions, deadlines, communications, and records. Do not store unlawful"
-" content or sensitive information that is not necessary for tracking an application."
+"Job Tracker is a personal organizational tool. You remain responsible for your notes, application"
+" decisions, deadlines, communications, and records. Do not store unlawful content or sensitive "
+"information that is not necessary for tracking an application."
 msgstr ""
-"Job Tracker là công cụ tổ chức cá nhân. Bạn vẫn chịu trách nhiệm đối với ghi chú, "
-"quyết định ứng tuyển, hạn chót, thông tin liên lạc và hồ sơ của mình. Không lưu nội "
-"dung trái pháp luật hoặc thông tin nhạy cảm không cần thiết cho việc theo dõi ứng "
-"tuyển."
+"Job Tracker là công cụ tổ chức cá nhân. Bạn vẫn chịu trách nhiệm đối với ghi chú, quyết định ứng "
+"tuyển, hạn chót, thông tin liên lạc và hồ sơ của mình. Không lưu nội dung trái pháp luật hoặc "
+"thông tin nhạy cảm không cần thiết cho việc theo dõi ứng tuyển."
 
 #: .\templates\core\terms.html:133
 msgid "9. Intellectual property"
@@ -1191,23 +1151,23 @@ msgstr "9. Quyền sở hữu trí tuệ"
 
 #: .\templates\core\terms.html:135
 msgid ""
-"DataGuida's original software, interface, design, branding, written content, and "
-"documentation are protected by applicable intellectual property laws unless stated "
-"otherwise. These terms do not transfer ownership to users."
+"DataGuida's original software, interface, design, branding, written content, and documentation "
+"are protected by applicable intellectual property laws unless stated otherwise. These terms do "
+"not transfer ownership to users."
 msgstr ""
-"Phần mềm, giao diện, thiết kế, thương hiệu, nội dung viết và tài liệu gốc của DataGuida"
-" được bảo vệ theo pháp luật sở hữu trí tuệ áp dụng, trừ khi có quy định khác. Các "
-"điều khoản này không chuyển quyền sở hữu cho người dùng."
+"Phần mềm, giao diện, thiết kế, thương hiệu, nội dung viết và tài liệu gốc của DataGuida được bảo "
+"vệ theo pháp luật sở hữu trí tuệ áp dụng, trừ khi có quy định khác. Các điều khoản này không "
+"chuyển quyền sở hữu cho người dùng."
 
 #: .\templates\core\terms.html:142
 msgid ""
-"Job listing content, company names, logos, trademarks, and third-party materials "
-"remain the property of their respective owners. Their appearance on DataGuida does not "
-"imply sponsorship or endorsement."
+"Job listing content, company names, logos, trademarks, and third-party materials remain the "
+"property of their respective owners. Their appearance on DataGuida does not imply sponsorship or "
+"endorsement."
 msgstr ""
-"Nội dung tin tuyển dụng, tên công ty, logo, nhãn hiệu và tài liệu của bên thứ ba vẫn "
-"thuộc sở hữu của chủ thể tương ứng. Việc chúng xuất hiện trên DataGuida không đồng "
-"nghĩa với tài trợ hoặc chứng thực."
+"Nội dung tin tuyển dụng, tên công ty, logo, nhãn hiệu và tài liệu của bên thứ ba vẫn thuộc sở hữu"
+" của chủ thể tương ứng. Việc chúng xuất hiện trên DataGuida không đồng nghĩa với tài trợ hoặc "
+"chứng thực."
 
 #: .\templates\core\terms.html:150
 msgid "10. Availability and changes"
@@ -1215,15 +1175,13 @@ msgstr "10. Tính khả dụng và thay đổi"
 
 #: .\templates\core\terms.html:152
 msgid ""
-"DataGuida may modify, suspend, restrict, or discontinue any feature at any time, "
-"including to perform maintenance, improve security, respond to provider changes, or "
-"comply with legal requirements. Continuous or error-free availability is not "
-"guaranteed."
+"DataGuida may modify, suspend, restrict, or discontinue any feature at any time, including to "
+"perform maintenance, improve security, respond to provider changes, or comply with legal "
+"requirements. Continuous or error-free availability is not guaranteed."
 msgstr ""
-"DataGuida có thể sửa đổi, tạm ngừng, hạn chế hoặc chấm dứt bất kỳ tính năng nào vào bất"
-" kỳ thời điểm nào, bao gồm để bảo trì, cải thiện bảo mật, phản hồi thay đổi từ nhà "
-"cung cấp hoặc tuân thủ yêu cầu pháp lý. Không bảo đảm dịch vụ luôn liên tục hoặc "
-"không có lỗi."
+"DataGuida có thể sửa đổi, tạm ngừng, hạn chế hoặc chấm dứt bất kỳ tính năng nào vào bất kỳ thời "
+"điểm nào, bao gồm để bảo trì, cải thiện bảo mật, phản hồi thay đổi từ nhà cung cấp hoặc tuân thủ "
+"yêu cầu pháp lý. Không bảo đảm dịch vụ luôn liên tục hoặc không có lỗi."
 
 #: .\templates\core\terms.html:161
 msgid "11. Disclaimer of warranties"
@@ -1231,13 +1189,13 @@ msgstr "11. Tuyên bố miễn trừ bảo đảm"
 
 #: .\templates\core\terms.html:163
 msgid ""
-"To the extent permitted by law, DataGuida is provided on an \"as is\" and \"as "
-"available\" basis without warranties of accuracy, completeness, fitness for a "
-"particular purpose, non-infringement, availability, or employment outcome."
+"To the extent permitted by law, DataGuida is provided on an \"as is\" and \"as available\" basis "
+"without warranties of accuracy, completeness, fitness for a particular purpose, non-infringement,"
+" availability, or employment outcome."
 msgstr ""
-"Trong phạm vi pháp luật cho phép, DataGuida được cung cấp trên cơ sở “nguyên trạng” và "
-"“sẵn có”, không kèm bảo đảm về độ chính xác, tính đầy đủ, sự phù hợp cho một mục đích"
-" cụ thể, không xâm phạm, tính khả dụng hoặc kết quả tuyển dụng."
+"Trong phạm vi pháp luật cho phép, DataGuida được cung cấp trên cơ sở “nguyên trạng” và “sẵn có”, "
+"không kèm bảo đảm về độ chính xác, tính đầy đủ, sự phù hợp cho một mục đích cụ thể, không xâm "
+"phạm, tính khả dụng hoặc kết quả tuyển dụng."
 
 #: .\templates\core\terms.html:171
 msgid "12. Limitation of liability"
@@ -1245,21 +1203,21 @@ msgstr "12. Giới hạn trách nhiệm"
 
 #: .\templates\core\terms.html:173
 msgid ""
-"To the extent permitted by law, DataGuida and its creator will not be liable for "
-"indirect, incidental, consequential, special, or similar losses arising from use of "
-"the service, reliance on job or AI information, missed opportunities, third-party "
-"conduct, data loss, or service interruption."
+"To the extent permitted by law, DataGuida and its creator will not be liable for indirect, "
+"incidental, consequential, special, or similar losses arising from use of the service, reliance "
+"on job or AI information, missed opportunities, third-party conduct, data loss, or service "
+"interruption."
 msgstr ""
-"Trong phạm vi pháp luật cho phép, DataGuida và người tạo ra nền tảng sẽ không chịu "
-"trách nhiệm đối với các tổn thất gián tiếp, ngẫu nhiên, hậu quả, đặc biệt hoặc tương "
-"tự phát sinh từ việc sử dụng dịch vụ, dựa vào thông tin job hoặc AI, bỏ lỡ cơ hội, "
-"hành vi của bên thứ ba, mất dữ liệu hoặc gián đoạn dịch vụ."
+"Trong phạm vi pháp luật cho phép, DataGuida và người tạo ra nền tảng sẽ không chịu trách nhiệm "
+"đối với các tổn thất gián tiếp, ngẫu nhiên, hậu quả, đặc biệt hoặc tương tự phát sinh từ việc sử "
+"dụng dịch vụ, dựa vào thông tin job hoặc AI, bỏ lỡ cơ hội, hành vi của bên thứ ba, mất dữ liệu "
+"hoặc gián đoạn dịch vụ."
 
 #: .\templates\core\terms.html:181
 msgid "Nothing in these terms excludes liability that cannot legally be excluded or limited."
 msgstr ""
-"Không nội dung nào trong các điều khoản này loại trừ trách nhiệm mà pháp luật không "
-"cho phép loại trừ hoặc giới hạn."
+"Không nội dung nào trong các điều khoản này loại trừ trách nhiệm mà pháp luật không cho phép loại"
+" trừ hoặc giới hạn."
 
 #: .\templates\core\terms.html:187
 msgid "13. Suspension and termination"
@@ -1267,13 +1225,13 @@ msgstr "13. Tạm ngừng và chấm dứt"
 
 #: .\templates\core\terms.html:189
 msgid ""
-"DataGuida may restrict or terminate access where reasonably necessary to address a "
-"violation of these terms, security risk, unlawful activity, abuse, or material harm "
-"to the service or other users."
+"DataGuida may restrict or terminate access where reasonably necessary to address a violation of "
+"these terms, security risk, unlawful activity, abuse, or material harm to the service or other "
+"users."
 msgstr ""
-"DataGuida có thể hạn chế hoặc chấm dứt quyền truy cập khi cần thiết một cách hợp lý để "
-"xử lý hành vi vi phạm các điều khoản này, rủi ro bảo mật, hoạt động trái pháp luật, "
-"lạm dụng hoặc thiệt hại đáng kể đối với dịch vụ hay người dùng khác."
+"DataGuida có thể hạn chế hoặc chấm dứt quyền truy cập khi cần thiết một cách hợp lý để xử lý hành"
+" vi vi phạm các điều khoản này, rủi ro bảo mật, hoạt động trái pháp luật, lạm dụng hoặc thiệt hại"
+" đáng kể đối với dịch vụ hay người dùng khác."
 
 #: .\templates\core\terms.html:197
 msgid "14. Governing law and disputes"
@@ -1281,15 +1239,14 @@ msgstr "14. Luật áp dụng và giải quyết tranh chấp"
 
 #: .\templates\core\terms.html:199
 msgid ""
-"These terms are governed by the laws of Vietnam, without limiting any mandatory "
-"consumer or data protection rights that apply to you. The parties should first try to"
-" resolve disputes through good-faith communication before pursuing other remedies "
-"available under applicable law."
+"These terms are governed by the laws of Vietnam, without limiting any mandatory consumer or data "
+"protection rights that apply to you. The parties should first try to resolve disputes through "
+"good-faith communication before pursuing other remedies available under applicable law."
 msgstr ""
-"Các điều khoản này được điều chỉnh bởi pháp luật Việt Nam, không làm hạn chế bất kỳ "
-"quyền bắt buộc nào về người tiêu dùng hoặc bảo vệ dữ liệu áp dụng cho bạn. Trước "
-"tiên, các bên nên cố gắng giải quyết tranh chấp thông qua trao đổi thiện chí trước "
-"khi sử dụng các biện pháp khác theo pháp luật áp dụng."
+"Các điều khoản này được điều chỉnh bởi pháp luật Việt Nam, không làm hạn chế bất kỳ quyền bắt "
+"buộc nào về người tiêu dùng hoặc bảo vệ dữ liệu áp dụng cho bạn. Trước tiên, các bên nên cố gắng "
+"giải quyết tranh chấp thông qua trao đổi thiện chí trước khi sử dụng các biện pháp khác theo pháp"
+" luật áp dụng."
 
 #: .\templates\core\terms.html:208
 msgid "15. Changes to these terms"
@@ -1297,13 +1254,13 @@ msgstr "15. Thay đổi các điều khoản này"
 
 #: .\templates\core\terms.html:210
 msgid ""
-"DataGuida may update these terms to reflect service, provider, security, or legal "
-"changes. Continued use after updated terms are posted means you accept the revised "
-"terms to the extent permitted by law."
+"DataGuida may update these terms to reflect service, provider, security, or legal changes. "
+"Continued use after updated terms are posted means you accept the revised terms to the extent "
+"permitted by law."
 msgstr ""
-"DataGuida có thể cập nhật các điều khoản này để phản ánh thay đổi về dịch vụ, nhà cung "
-"cấp, bảo mật hoặc pháp luật. Việc tiếp tục sử dụng sau khi điều khoản cập nhật được "
-"đăng đồng nghĩa bạn chấp nhận điều khoản sửa đổi trong phạm vi pháp luật cho phép."
+"DataGuida có thể cập nhật các điều khoản này để phản ánh thay đổi về dịch vụ, nhà cung cấp, bảo "
+"mật hoặc pháp luật. Việc tiếp tục sử dụng sau khi điều khoản cập nhật được đăng đồng nghĩa bạn "
+"chấp nhận điều khoản sửa đổi trong phạm vi pháp luật cho phép."
 
 # | msgid "Contract"
 #: .\templates\core\terms.html:218
@@ -1313,12 +1270,79 @@ msgstr "Contract"
 
 #: .\templates\core\terms.html:220
 msgid ""
-"For questions about these terms, contact the DataGuida creator. Replace the placeholder"
-" email below with the official DataGuida contact address before deployment."
+"For questions about these terms, contact the DataGuida creator. Replace the placeholder email "
+"below with the official DataGuida contact address before deployment."
 msgstr ""
-"Nếu có câu hỏi về các điều khoản này, hãy liên hệ với người tạo DataGuida. Hãy thay địa"
-" chỉ email mẫu bên dưới bằng địa chỉ liên hệ chính thức của DataGuida trước khi triển "
-"khai."
+"Nếu có câu hỏi về các điều khoản này, hãy liên hệ với người tạo DataGuida. Hãy thay địa chỉ email"
+" mẫu bên dưới bằng địa chỉ liên hệ chính thức của DataGuida trước khi triển khai."
+
+#: templates/core/home.html:48 templates/core/home.html:71
+msgid "Log in"
+msgstr "Đăng nhập"
+
+#: templates/core/home.html:55
+msgid "Username"
+msgstr "Tên đăng nhập"
+
+#: templates/core/home.html:63
+msgid "Password"
+msgstr "Mật khẩu"
+
+#: templates/core/home.html:72
+msgid "Sign up"
+msgstr "Đăng ký"
+
+#: templates/core/home.html:76
+msgid "OR"
+msgstr "HOẶC"
+
+#: templates/core/home.html:80
+msgid "Quick start without login"
+msgstr "Bắt đầu không cần đăng nhập"
+
+#: templates/core/jobs.html:58 templates/core/jobs.html:73
+msgid "No experience"
+msgstr "Không yêu cầu kinh nghiệm"
+
+#: templates/core/jobs.html:58 templates/core/jobs.html:73
+msgid "Under 1 year"
+msgstr "Dưới 1 năm"
+
+#: templates/core/jobs.html:58 templates/core/jobs.html:73
+msgid "1–2 years"
+msgstr "1–2 năm"
+
+#: templates/core/jobs.html:58 templates/core/jobs.html:73
+msgid "2–3 years"
+msgstr "2–3 năm"
+
+#: templates/core/jobs.html:58 templates/core/jobs.html:73
+msgid "3–5 years"
+msgstr "3–5 năm"
+
+#: templates/core/jobs.html:58 templates/core/jobs.html:73
+msgid "5+ years"
+msgstr "Từ 5 năm"
+
+#: templates/core/jobs.html:87 templates/core/jobs.html:102
+msgid "Under ₫10M/month"
+msgstr "Dưới 10 triệu/tháng"
+
+#: templates/core/jobs.html:87 templates/core/jobs.html:102
+msgid "₫10M–20M/month"
+msgstr "10–20 triệu/tháng"
+
+#: templates/core/jobs.html:87 templates/core/jobs.html:102
+msgid "₫20M–30M/month"
+msgstr "20–30 triệu/tháng"
+
+#: templates/core/jobs.html:87 templates/core/jobs.html:102
+msgid "₫30M–50M/month"
+msgstr "30–50 triệu/tháng"
+
+#: templates/core/jobs.html:87 templates/core/jobs.html:102
+msgid "₫50M+/month"
+msgstr "Từ 50 triệu/tháng"
 
 #~ msgid "Could not save"
 #~ msgstr "Không thể lưu thay đổi"
