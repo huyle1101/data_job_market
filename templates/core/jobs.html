@@ -128,6 +128,12 @@
                     <div>
                         <h1>Find your next Data job</h1>
                         <p>{{ total_jobs }} job{{ total_jobs|pluralize }} found</p>
+                        {% if jobs_last_updated %}
+                            <p class="jobs-last-updated">
+                                Last updated on {{ jobs_last_updated|date:"M d, Y" }}
+                                at {{ jobs_last_updated|date:"H:i" }}
+                            </p>
+                        {% endif %}
                     </div>
                     <form method="get" action="{% url 'jobs' %}" class="jobs-sort-controls">
                         <input type="hidden" name="keyword" value="{{ selected_keyword }}">
@@ -231,9 +237,7 @@
                                 </div>
                             </div>
                             <div class="job-card-tags">
-                                {% if job.seniority_level %}
-                                    <span>{{ job.seniority_level }}</span>
-                                {% endif %}
+                                {% if job.seniority_level %}<span>{{ job.seniority_level }}</span>{% endif %}
                                 {% if job.employment_type %}
                                     <span>{{ job.employment_type }}</span>
                                 {% endif %}
