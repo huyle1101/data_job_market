@@ -31,7 +31,7 @@ services:
     image: metabase/metabase:v0.62.4
     container_name: metabase_dashboard
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     environment:
       MB_DB_TYPE: postgres
       MB_DB_DBNAME: ${METABASE_DB_NAME}
@@ -59,7 +59,7 @@ services:
     container_name: django_app
     command: python manage.py runserver 0.0.0.0:8000 --insecure
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     env_file:
       - .env
     environment:
