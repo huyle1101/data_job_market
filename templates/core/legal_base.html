@@ -1,0 +1,200 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block body_class %}legal-page{% endblock %}
+
+{% block extra_css %}
+    <style>
+        .legal-main {
+            padding: 68px 0 88px;
+            background:
+                radial-gradient(circle at 10% 6%, rgba(37, 99, 235, 0.07), transparent 25%),
+                var(--background);
+        }
+
+        .legal-container {
+            width: min(920px, calc(100% - 48px));
+            margin: 0 auto;
+        }
+
+        .legal-header {
+            margin-bottom: 28px;
+            padding-bottom: 28px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .legal-eyebrow {
+            display: inline-flex;
+            margin-bottom: 16px;
+            padding: 7px 12px;
+            color: var(--primary);
+            background: var(--primary-light);
+            border: 1px solid #BFDBFE;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.07em;
+            text-transform: uppercase;
+        }
+
+        .legal-header h1 {
+            margin: 0;
+            color: var(--text);
+            font-family: "Manrope", sans-serif;
+            font-size: clamp(34px, 5vw, 48px);
+            font-weight: 700;
+            line-height: 1.16;
+            letter-spacing: -0.035em;
+        }
+
+        .legal-summary {
+            max-width: 760px;
+            margin: 18px 0 0;
+            color: var(--text-muted);
+            font-size: 15px;
+            line-height: 1.8;
+        }
+
+        .legal-updated {
+            display: block;
+            margin-top: 16px;
+            color: #94A3B8;
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .legal-card {
+            padding: 38px 42px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            box-shadow: 0 10px 30px rgba(15, 23, 42, 0.04);
+        }
+
+        .legal-section + .legal-section {
+            margin-top: 34px;
+            padding-top: 34px;
+            border-top: 1px solid var(--border);
+        }
+
+        .legal-section h2 {
+            margin: 0 0 13px;
+            color: var(--text);
+            font-family: "Manrope", sans-serif;
+            font-size: 21px;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+        }
+
+        .legal-section h3 {
+            margin: 22px 0 8px;
+            color: var(--text);
+            font-size: 15px;
+            font-weight: 600;
+        }
+
+        .legal-section p,
+        .legal-section li {
+            color: #475569;
+            font-size: 13.5px;
+            line-height: 1.8;
+        }
+
+        .legal-section p {
+            margin: 0;
+        }
+
+        .legal-section p + p {
+            margin-top: 12px;
+        }
+
+        .legal-section ul {
+            margin: 12px 0 0;
+            padding-left: 22px;
+        }
+
+        .legal-section li + li {
+            margin-top: 8px;
+        }
+
+        .legal-section a {
+            color: var(--primary);
+            font-weight: 500;
+            text-decoration: none;
+        }
+
+        .legal-section a:hover {
+            text-decoration: underline;
+        }
+
+        .legal-notice {
+            margin-bottom: 28px;
+            padding: 17px 19px;
+            color: #475569;
+            background: #F8FAFC;
+            border: 1px solid var(--border);
+            border-left: 3px solid var(--primary);
+            border-radius: 10px;
+            font-size: 12.5px;
+            line-height: 1.7;
+        }
+
+        .legal-contact {
+            display: inline-flex;
+            margin-top: 14px;
+            padding: 10px 14px;
+            align-items: center;
+            color: var(--primary);
+            background: var(--primary-light);
+            border: 1px solid #BFDBFE;
+            border-radius: 9px;
+            font-size: 13px;
+            font-weight: 600;
+            text-decoration: none;
+        }
+
+        .legal-contact:hover {
+            background: #BFDBFE;
+            text-decoration: none;
+        }
+
+        @media (max-width: 640px) {
+            .legal-main {
+                padding: 48px 0 64px;
+            }
+
+            .legal-container {
+                width: calc(100% - 32px);
+            }
+
+            .legal-card {
+                padding: 27px 22px;
+                border-radius: 14px;
+            }
+
+            .legal-section + .legal-section {
+                margin-top: 28px;
+                padding-top: 28px;
+            }
+        }
+    </style>
+{% endblock %}
+
+{% block content %}
+    <main class="legal-main">
+        <div class="legal-container">
+            <header class="legal-header">
+                <span class="legal-eyebrow">DataVia</span>
+                <h1>{% block legal_heading %}{% endblock %}</h1>
+                <p class="legal-summary">{% block legal_summary %}{% endblock %}</p>
+                <span class="legal-updated">
+                    {% trans "Last updated:" %} {% trans "July 26, 2026" %}
+                </span>
+            </header>
+
+            <div class="legal-card">
+                {% block legal_content %}{% endblock %}
+            </div>
+        </div>
+    </main>
+{% endblock %}

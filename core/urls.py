@@ -1,6 +1,7 @@
 from django.urls import path
 
 from .views import (
+    about,
     dashboard,
     exit_guest,
     guest_access,
@@ -9,7 +10,9 @@ from .views import (
     job_tracker,
     jobs,
     logout_view,
+    privacy_policy,
     signup,
+    terms_of_use,
     toggle_job_tracker,
     update_job_tracker,
     jarvis,
@@ -19,6 +22,9 @@ from .views import (
 
 urlpatterns = [
     path("", home, name="home"),
+    path("about/", about, name="about"),
+    path("privacy/", privacy_policy, name="privacy"),
+    path("terms/", terms_of_use, name="terms"),
     path("signup/", signup, name="signup"),
     path("jobs/", jobs, name="jobs"),
     path("jobs/<str:job_id>/", job_detail, name="job_detail"),

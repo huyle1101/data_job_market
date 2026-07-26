@@ -64,6 +64,19 @@ def home(request):
 
     return render(request, "core/home.html")
 
+
+def about(request):
+    return render(request, "core/about.html")
+
+
+def privacy_policy(request):
+    return render(request, "core/privacy.html")
+
+
+def terms_of_use(request):
+    return render(request, "core/terms.html")
+
+
 def signup(request):
     if request.user.is_authenticated:
         return redirect("jobs")
