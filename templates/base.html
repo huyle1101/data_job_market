@@ -61,8 +61,125 @@
                     justify-content: center;
                 }
             }
+
+            .mobile-nav-toggle {
+                display: none;
+                width: 42px;
+                height: 42px;
+                padding: 9px;
+                align-items: center;
+                justify-content: center;
+                color: #0F172A;
+                background: #FFFFFF;
+                border: 1px solid #E2E8F0;
+                border-radius: 10px;
+                cursor: pointer;
+            }
+
+            .mobile-nav-toggle svg {
+                width: 22px;
+                height: 22px;
+                fill: none;
+                stroke: currentColor;
+                stroke-width: 2;
+                stroke-linecap: round;
+            }
+
+            .mobile-nav-panel {
+                display: contents;
+            }
+
+            @media (max-width: 1024px) {
+                .jobs-navbar {
+                    position: relative;
+                }
+
+                .jobs-brand {
+                    margin-right: auto;
+                }
+
+                .mobile-nav-toggle {
+                    display: flex;
+                    flex-shrink: 0;
+                }
+
+                .mobile-nav-panel {
+                    position: absolute;
+                    top: calc(100% + 1px);
+                    right: 0;
+                    left: 0;
+                    display: none;
+                    padding: 10px;
+                    flex-direction: column;
+                    gap: 10px;
+                    background: #FFFFFF;
+                    border: 1px solid #E2E8F0;
+                    border-top: 0;
+                    border-radius: 0 0 14px 14px;
+                    box-shadow: 0 16px 32px rgba(15, 23, 42, 0.12);
+                }
+
+                .mobile-nav-panel.is-open {
+                    display: flex;
+                }
+
+                .mobile-nav-panel .jobs-nav {
+                    display: flex;
+                    align-self: auto;
+                    flex-direction: column;
+                    gap: 2px;
+                }
+
+                .mobile-nav-panel .jobs-nav a {
+                    min-height: 46px;
+                    padding: 0 14px;
+                    border-radius: 9px;
+                }
+
+                .mobile-nav-panel .jobs-nav a.active::after {
+                    display: none;
+                }
+
+                .mobile-nav-panel .jobs-user {
+                    width: 100%;
+                    margin-left: 0;
+                    padding: 12px 4px 4px;
+                    justify-content: space-between;
+                    flex-wrap: wrap;
+                    gap: 12px;
+                    border-top: 1px solid #E2E8F0;
+                }
+
+                .mobile-nav-panel .jobs-user span {
+                    display: inline;
+                }
+            }
+
+            @media (max-width: 640px) {
+                .mobile-nav-panel {
+                    right: -16px;
+                    left: -16px;
+                    padding: 10px 16px 14px;
+                    border-right: 0;
+                    border-left: 0;
+                    border-radius: 0;
+                }
+
+                .mobile-nav-panel .jobs-user {
+                    align-items: stretch;
+                    flex-direction: column;
+                }
+
+                .mobile-nav-panel .jobs-account {
+                    justify-content: space-between;
+                }
+
+                .mobile-nav-panel .language-switch {
+                    width: max-content;
+                }
+            }
         </style>
-        <link rel="stylesheet" href="{% static 'css/main.css' %}">
+        <link rel="stylesheet" href="{% static 'css/main.css' %}?v=20260727-mobile-nav-2">
         {% block extra_css %}{% endblock %}
     </head>
     <body class="{% block body_class %}{% endblock %}">
@@ -95,9 +212,9 @@
                         aria-label="Toggle navigation menu"
                         aria-controls="mobile-navigation"
                         aria-expanded="false">
-                    <span></span>
-                    <span></span>
-                    <span></span>
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M4 7h16M4 12h16M4 17h16"></path>
+                    </svg>
                 </button>
 
                 <div id="mobile-navigation" class="mobile-nav-panel">
