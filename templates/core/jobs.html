@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% load static %}
-{% block title %}Find Jobs | DataVia{% endblock %}
+{% load static i18n %}
+{% block title %}{% trans "Find Jobs" %} | DataVia{% endblock %}
 {% block meta_description %}
-    Explore Data jobs across multiple platforms with DataVia.
+    {% trans "Explore Data jobs across multiple platforms with DataVia." %}
 {% endblock %}
 {% block body_class %}jobs-page{% endblock %}
 {% block content %}
@@ -16,7 +16,7 @@
                            id="keyword-input"
                            name="keyword"
                            value="{{ selected_keyword }}"
-                           placeholder="Search by keyword"
+                           placeholder="{% trans 'Search by keyword' %}"
                            autocomplete="off">
                     <div id="keyword-suggestions" class="keyword-suggestions" hidden></div>
                 </div>
@@ -26,16 +26,22 @@
                        value="{{ selected_seniority }}">
                 <div class="custom-select" data-input="seniority-input">
                     <button type="button" class="custom-select-trigger" aria-expanded="false">
-                        <span class="custom-select-label">{{ selected_seniority|default:"Seniority level" }}</span>
+                        <span class="custom-select-label">
+                            {% if selected_seniority %}
+                                {% trans selected_seniority %}
+                            {% else %}
+                                {% trans "Seniority level" %}
+                            {% endif %}
+                        </span>
                     </button>
                     <div class="custom-select-menu" role="listbox">
                         <button type="button"
                                 class="custom-select-option {% if not selected_seniority %}is-selected{% endif %}"
-                                data-value="">Seniority level</button>
+                                data-value="">{% trans "Seniority level" %}</button>
                         {% for seniority in seniority_levels %}
                             <button type="button"
                                     class="custom-select-option {% if selected_seniority == seniority %}is-selected{% endif %}"
-                                    data-value="{{ seniority }}">{{ seniority }}</button>
+                                    data-value="{{ seniority }}">{% trans seniority %}</button>
                         {% endfor %}
                     </div>
                 </div>
@@ -48,21 +54,23 @@
                         <span class="custom-select-label">
                             {% if selected_experience %}
                                 {% for value, label in experience_options %}
-                                    {% if selected_experience == value %}{{ label }}{% endif %}
+                                    {% if selected_experience == value %}
+                                        {% trans label %}
+                                    {% endif %}
                                 {% endfor %}
                             {% else %}
-                                Years of experience
+                                {% trans "Years of experience" %}
                             {% endif %}
                         </span>
                     </button>
                     <div class="custom-select-menu" role="listbox">
                         <button type="button"
                                 class="custom-select-option {% if not selected_experience %}is-selected{% endif %}"
-                                data-value="">Years of experience</button>
+                                data-value="">{% trans "Years of experience" %}</button>
                         {% for value, label in experience_options %}
                             <button type="button"
                                     class="custom-select-option {% if selected_experience == value %}is-selected{% endif %}"
-                                    data-value="{{ value }}">{{ label }}</button>
+                                    data-value="{{ value }}">{% trans label %}</button>
                         {% endfor %}
                     </div>
                 </div>
@@ -75,21 +83,23 @@
                         <span class="custom-select-label">
                             {% if selected_salary %}
                                 {% for value, label in salary_options %}
-                                    {% if selected_salary == value %}{{ label }}{% endif %}
+                                    {% if selected_salary == value %}
+                                        {% trans label %}
+                                    {% endif %}
                                 {% endfor %}
                             {% else %}
-                                Salary range
+                                {% trans "Salary range" %}
                             {% endif %}
                         </span>
                     </button>
                     <div class="custom-select-menu" role="listbox">
                         <button type="button"
                                 class="custom-select-option {% if not selected_salary %}is-selected{% endif %}"
-                                data-value="">Salary range</button>
+                                data-value="">{% trans "Salary range" %}</button>
                         {% for value, label in salary_options %}
                             <button type="button"
                                     class="custom-select-option {% if selected_salary == value %}is-selected{% endif %}"
-                                    data-value="{{ value }}">{{ label }}</button>
+                                    data-value="{{ value }}">{% trans label %}</button>
                         {% endfor %}
                     </div>
                 </div>
@@ -100,39 +110,36 @@
                 <div class="custom-select custom-select-location"
                      data-input="location-input">
                     <button type="button" class="custom-select-trigger" aria-expanded="false">
-                        <span class="custom-select-label">{{ selected_location|default:"Location" }}</span>
+                        <span class="custom-select-label">{% if selected_location %}{{ selected_location }}{% else %}{% trans "Location" %}{% endif %}</span>
                     </button>
                     <div class="custom-select-menu" role="listbox">
                         <div class="custom-select-search-wrap">
                             <input type="search"
                                    class="custom-select-search"
-                                   placeholder="Search location"
+                                   placeholder="{% trans 'Search location' %}"
                                    autocomplete="off">
                         </div>
                         <button type="button"
                                 class="custom-select-option {% if not selected_location %}is-selected{% endif %}"
-                                data-value="">All locations</button>
+                                data-value="">{% trans "All locations" %}</button>
                         {% for city in cities %}
                             <button type="button"
                                     class="custom-select-option {% if selected_location == city %}is-selected{% endif %}"
                                     data-value="{{ city }}">{{ city }}</button>
                         {% endfor %}
-                        <div class="custom-select-empty" hidden>No matching locations</div>
+                        <div class="custom-select-empty" hidden>{% trans "No matching locations" %}</div>
                     </div>
                 </div>
-                <button type="submit" class="jobs-filter-submit">Search</button>
+                <button type="submit" class="jobs-filter-submit">{% trans "Search" %}</button>
             </form>
             {{ keywords|json_script:"keyword-data" }}
             <section class="jobs-content">
                 <div class="jobs-heading">
                     <div>
-                        <h1>Find your next Data job</h1>
-                        <p>{{ total_jobs }} job{{ total_jobs|pluralize }} found</p>
+                        <h1>{% trans "Find your next Data job" %}</h1>
+                        <p>{% blocktrans count job_count=total_jobs %}{{ job_count }} job found{% plural %}{{ job_count }} jobs found{% endblocktrans %}</p>
                         {% if jobs_last_updated %}
-                            <p class="jobs-last-updated">
-                                Last updated on {{ jobs_last_updated|date:"M d, Y" }}
-                                at {{ jobs_last_updated|date:"H:i" }}
-                            </p>
+                            <p class="jobs-last-updated">{% blocktrans with updated_date=jobs_last_updated|date:"d/m/Y" updated_time=jobs_last_updated|date:"H:i" %}Last updated on {{ updated_date }} at {{ updated_time }}{% endblocktrans %}</p>
                         {% endif %}
                     </div>
                     <form method="get" action="{% url 'jobs' %}" class="jobs-sort-controls">
@@ -154,14 +161,14 @@
                                     {% if selected_platform %}
                                         {{ selected_platform }}
                                     {% else %}
-                                        All platforms
+                                        {% trans "All platforms" %}
                                     {% endif %}
                                 </span>
                             </button>
                             <div class="custom-select-menu" role="listbox">
                                 <button type="button"
                                         class="custom-select-option {% if not selected_platform %}is-selected{% endif %}"
-                                        data-value="">All platforms</button>
+                                        data-value="">{% trans "All platforms" %}</button>
                                 {% for platform in platforms %}
                                     <button type="button"
                                             class="custom-select-option {% if selected_platform == platform %}is-selected{% endif %}"
@@ -175,40 +182,53 @@
                             <button type="button" class="custom-select-trigger" aria-expanded="false">
                                 <span class="custom-select-label">
                                     {% if selected_sort == "oldest" %}
-                                        Oldest first
+                                        {% trans "Oldest first" %}
                                     {% elif selected_sort == "past_7_days" %}
-                                        Past 7 days
+                                        {% trans "Past 7 days" %}
                                     {% elif selected_sort == "past_month" %}
-                                        Past month
+                                        {% trans "Past month" %}
                                     {% else %}
-                                        Newest first
+                                        {% trans "Newest first" %}
                                     {% endif %}
                                 </span>
                             </button>
                             <div class="custom-select-menu" role="listbox">
                                 <button type="button"
                                         class="custom-select-option {% if selected_sort == "newest" %}is-selected{% endif %}"
-                                        data-value="newest">Newest first</button>
+                                        data-value="newest">{% trans "Newest first" %}</button>
                                 <button type="button"
                                         class="custom-select-option {% if selected_sort == "oldest" %}is-selected{% endif %}"
-                                        data-value="oldest">Oldest first</button>
+                                        data-value="oldest">{% trans "Oldest first" %}</button>
                                 <button type="button"
                                         class="custom-select-option {% if selected_sort == "past_7_days" %}is-selected{% endif %}"
-                                        data-value="past_7_days">Past 7 days</button>
+                                        data-value="past_7_days">{% trans "Past 7 days" %}</button>
                                 <button type="button"
                                         class="custom-select-option {% if selected_sort == "past_month" %}is-selected{% endif %}"
-                                        data-value="past_month">Past month</button>
+                                        data-value="past_month">{% trans "Past month" %}</button>
                             </div>
                         </div>
                     </form>
                 </div>
                 <div class="jobs-grid">
                     {% for job in jobs %}
-                        <article class="job-card">
+                        <article class="job-card{% if job.is_overdue %} is-overdue{% elif job.is_due_soon %} is-due-soon{% endif %}">
                             <div class="job-card-top">
                                 <div class="job-card-source">
                                     <span class="job-posted-date">{{ job.posted_date_display }}</span>
                                     <span class="job-platform platform-{{ job.platform_name|slugify }}">{{ job.platform_name }}</span>
+                                    {% if job.has_due_date_status %}
+                                        <span class="job-due-badge{% if job.is_overdue %} is-overdue{% elif job.is_due_soon %} is-urgent{% endif %}">
+                                            {% if job.is_overdue %}
+                                                {% trans "Overdue" %}
+                                            {% elif job.days_until_due == 0 %}
+                                                {% trans "Due today" %}
+                                            {% elif job.days_until_due == 1 %}
+                                                {% trans "Due tomorrow" %}
+                                            {% else %}
+                                                {% blocktrans with days=job.days_until_due %}Due in {{ days }} days{% endblocktrans %}
+                                            {% endif %}
+                                        </span>
+                                    {% endif %}
                                 </div>
                                 <form method="post"
                                       action="{% url 'toggle_job_tracker' job.job_id %}"
@@ -217,8 +237,8 @@
                                     <input type="hidden" name="next" value="{{ request.get_full_path }}">
                                     <button type="submit"
                                             class="job-save-button{% if job.is_tracked %} is-tracked{% endif %}"
-                                            aria-label="{% if job.is_tracked %}Remove from tracker{% else %}Save job{% endif %}"
-                                            title="{% if job.is_tracked %}Remove from tracker{% else %}Save job{% endif %}">
+                                            aria-label="{% if job.is_tracked %}{% trans 'Remove from tracker' %}{% else %}{% trans 'Save job' %}{% endif %}"
+                                            title="{% if job.is_tracked %}{% trans 'Remove from tracker' %}{% else %}{% trans 'Save job' %}{% endif %}">
                                         {% if job.is_tracked %}♥{% else %}♡{% endif %}
                                     </button>
                                 </form>
@@ -237,7 +257,9 @@
                                 </div>
                             </div>
                             <div class="job-card-tags">
-                                {% if job.seniority_level %}<span>{{ job.seniority_level }}</span>{% endif %}
+                                {% if job.seniority_level %}
+                                    <span>{{ job.seniority_level }}</span>
+                                {% endif %}
                                 {% if job.employment_type %}
                                     <span>{{ job.employment_type }}</span>
                                 {% endif %}
@@ -250,7 +272,7 @@
                                     <span>{{ skill }}</span>
                                 {% endfor %}
                                 {% if job.extra_skill_count %}
-                                    <span>+{{ job.extra_skill_count }} skills</span>
+                                    <span>{% blocktrans with count=job.extra_skill_count %}+{{ count }} skills{% endblocktrans %}</span>
                                 {% endif %}
                             </div>
                             <div class="job-card-footer">
@@ -260,31 +282,31 @@
                                         {% if job.cities %}
                                             {{ job.cities|join:", " }}
                                         {% else %}
-                                            Location not specified
+                                            {% trans "Location not specified" %}
                                         {% endif %}
                                     </span>
                                 </div>
-                                <a href="{% url 'job_detail' job.job_id %}" class="job-details-button">Details</a>
+                                <a href="{% url 'job_detail' job.job_id %}" class="job-details-button">{% trans "Details" %}</a>
                             </div>
                         </article>
                     {% empty %}
-                        <p>No jobs found.</p>
+                        <p>{% trans "No jobs found." %}</p>
                     {% endfor %}
                 </div>
                 {% if total_pages > 1 %}
-                    <nav class="jobs-pagination" aria-label="Job results pages">
+                    <nav class="jobs-pagination" aria-label="{% trans 'Job results pages' %}">
                         {% if has_previous %}
                             <a href="?{% if query_string %}{{ query_string }}&{% endif %}page={{ previous_page }}"
-                               class="pagination-button">Previous</a>
+                               class="pagination-button">{% trans "Previous" %}</a>
                         {% else %}
-                            <span class="pagination-button disabled">Previous</span>
+                            <span class="pagination-button disabled">{% trans "Previous" %}</span>
                         {% endif %}
-                        <span class="pagination-status">Page {{ current_page }} of {{ total_pages }}</span>
+                        <span class="pagination-status">{% blocktrans with current=current_page total=total_pages %}Page {{ current }} of {{ total }}{% endblocktrans %}</span>
                         {% if has_next %}
                             <a href="?{% if query_string %}{{ query_string }}&{% endif %}page={{ next_page }}"
-                               class="pagination-button">Next</a>
+                               class="pagination-button">{% trans "Next" %}</a>
                         {% else %}
-                            <span class="pagination-button disabled">Next</span>
+                            <span class="pagination-button disabled">{% trans "Next" %}</span>
                         {% endif %}
                     </nav>
                 {% endif %}
@@ -413,7 +435,7 @@ function showKeywordSuggestions() {
     if (!matches.length) {
         const emptyItem = document.createElement("div");
         emptyItem.className = "keyword-suggestion-empty";
-        emptyItem.textContent = "No matching job titles";
+        emptyItem.textContent = "{% trans 'No matching job titles' %}";
         keywordSuggestions.appendChild(emptyItem);
         keywordSuggestions.hidden = false;
         return;

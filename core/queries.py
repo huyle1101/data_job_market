@@ -1,5 +1,6 @@
 from django.db import connection
 from datetime import date
+from django.utils.translation import gettext as _
 
 
 def _compact_number(value):
@@ -19,7 +20,7 @@ def _compact_number(value):
 
 def _format_salary(job):
     if not job["is_salary_disclosed"]:
-        return "Negotiable"
+        return _("Negotiable")
 
     symbols = {
         "VND": "₫",
@@ -45,7 +46,7 @@ def _format_salary(job):
     elif max_salary:
         salary = f"Up to {symbol}{max_salary}"
     else:
-        return "Negotiable"
+        return _("Negotiable")
 
     return f"{salary}/{unit}" if unit else salary
 
@@ -63,7 +64,7 @@ def _format_year_value(months):
 
 def _format_experience_range(min_months, max_months):
     if min_months is None and max_months is None:
-        return "Not specified"
+        return _("Not specified")
 
     if min_months is None:
         min_months = max_months
@@ -75,27 +76,58 @@ def _format_experience_range(min_months, max_months):
     max_years = _format_year_value(max_months)
 
     if min_years == max_years:
-        return f"{min_years} year" if min_years == "1" else f"{min_years} years"
+        if min_years == "1":
+            return _("%(years)s year") % {"years": min_years}
 
-    return f"{min_years} – {max_years} years"
+        return _("%(years)s years") % {"years": min_years}
+
+    return _("%(min_years)s – %(max_years)s years") % {
+        "min_years": min_years,
+        "max_years": max_years,
+    }
 
 
 def _format_posted_date(posted_date):
     if posted_date is None:
-        return "Posted date unavailable"
+        return _("Posted date unavailable")
 
     days_ago = (date.today() - posted_date).days
 
     if days_ago == 0:
-        return "Posted today"
+        return _("Posted today")
 
     if days_ago == 1:
-        return "Posted yesterday"
+        return _("Posted yesterday")
 
     if 1 < days_ago < 7:
-        return f"Posted {days_ago} days ago"
+        return _("Posted %(days)s days ago") % {"days": days_ago}
 
-    return posted_date.strftime("%d %b %Y")
+    return posted_date.strftime("%d/%m/%Y")
+
+def _translate_job_labels(job):
+    labels = {
+        "Intern": _("Intern"),
+        "Entry Level": _("Entry Level"),
+        "Junior": _("Junior"),
+        "Mid Level": _("Mid Level"),
+        "Senior": _("Senior"),
+        "Manager": _("Manager"),
+        "Director": _("Director"),
+        "Full-time": _("Full-time"),
+        "Part-time": _("Part-time"),
+        "Contract": _("Contract"),
+        "Internship": _("Internship"),
+        "Freelance": _("Freelance"),
+        "On-site": _("On-site"),
+        "Remote": _("Remote"),
+        "Hybrid": _("Hybrid"),
+    }
+
+    for field in ("seniority_level", "employment_type", "work_type"):
+        value = job.get(field)
+
+        if value:
+            job[field] = labels.get(value, value)
 
 def fetch_platforms():
         
@@ -359,6 +391,8 @@ def fetch_jobs(
             j.min_months_of_experience,
             j.max_months_of_experience,
             d.full_date AS posted_date,
+            due_date.full_date AS due_date,
+            due_date.full_date - CURRENT_DATE AS days_until_due,
             c.company_name,
             c.company_logo_url,
             i.industry_name,
@@ -368,6 +402,8 @@ def fetch_jobs(
         FROM main.job AS j
         JOIN main.date AS d
             ON j.posted_date_key = d.date_key
+        LEFT JOIN main.date AS due_date
+            ON j.due_date_key = due_date.date_key
         JOIN main.company AS c
             ON j.company_id = c.company_id
         JOIN main.platform AS p
@@ -398,10 +434,18 @@ def fetch_jobs(
 
     for job in jobs:
         skills = job.get("skills") or []
+        days_until_due = job.get("days_until_due")
+        _translate_job_labels(job)
+
         job["display_skills"] = skills[:3]
         job["extra_skill_count"] = max(len(skills) - 3, 0)
         job["salary_display"] = _format_salary(job)
         job["posted_date_display"] = _format_posted_date(job.get("posted_date"))
+
+        job["has_due_date_status"] = days_until_due is not None
+        job["has_upcoming_due_date"] = days_until_due is not None and days_until_due >= 0
+        job["is_due_soon"] = days_until_due is not None and 0 <= days_until_due <= 3
+        job["is_overdue"] = days_until_due is not None and days_until_due < 0
 
     return jobs
 
@@ -436,6 +480,8 @@ def fetch_jobs_by_ids(job_ids):
             j.salary_currency::TEXT AS salary_currency,
             j.salary_unit_text::TEXT AS salary_unit_text,
             d.full_date AS posted_date,
+            due_date.full_date AS due_date,
+            due_date.full_date - CURRENT_DATE AS days_until_due,
             p.platform_name::TEXT AS platform_name,
             c.company_name,
             c.company_logo_url,
@@ -443,6 +489,8 @@ def fetch_jobs_by_ids(job_ids):
         FROM main.job AS j
         JOIN main.date AS d
             ON j.posted_date_key = d.date_key
+        LEFT JOIN main.date AS due_date
+            ON j.due_date_key = due_date.date_key
         JOIN main.platform AS p
             ON j.platform_id = p.platform_id
         JOIN main.company AS c
@@ -458,8 +506,16 @@ def fetch_jobs_by_ids(job_ids):
         jobs = [dict(zip(columns, row)) for row in cursor.fetchall()]
 
     for job in jobs:
+        days_until_due = job.get("days_until_due")
+        _translate_job_labels(job)
+
         job["salary_display"] = _format_salary(job)
         job["posted_date_display"] = _format_posted_date(job.get("posted_date"))
+
+        job["has_due_date_status"] = days_until_due is not None
+        job["has_upcoming_due_date"] = days_until_due is not None and days_until_due >= 0
+        job["is_due_soon"] = days_until_due is not None and 0 <= days_until_due <= 3
+        job["is_overdue"] = days_until_due is not None and days_until_due < 0
 
     return jobs
 
@@ -591,12 +647,14 @@ def fetch_job_detail(job_id):
         columns = [column[0] for column in cursor.description]
         job = dict(zip(columns, row))
 
+    _translate_job_labels(job)
+
     job["salary_display"] = _format_salary(job)
     job["posted_date_display"] = _format_posted_date(job.get("posted_date"))
     job["experience_display"] = _format_experience_range(
-    job.get("min_months_of_experience"),
-    job.get("max_months_of_experience"),
-)
+        job.get("min_months_of_experience"),
+        job.get("max_months_of_experience"),
+    )
 
     return job
 
@@ -684,6 +742,8 @@ def fetch_next_jobs(job_id, limit=4):
         ]
 
     for job in jobs:
+        _translate_job_labels(job)
+
         job["salary_display"] = _format_salary(job)
         job["posted_date_display"] = _format_posted_date(
             job.get("posted_date")
