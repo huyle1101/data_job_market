@@ -71,7 +71,81 @@
             </div>
         </header>
         {% block content %}{% endblock %}
-        {% block footer %}{% endblock %}
+        {% block footer %}
+            <footer class="site-footer">
+                <div class="jobs-container site-footer-main">
+                    <div class="site-footer-brand">
+                        <a href="{% url 'jobs' %}"
+                           class="site-footer-logo-link"
+                           aria-label="DataVia home">
+                            <span class="site-footer-logo-crop">
+                                <img src="{% static 'images/DataVia.png' %}"
+                                     alt="DataVia"
+                                     class="site-footer-logo">
+                            </span>
+                        </a>
+                        <p class="site-footer-note">{% trans "Explore Vietnam's Data job market." %}</p>
+                    </div>
+                    <div class="site-footer-column">
+                        <h2>{% trans "Information" %}</h2>
+                        {% url 'about' as about_url %}
+                        {% url 'privacy' as privacy_url %}
+                        {% url 'terms' as terms_url %}
+                        <nav class="site-footer-links" aria-label="Footer information">
+                            <a href="{{ about_url|default:'#' }}">{% trans "About" %}</a>
+                            <a href="{{ privacy_url|default:'#' }}">{% trans "Privacy Policy" %}</a>
+                            <a href="{{ terms_url|default:'#' }}">{% trans "Terms of Use" %}</a>
+                        </nav>
+                    </div>
+                    <div class="site-footer-column">
+                        <h2>{% trans "Contact" %}</h2>
+                        <div class="site-footer-socials">
+                            <a href="https://github.com/huyle1101"
+                               target="_blank"
+                               rel="noopener noreferrer"
+                               aria-label="GitHub">
+                                <svg viewBox="0 0 24 24" aria-hidden="true">
+                                    <path d="M12 2C6.48 2 2 6.58 2 12.23c0 4.52 2.87 8.35 6.84 9.71.5.1.68-.22.68-.49 0-.24-.01-1.04-.01-1.89-2.78.62-3.37-1.21-3.37-1.21-.45-1.18-1.11-1.49-1.11-1.49-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.89 1.57 2.34 1.12 2.91.86.09-.67.35-1.12.63-1.38-2.22-.26-4.56-1.14-4.56-5.07 0-1.12.39-2.04 1.03-2.76-.1-.26-.45-1.31.1-2.72 0 0 .84-.28 2.75 1.05A9.3 9.3 0 0 1 12 6.93a9.3 9.3 0 0 1 2.5.35c1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.46.1 2.72.64.72 1.03 1.64 1.03 2.76 0 3.94-2.34 4.8-4.57 5.06.36.32.68.94.68 1.9 0 1.37-.01 2.47-.01 2.81 0 .27.18.59.69.49A10.24 10.24 0 0 0 22 12.23C22 6.58 17.52 2 12 2Z" />
+                                </svg>
+                                <span>GitHub</span>
+                            </a>
+                            <a href="https://www.linkedin.com/in/huy-le-822662335/"
+                               target="_blank"
+                               rel="noopener noreferrer"
+                               aria-label="LinkedIn">
+                                <svg viewBox="0 0 24 24" aria-hidden="true">
+                                    <path d="M6.5 8.3H3.2V21h3.3V8.3ZM4.85 3A1.92 1.92 0 1 0 4.9 6.84 1.92 1.92 0 0 0 4.85 3ZM21 13.72c0-3.83-2.04-5.61-4.76-5.61a4.12 4.12 0 0 0-3.72 2.05V8.3H9.2V21h3.32v-6.28c0-1.65.31-3.25 2.36-3.25 2.02 0 2.04 1.89 2.04 3.36V21H21v-7.28Z" />
+                                </svg>
+                                <span>LinkedIn</span>
+                            </a>
+                            <a href="https://www.facebook.com/tuhuy.1229/"
+                               target="_blank"
+                               rel="noopener noreferrer"
+                               aria-label="Facebook">
+                                <svg viewBox="0 0 24 24" aria-hidden="true">
+                                    <path d="M13.5 21v-8h2.75l.41-3.2H13.5V7.76c0-.93.26-1.56 1.59-1.56h1.7V3.34A22.7 22.7 0 0 0 14.32 3c-2.45 0-4.13 1.5-4.13 4.25V9.8H7.42V13h2.77v8h3.31Z" />
+                                </svg>
+                                <span>Facebook</span>
+                            </a>
+                            <a href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=ltuquanghuy1101@gmail.com&amp;su=Contact%20from%20DataVia"
+                               target="_blank"
+                               rel="noopener noreferrer"
+                               aria-label="ltuquanghuy1101@gmail.com">
+                                <svg viewBox="0 0 24 24" aria-hidden="true">
+                                    <path d="M3.75 5h16.5A1.75 1.75 0 0 1 22 6.75v10.5A1.75 1.75 0 0 1 20.25 19H3.75A1.75 1.75 0 0 1 2 17.25V6.75A1.75 1.75 0 0 1 3.75 5Zm.04 2 8.21 5.64L20.21 7H3.79Zm16.46 10V9.42l-7.69 5.28a1 1 0 0 1-1.12 0L3.75 9.42V17h16.5Z">
+                                    </path>
+                                </svg>
+                                <span>ltuquanghuy1101@gmail.com</span>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+                <div class="jobs-container site-footer-bottom">
+                    <p>© {% now "Y" %} DataVia. {% trans "All rights reserved." %}</p>
+                    <p class="site-footer-credit">{% trans "Built with care by" %} <strong>Lê Tự Quang Huy</strong></p>
+                </div>
+            </footer>
+        {% endblock %}
         {% block scripts %}{% endblock %}
     </body>
 </html>
