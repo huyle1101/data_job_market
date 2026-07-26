@@ -4,7 +4,7 @@ services:
     image: pgvector/pgvector:pg15
     container_name: postgres
     ports:
-      - "5432:5432"
+      - "100.65.229.9:5432:5432"
     environment:
       POSTGRES_DB: ${DB_NAME}
       POSTGRES_USER: ${DB_USER}
