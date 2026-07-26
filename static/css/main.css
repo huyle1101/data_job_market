@@ -22,6 +22,13 @@ body {
     font-family: "Poppins", sans-serif;
 }
 
+.tracker-header h1,
+.jobs-heading h1 {
+    font-family: "Manrope", sans-serif;
+    font-weight: 600;
+    letter-spacing: -0.025em;
+}
+
 button,
 input,
 select,
@@ -574,8 +581,10 @@ textarea {
 .tracker-header h1 {
     margin: 0;
     color: var(--text);
+    font-family: "Manrope", sans-serif;
     font-size: 28px;
     font-weight: 700;
+    letter-spacing: -0.025em;
 }
 
 .tracker-header p {
@@ -1719,10 +1728,11 @@ textarea {
 
 .jobs-heading h1 {
     margin: 0;
+    font-family: "Manrope", sans-serif;
     font-size: 25px;
-    font-weight: 600;
+    font-weight: 700;
     line-height: 1.3;
-    letter-spacing: -0.015em;
+    letter-spacing: -0.025em;
 }
 
 .jobs-heading p {
