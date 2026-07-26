@@ -238,7 +238,7 @@ def answer_question(
             "search_jobs": """
         - State exactly how many jobs were returned.
         - Briefly mention the keyword, city, and seniority filters that were actually used.
-        - Do not repeat the full job list because DataVia displays job cards separately.
+        - Do not repeat the full job list because DataGuida displays job cards separately.
         """,
             "count_jobs": """
         - State the exact job_count from the tool result.
@@ -296,7 +296,7 @@ def answer_question(
     - Use plain text only.
     - Do not use Markdown or HTML.
     - Do not include any URL.
-    - Do not repeat the full job list because DataVia displays job cards below.
+    - Do not repeat the full job list because DataGuida displays job cards below.
     - For job searches, briefly state how many matching jobs were found and summarize the filters.
     Tool-specific requirements:
     {tool_requirements[result.name]}

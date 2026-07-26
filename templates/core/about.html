@@ -1,14 +1,10 @@
 {% extends "base.html" %}
 {% load i18n %}
-
-{% block title %}{% trans "About" %} | DataVia{% endblock %}
-
+{% block title %}{% trans "About" %} | DataGuida{% endblock %}
 {% block meta_description %}
-    {% trans "Learn about DataVia, a platform for exploring Vietnam's Data job market." %}
+    {% trans "Learn about DataGuida, a platform for exploring Vietnam's Data job market." %}
 {% endblock %}
-
 {% block body_class %}about-page{% endblock %}
-
 {% block extra_css %}
     <style>
         .about-main {
@@ -240,30 +236,25 @@
         }
     </style>
 {% endblock %}
-
 {% block content %}
     <main class="about-main">
         <div class="about-container">
             <section class="about-hero">
-                <span class="about-eyebrow">{% trans "About DataVia" %}</span>
+                <span class="about-eyebrow">{% trans "About DataGuida" %}</span>
                 <h1>{% trans "Your companion on the" %} <span>Data journey</span></h1>
                 <p>
                     {% blocktrans trimmed %}
-                        DataVia brings job opportunities, market insights, application tracking,
+                        DataGuida brings job opportunities, market insights, application tracking,
                         and AI-powered guidance together in one place for people exploring
                         Vietnam's Data job market.
                     {% endblocktrans %}
                 </p>
             </section>
-
             <section class="about-section">
                 <div class="about-section-heading">
-                    <h2>{% trans "What DataVia offers" %}</h2>
-                    <p>
-                        {% trans "A focused set of tools designed to make the Data career journey clearer and easier to manage." %}
-                    </p>
+                    <h2>{% trans "What DataGuida offers" %}</h2>
+                    <p>{% trans "A focused set of tools designed to make the Data career journey clearer and easier to manage." %}</p>
                 </div>
-
                 <div class="about-features">
                     <article class="about-feature-card">
                         <span class="about-feature-icon" aria-hidden="true">
@@ -277,7 +268,6 @@
                             {% trans "Explore Data job opportunities collected from multiple recruitment platforms in one searchable place." %}
                         </p>
                     </article>
-
                     <article class="about-feature-card">
                         <span class="about-feature-icon" aria-hidden="true">
                             <svg viewBox="0 0 24 24">
@@ -292,7 +282,6 @@
                             {% trans "Use dashboards to explore hiring demand, salaries, skills, locations, and other Data job market signals." %}
                         </p>
                     </article>
-
                     <article class="about-feature-card">
                         <span class="about-feature-icon" aria-hidden="true">
                             <svg viewBox="0 0 24 24">
@@ -301,11 +290,8 @@
                             </svg>
                         </span>
                         <h3>{% trans "Track applications" %}</h3>
-                        <p>
-                            {% trans "Save jobs, update application stages, and keep personal notes throughout the recruitment process." %}
-                        </p>
+                        <p>{% trans "Save jobs, update application stages, and keep personal notes throughout the recruitment process." %}</p>
                     </article>
-
                     <article class="about-feature-card">
                         <span class="about-feature-icon" aria-hidden="true">
                             <svg viewBox="0 0 24 24">
@@ -316,20 +302,17 @@
                             </svg>
                         </span>
                         <h3>{% trans "Ask J.A.R.V.I.S." %}</h3>
-                        <p>
-                            {% trans "Ask focused questions about available jobs, salary statistics, job counts, and in-demand skills." %}
-                        </p>
+                        <p>{% trans "Ask focused questions about available jobs, salary statistics, job counts, and in-demand skills." %}</p>
                     </article>
                 </div>
             </section>
-
             <section class="about-section about-story">
                 <div>
-                    <h2>{% trans "Why DataVia exists" %}</h2>
+                    <h2>{% trans "Why DataGuida exists" %}</h2>
                     <p>
                         {% blocktrans trimmed %}
                             Information about Data careers is often scattered across job boards,
-                            dashboards, and personal notes. DataVia was created to connect those
+                            dashboards, and personal notes. DataGuida was created to connect those
                             pieces into a single, practical experience focused on Vietnam.
                         {% endblocktrans %}
                     </p>
@@ -340,17 +323,15 @@
                         {% endblocktrans %}
                     </p>
                 </div>
-
                 <aside class="about-author">
                     <span class="about-author-label">{% trans "Built with care by" %}</span>
                     <strong>Lê Tự Quang Huy</strong>
-                    <p>{% trans "Creator and developer of DataVia." %}</p>
+                    <p>{% trans "Creator and developer of DataGuida." %}</p>
                 </aside>
             </section>
-
             <p class="about-disclaimer">
                 {% blocktrans trimmed %}
-                    DataVia provides aggregated information and analytical insights for reference.
+                    DataGuida provides aggregated information and analytical insights for reference.
                     Job details may change on their original platforms, so users should verify
                     important information with the relevant employer or recruitment source.
                 {% endblocktrans %}
