@@ -135,7 +135,9 @@ def load_platform_data(platforms: list, recursive: bool = True) -> tuple[dict, d
 
 
 def filter_relevant_data(df: pd.DataFrame) -> pd.DataFrame:
-    '''filter out processed, data-relevant rows where keyword is not null, only get columns in STG_COLS'''   
+    '''filter out processed, data-relevant rows where keyword is not null, only get columns in STG_COLS''' 
+    if df.empty:
+        return pd.DataFrame(columns=STG_COLS)  
     mask = (df['is_data_relevant'] == True) & (df['is_processed'] == True) & (~df['keyword'].isna())
 
     if df.loc[0, 'platform'] == 'Facebook':
@@ -362,7 +364,7 @@ def load_to_postgres(
         "extracted_at": DateTime(timezone=True),
     }
 
-    pg_host = os.getenv("PG_HOST")
+    pg_host = os.getenv("DB_HOST")
     pg_port = os.getenv("PG_PORT")
     pg_db = os.getenv("DB_NAME")
     pg_user = os.getenv("DB_USER")
