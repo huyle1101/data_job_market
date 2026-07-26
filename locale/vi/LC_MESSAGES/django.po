@@ -1300,6 +1300,7 @@ msgstr "HOẶC"
 msgid "Quick start without login"
 msgstr "Bắt đầu không cần đăng nhập"
 
+
 #: templates/core/jobs.html:58 templates/core/jobs.html:73
 msgid "No experience"
 msgstr "Không yêu cầu kinh nghiệm"
@@ -1353,3 +1354,25 @@ msgstr "Từ 50 triệu/tháng"
 #~ msgid "e.g. distance, weekend work, salary & bonus..."
 #~ msgstr "VD: xa .. km, làm cuối tuần, lương & thưởng,...."
 
+
+msgid "Welcome to"
+msgstr "Chào mừng bạn đến với"
+
+msgid "Job Aggregation"
+msgstr "Tổng hợp việc làm"
+
+msgid "Data/AI jobs from trusted sources, updated daily."
+msgstr "Việc làm Data/AI từ các nguồn uy tín, được cập nhật hằng ngày."
+
+msgid "Personalized Job Tracker"
+msgstr "Theo dõi việc làm cá nhân hóa"
+
+msgid "Track and manage your applications."
+msgstr "Theo dõi và quản lý các đơn ứng tuyển của bạn."
+
+
+msgid "Daily insights into Vietnam's Data job market."
+msgstr "Insights hàng ngày về thị trường việc làm Data tại Việt Nam."
+
+msgid "Your AI assistant."
+msgstr "Trợ lý AI của bạn."
