@@ -8,11 +8,12 @@ from .queries import (
     fetch_cities,
     fetch_job_detail,
     fetch_jobs,
+    fetch_jobs_by_ids,
+    fetch_jobs_last_updated,
     fetch_keywords,
     fetch_next_jobs,
     fetch_platforms,
     fetch_seniority_levels,
-    fetch_jobs_by_ids,
 )
 from django.http import Http404, JsonResponse
 from .models import JobTracker
@@ -97,6 +98,7 @@ def jobs(request):
     seniority_levels = fetch_seniority_levels()
     cities = fetch_cities()
     keywords = fetch_keywords()
+    jobs_last_updated = fetch_jobs_last_updated()
 
     selected_platform = request.GET.get("platform", "").strip()
     selected_sort = request.GET.get("sort", "newest").strip().lower()
@@ -195,6 +197,7 @@ def jobs(request):
             "previous_page": current_page - 1,
             "next_page": current_page + 1,
             "query_string": query_params.urlencode(),
+            "jobs_last_updated": jobs_last_updated,
         },
     )
 

@@ -155,6 +155,16 @@ def fetch_keywords():
         cursor.execute(query)
         return [row[0] for row in cursor.fetchall()]
 
+def fetch_jobs_last_updated():
+    query = """
+        SELECT MAX(inserted_at)
+        FROM main.job;
+    """
+
+    with connection.cursor() as cursor:
+        cursor.execute(query)
+        return cursor.fetchone()[0]
+
 def fetch_jobs(
     limit=30,
     offset=0,

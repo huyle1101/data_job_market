@@ -1513,6 +1513,12 @@ textarea {
     gap: 20px;
 }
 
+.jobs-last-updated {
+    margin-top: 4px;
+    font-size: 13px;
+    opacity: 0.72;
+}
+
 .jobs-sort-controls {
     display: flex;
     align-items: center;
