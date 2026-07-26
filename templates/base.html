@@ -30,7 +30,10 @@
                     </a>
                     <a href="{% url 'dashboard' %}"
                        class="{% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">Dashboard</a>
-                    <a href="#">{% trans "Job Tracker" %}</a>
+                    <a href="{% url 'job_tracker' %}"
+                       class="{% if request.resolver_match.url_name == 'job_tracker' %}active{% endif %}">
+                        {% trans "Job Tracker" %}
+                    </a>
                     <a href="#">J.A.R.V.I.S</a>
                 </nav>
                 <div class="jobs-user">

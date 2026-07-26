@@ -12,8 +12,12 @@ from .queries import (
     fetch_next_jobs,
     fetch_platforms,
     fetch_seniority_levels,
+    fetch_jobs_by_ids,
 )
-from django.http import Http404
+from django.http import Http404, JsonResponse
+from .models import JobTracker
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.shortcuts import get_object_or_404, redirect, render
 
 EXPERIENCE_OPTIONS = [
     ("no_experience", "No experience"),
@@ -147,6 +151,19 @@ def jobs(request):
         offset=offset,
         **filter_args,
     )
+    
+    tracked_job_ids = set()
+
+    if request.user.is_authenticated:
+        tracked_job_ids = set(
+            JobTracker.objects.filter(
+                user=request.user,
+                job_id__in=[job["job_id"] for job in jobs_data],
+            ).values_list("job_id", flat=True)
+        )
+
+    for job in jobs_data:
+        job["is_tracked"] = str(job["job_id"]) in tracked_job_ids
 
     query_params = request.GET.copy()
     query_params.pop("page", None)
@@ -185,6 +202,62 @@ def dashboard(request):
     return render(request, "core/dashboard.html")
 
 
+@login_required(login_url="/")
+def job_tracker(request):
+    trackers = list(JobTracker.objects.filter(user=request.user))
+    jobs = fetch_jobs_by_ids([tracker.job_id for tracker in trackers])
+    jobs_by_id = {str(job["job_id"]): job for job in jobs}
+
+    tracked_jobs = [
+        {
+            "tracker": tracker,
+            "job": jobs_by_id.get(str(tracker.job_id)),
+        }
+        for tracker in trackers
+    ]
+
+    return render(
+        request,
+        "core/job_tracker.html",
+        {"tracked_jobs": tracked_jobs},
+    )
+
+
+@require_POST
+@login_required(login_url="/")
+def update_job_tracker(request, job_id):
+    tracker = get_object_or_404(JobTracker, user=request.user, job_id=job_id)
+    updated_fields = []
+
+    if "status" in request.POST:
+        status = request.POST.get("status", "").strip()
+
+        if status not in JobTracker.Status.values:
+            return JsonResponse({"ok": False, "error": "Invalid status."}, status=400)
+
+        tracker.status = status
+        updated_fields.append("status")
+
+    if "note" in request.POST:
+        tracker.note = request.POST.get("note", "").strip()
+        updated_fields.append("note")
+
+    if not updated_fields:
+        return JsonResponse({"ok": False, "error": "No data provided."}, status=400)
+
+    tracker.save(update_fields=[*updated_fields, "updated_at"])
+
+    if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+        return JsonResponse({
+            "ok": True,
+            "status": tracker.status,
+            "note": tracker.note,
+            "updated_at": tracker.updated_at.isoformat(),
+        })
+
+    return redirect("job_tracker")
+
+
 def job_detail(request, job_id):
     is_guest = (
         not request.user.is_authenticated
@@ -200,6 +273,10 @@ def job_detail(request, job_id):
         raise Http404("Job not found.")
 
     next_jobs = fetch_next_jobs(job_id, limit=4)
+    is_tracked = (
+    request.user.is_authenticated
+    and JobTracker.objects.filter(user=request.user, job_id=job_id).exists()
+)
 
     return render(
         request,
@@ -208,9 +285,37 @@ def job_detail(request, job_id):
             "is_guest": is_guest,
             "job": job,
             "next_jobs": next_jobs,
+            "is_tracked": is_tracked,
         },
     )
    
+   
+@require_POST
+def toggle_job_tracker(request, job_id):
+    if not request.user.is_authenticated:
+        return redirect("home")
+
+    if fetch_job_detail(job_id) is None:
+        raise Http404("Job not found.")
+
+    tracker = JobTracker.objects.filter(user=request.user, job_id=job_id).first()
+
+    if tracker:
+        tracker.delete()
+    else:
+        JobTracker.objects.create(user=request.user, job_id=job_id)
+
+    next_url = request.POST.get("next")
+
+    if next_url and url_has_allowed_host_and_scheme(
+        next_url,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return redirect(next_url)
+
+    return redirect("job_detail", job_id=job_id)
+
     
 @require_POST
 def logout_view(request):

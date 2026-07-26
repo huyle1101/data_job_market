@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-07-25 09:38+0700\n"
+"POT-Creation-Date: 2026-07-25 21:38+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,22 +17,120 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
-#: .\templates\base.html:29
+
+#: .\templates\base.html:29 .\templates\core\job_tracker.html:104
 msgid "Find Jobs"
 msgstr "Tìm việc"
 
-#: .\templates\base.html:32
+#: .\templates\base.html:35 .\templates\core\job_tracker.html:3
+#: .\templates\core\job_tracker.html:10
 msgid "Job Tracker"
 msgstr "Theo dõi việc làm"
 
-#: .\templates\base.html:55
+#: .\templates\base.html:45
 msgid "Log out"
 msgstr "Đăng xuất"
 
-#: .\templates\base.html:58
+#: .\templates\base.html:48
 msgid "Guest"
 msgstr "Khách"
 
-#: .\templates\base.html:61
+#: .\templates\base.html:51
 msgid "Exit guest"
 msgstr "Thoát chế độ khách"
+
+#: .\templates\core\job_tracker.html:12
+#, python-format
+msgid ""
+"\n"
+"        %(tracker_count)s tracked job\n"
+"    "
+msgid_plural ""
+"\n"
+"        %(tracker_count)s tracked jobs\n"
+"    "
+msgstr[0] ""
+"\n"
+"        %(tracker_count)s việc làm đang theo dõi\n"
+"    "
+
+#: .\templates\core\job_tracker.html:38
+msgid "Details"
+msgstr "Chi tiết"
+
+#: .\templates\core\job_tracker.html:51
+#, fuzzy
+#| msgid "Job no longer available"
+msgid "Job no longer available."
+msgstr "Việc làm không còn khả dụng."
+
+#: .\templates\core\job_tracker.html:52
+#, fuzzy
+#| msgid "This job may have been removed from the job database."
+msgid "This job may have been removed."
+msgstr "Việc làm này có thể đã bị xóa."
+
+#: .\templates\core\job_tracker.html:61
+msgid "Status"
+msgstr "Trạng thái"
+
+#: .\templates\core\job_tracker.html:64
+msgid "Saved"
+msgstr "Đã lưu"
+
+#: .\templates\core\job_tracker.html:66
+msgid "Applied"
+msgstr "Đã ứng tuyển"
+
+#: .\templates\core\job_tracker.html:69
+msgid "Interview"
+msgstr "Vòng phỏng vấn"
+
+#: .\templates\core\job_tracker.html:72
+msgid "Offer"
+msgstr "Đã nhận offer"
+
+#: .\templates\core\job_tracker.html:75
+#, fuzzy
+#| msgid "Rejected (keep fighting)"
+msgid "Failed (keep working 💪)"
+msgstr "Trượt (cố lên nha 💪)"
+
+#: .\templates\core\job_tracker.html:80
+msgid "Notes"
+msgstr "Ghi chú"
+
+#: .\templates\core\job_tracker.html:84
+msgid "Distance from home"
+msgstr "Cách nhà bao xa"
+
+#: .\templates\core\job_tracker.html:84
+msgid "Weekend work"
+msgstr "Có làm cuối tuần không"
+
+#: .\templates\core\job_tracker.html:84
+msgid "Salary & bonus"
+msgstr "Lương & thưởng"
+
+#: .\templates\core\job_tracker.html:84
+msgid "Work environment"
+msgstr "Môi trường làm việc"
+
+#: .\templates\core\job_tracker.html:87
+msgid "Save changes"
+msgstr "Lưu thay đổi"
+
+#: .\templates\core\job_tracker.html:95
+msgid "Remove"
+msgstr "Xóa"
+
+#: .\templates\core\job_tracker.html:102
+msgid "No tracked jobs yet"
+msgstr "Bạn chưa theo dõi jobs nào hết"
+
+#: .\templates\core\job_tracker.html:103
+msgid "Save jobs from Find Jobs to start tracking them here."
+msgstr "Nhấn lưu job ở trang Tìm việc trước bạn nhé"
+
+#~ msgid "e.g. distance, weekend work, salary & bonus..."
+#~ msgstr "VD: xa .. km, làm cuối tuần, lương & thưởng,...."

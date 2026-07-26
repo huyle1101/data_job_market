@@ -395,6 +395,66 @@ def fetch_jobs(
 
     return jobs
 
+def fetch_jobs_by_ids(job_ids):
+    if not job_ids:
+        return []
+
+    query = """
+        WITH city_data AS (
+            SELECT
+                bjc.job_id,
+                ARRAY_AGG(
+                    DISTINCT c.city_name::TEXT
+                    ORDER BY c.city_name::TEXT
+                ) AS cities
+            FROM main.bridge_job_city AS bjc
+            JOIN main.city AS c
+                ON bjc.city_id = c.city_id
+            GROUP BY bjc.job_id
+        )
+
+        SELECT
+            j.job_id,
+            j.title,
+            j.job_url,
+            j.employment_type::TEXT AS employment_type,
+            j.seniority_level::TEXT AS seniority_level,
+            j.work_type::TEXT AS work_type,
+            j.min_salary,
+            j.max_salary,
+            j.is_salary_disclosed,
+            j.salary_currency::TEXT AS salary_currency,
+            j.salary_unit_text::TEXT AS salary_unit_text,
+            d.full_date AS posted_date,
+            p.platform_name::TEXT AS platform_name,
+            c.company_name,
+            c.company_logo_url,
+            COALESCE(cd.cities, ARRAY[]::TEXT[]) AS cities
+        FROM main.job AS j
+        JOIN main.date AS d
+            ON j.posted_date_key = d.date_key
+        JOIN main.platform AS p
+            ON j.platform_id = p.platform_id
+        JOIN main.company AS c
+            ON j.company_id = c.company_id
+        LEFT JOIN city_data AS cd
+            ON j.job_id = cd.job_id
+        WHERE j.job_id = ANY(%s);
+    """
+
+    with connection.cursor() as cursor:
+        cursor.execute(query, [job_ids])
+        columns = [column[0] for column in cursor.description]
+        jobs = [dict(zip(columns, row)) for row in cursor.fetchall()]
+
+    for job in jobs:
+        job["salary_display"] = _format_salary(job)
+        job["posted_date_display"] = _format_posted_date(job.get("posted_date"))
+
+    return jobs
+
+
+
 def fetch_job_detail(job_id):
     query = """
         WITH city_data AS (
