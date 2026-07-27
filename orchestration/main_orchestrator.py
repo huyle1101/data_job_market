@@ -237,7 +237,7 @@ def run_finalize_task() -> dict:
 def run_staging_task() -> dict:
     log.info("Starting staging union + load to Postgres")
     try:
-        valid_df = run_uni_processor(recursive=False)
+        valid_df, files_used = run_uni_processor(recursive=False)
         load_to_postgres(valid_df)
         return {"stage": "staging", "status": "success", "rows_loaded": len(valid_df)}
     except Exception as e:
