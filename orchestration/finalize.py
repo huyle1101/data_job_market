@@ -9,6 +9,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from shared import transform_utils as tu
 from shared.log_utils import setup_process_log, setup_orchestration_log
 from shared.taxonomy import TaxonomyStore
+from datetime import date, datetime
+
+
 
 DOWNLOAD_ROOT = Path("f:/data_job_market_repo/kaggle_results")
 RESULT_DATA_DIR = DOWNLOAD_ROOT / "result_data"
@@ -98,26 +101,22 @@ def archive_orchestration_log(log):
 def finalize_one(result_path: Path, skills_store, industries_store):
     """Finalize one platform's extraction result: normalize schema, resolve
     taxonomy, drop unprocessed rows, and write the cleaned df to
-    silver_dir/{platform}/{date}/data_{date}.parquet. Also archives the
-    corresponding Kaggle log, then removes the source result file."""
-    # filenames are {platform}_{date}.parquet, platform names have no underscores
+    silver_dir/{platform}/{date}/data_{date}_{hhmmss}.parquet. Also archives
+    the corresponding Kaggle log, then removes the source result file."""
+    # filenames are {platform}_{date}.parquet or {platform}_{date}_{hhmmss}.parquet
+    # platform names have no underscores
 
-    parts = result_path.stem.split("_")  # .stem get the filename without the extension
+    parts = result_path.stem.split("_")  # .stem gets the filename without the extension
     platform = parts[0]
-    date_str = parts[1] 
+    date_str = parts[1]
+    run_ts = parts[2] if len(parts) > 2 else datetime.now().strftime("%H%M%S")
+
     log = setup_process_log(platform)
-    log.info(f"Finalizing {platform} for {date_str}")
+    log.info(f"Finalizing {platform} for {date_str} (run {run_ts})")
 
     df_new = pd.read_parquet(result_path)
     df_new = tu.normalize_output_schema(df_new)
     df_new = resolve_taxonomy_for_df(df_new, skills_store, industries_store, log)
-
-    # put the result file to silver folder
-    output_dir = silver_dir(platform) / date_str
-    output_dir.mkdir(parents=True, exist_ok=True)
-    output_path = output_dir / result_path.name
-
-    df_new.to_parquet(str(output_path))
 
     not_processed = int((df_new["is_processed"] != True).sum())
     if not_processed > 0:
@@ -125,6 +124,13 @@ def finalize_one(result_path: Path, skills_store, industries_store):
         df_new = df_new[df_new['is_processed'] == True]
     else:
         log.info("All rows processed, no errors")
+
+    # put the result file into silver folder, filename always carries hhmmss
+    output_dir = silver_dir(platform) / date_str
+    output_dir.mkdir(parents=True, exist_ok=True)
+    output_path = output_dir / f"{platform}_{date_str}_{run_ts}.parquet"
+
+    df_new.to_parquet(str(output_path))
 
     archive_kaggle_log(platform, log)
     log.info(f"Saved {len(df_new)} rows to {output_path}.")
