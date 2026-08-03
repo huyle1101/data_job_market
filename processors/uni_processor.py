@@ -414,7 +414,7 @@ def load_to_postgres(
             result = conn.execute(text(f'''
                 INSERT INTO "{schema}"."{table_name}" ({cols})
                 SELECT {cols} FROM "{schema}"."{temp_table}"
-                ON CONFLICT ON CONSTRAINT uq_stg_jobs_platform_job_url DO NOTHING
+                ON CONFLICT ON CONSTRAINT unique_platform_job_url DO NOTHING
             '''))
 
             inserted = result.rowcount
