@@ -164,11 +164,11 @@ def union_platforms(filtered: dict, platforms: list) -> pd.DataFrame:
 
 
 def dedup_stg(stg_df: pd.DataFrame) -> pd.DataFrame:
-    """Dedup on composite key platform + external_id, keep first occurrence."""
+    """Dedup on composite key platform + job_url, keep first occurrence."""
     rows_before_dedup = len(stg_df)
-    stg_df = stg_df.drop_duplicates(subset=['platform', 'external_id'], keep='first').reset_index(drop=True)
+    stg_df = stg_df.drop_duplicates(subset=['platform', 'job_url'], keep='first').reset_index(drop=True)
     log.info(
-        f"Dedup [platform+external_id]: {rows_before_dedup} -> {len(stg_df)} "
+        f"Dedup [platform+job_url]: {rows_before_dedup} -> {len(stg_df)} "
         f"(removed {rows_before_dedup - len(stg_df)})"
     )
     return stg_df
@@ -346,7 +346,7 @@ def load_to_postgres(
     table_name: str = "stg_jobs",
     schema: str = "staging",
 ) -> None:
-    '''Load valid_df to staging table in Postgres, skip rows whose (platform, external_id) already exist'''
+    '''Load valid_df to staging table in Postgres, skip rows whose (platform, job_url) already exist'''
     from sqlalchemy import create_engine, text
     from urllib.parse import quote_plus
     from sqlalchemy import Text, DateTime
@@ -404,17 +404,17 @@ def load_to_postgres(
             
             # delete after testing
             skipped = conn.execute(text(f'''
-                SELECT t."platform", t."external_id"
+                SELECT t."platform", t."job_url"
                 FROM "{schema}"."{temp_table}" t
                 JOIN "{schema}"."{table_name}" m
-                ON m."platform" = t."platform" AND m."external_id" = t."external_id"
+                ON m."platform" = t."platform" AND m."job_url" = t."job_url"
             ''')).fetchall()
             log.info(f"[load_to_postgres] {len(skipped)} rows already exist, will be skipped: {skipped}")
 
             result = conn.execute(text(f'''
                 INSERT INTO "{schema}"."{table_name}" ({cols})
                 SELECT {cols} FROM "{schema}"."{temp_table}"
-                ON CONFLICT ON CONSTRAINT uq_stg_jobs_platform_external_id DO NOTHING
+                ON CONFLICT ON CONSTRAINT uq_stg_jobs_platform_job_url DO NOTHING
             '''))
 
             inserted = result.rowcount
