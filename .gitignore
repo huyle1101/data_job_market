@@ -20,7 +20,6 @@ patch.py
 test_topcv.py
 user_profile/
 vnw_extract.py
-# manual_login.py
 logs/
 state/
 facebook_dom/
