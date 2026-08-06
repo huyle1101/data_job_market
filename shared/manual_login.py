@@ -3,7 +3,7 @@ import asyncio
 import nodriver as uc
 from pathlib import Path
 
-profile_path = str(Path(__file__).resolve().parent.parent / "user_profile" / "facebook")
+profile_path = str(Path(__file__).resolve().parent.parent / "user_profile" / "linkedin")
 
 async def manual_login_setup():
     print(f"Launching browser using profile path: {profile_path}")
@@ -13,7 +13,7 @@ async def manual_login_setup():
         user_data_dir=profile_path
     )
     
-    await browser.get("https://www.facebook.com/")
+    await browser.get("https://www.linkedin.com/")
     
     # Let the user control when to proceed instead of relying on fragile URL checks
     print("\n" + "="*50)
