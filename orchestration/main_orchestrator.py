@@ -312,6 +312,67 @@ def run_dbt_build() -> dict:
     }
 
 
+# Number of seconds Windows waits before shutting down
+SHUTDOWN_DELAY_SECONDS = 60
+
+# Set to False when testing the flow to prevent automatic shutdown
+AUTO_SHUTDOWN = True
+
+
+@task(
+    name="Shutdown computer",
+    retries=0,
+)
+def shutdown_computer() -> dict:
+    """Schedule a Windows shutdown after the main flow finishes."""
+
+    # Allow automatic shutdown to be disabled without removing this task
+    if not AUTO_SHUTDOWN:
+        log.info("Automatic shutdown is disabled")
+
+        return {
+            "stage": "shutdown",
+            "status": "skipped",
+        }
+
+    # /s: shut down the computer
+    # /t: wait for the specified number of seconds
+    # /f: force running applications to close
+    # /c: display a shutdown reason/message
+    command = [
+        "shutdown.exe",
+        "/s",
+        "/t",
+        str(SHUTDOWN_DELAY_SECONDS),
+        "/f",
+        "/c",
+        "Data job market flow completed",
+    ]
+
+    # Schedule the shutdown and capture any error returned by Windows
+    result = subprocess.run(
+        command,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    # Raise an error if Windows fails to schedule the shutdown
+    if result.returncode != 0:
+        raise RuntimeError(
+            f"Failed to schedule shutdown: {result.stderr.strip()}"
+        )
+
+    log.info(
+        f"Computer will shut down in {SHUTDOWN_DELAY_SECONDS} seconds"
+    )
+
+    return {
+        "stage": "shutdown",
+        "status": "scheduled",
+        "delay_seconds": SHUTDOWN_DELAY_SECONDS,
+    }
+
 
 
 @flow(
@@ -501,6 +562,14 @@ def main_orchestrator() -> list[dict]:
         )
 
     log.info(f"dbt build's explicit result: {dbt_results[0]}")
+
+
+    # Schedule computer shutdown only after every stage in the flow has finished
+    shutdown_result = shutdown_computer.submit().result()
+
+    # Record whether shutdown was scheduled or skipped
+    log.info(f"Shutdown's explicit result: {shutdown_result}")
+
 
 if __name__ == "__main__":
     main_orchestrator()
