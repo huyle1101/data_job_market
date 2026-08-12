@@ -584,7 +584,7 @@ def main_orchestrator() -> list[dict]:
     # backup step — only runs if dbt build succeeds
     log.info("Starting backup step")
     backup_results = []
-    if dbt_results["status"] == "success":
+    if dbt_results[0]["status"] == "success":
         backup_result = run_backup_task.submit().result()
         backup_results.append(backup_result)
     else:
