@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from shared.log_utils import setup_orchestration_log
-
+from shared.backup_utils import run_backup_step
 from prefect import flow, task
 from prefect.task_runners import ThreadPoolTaskRunner # decides how tasks should run (consequently, in parrallel, etc.)
 
@@ -311,13 +311,29 @@ def run_dbt_build() -> dict:
         "elapsed_seconds": round(elapsed, 1),
     }
 
+@task(
+    name="Run backup step",
+    retries=2,
+    retry_delay_seconds=30,
+)
+def run_backup_task() -> dict:
+    try:
+        success = run_backup_step()
+        if success:
+            return {"stage": "backup", "status": "success"}
+        else:
+            return {"stage": "backup", "status": "failed"}
+    except Exception as e:
+        log.error(f"Backup step failed. Error: {e}")
+        return {"stage": "backup", "status": "failed", "error": str(e)}
+
+
 
 # Number of seconds Windows waits before shutting down
 SHUTDOWN_DELAY_SECONDS = 60
 
 # Set to False when testing the flow to prevent automatic shutdown
 AUTO_SHUTDOWN = True
-
 
 @task(
     name="Shutdown computer",
@@ -563,6 +579,24 @@ def main_orchestrator() -> list[dict]:
 
     log.info(f"dbt build's explicit result: {dbt_results[0]}")
 
+
+    # backup step — only runs if dbt build succeeds
+    log.info("Starting backup step")
+    backup_results = []
+    if dbt_results["status"] == "success":
+        backup_result = run_backup_task.submit().result()
+        backup_results.append(backup_result)
+    else:
+        log.warning("Skipping backup step: dbt build did not succeed")
+        backup_results.append(
+            {
+                "stage": "backup",
+                "status": "skipped",
+                "reason": "dbt build not successful",
+            }
+        )
+
+    log.info(f"Backup's explicit result: {backup_results[0]}")
 
     # Schedule computer shutdown only after every stage in the flow has finished
     shutdown_result = shutdown_computer.submit().result()
