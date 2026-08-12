@@ -36,11 +36,12 @@ def setup_process_log(source_name: str) -> logging.Logger:
     base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
     date_str = datetime.now().strftime("%Y-%m-%d")
+    time_str = datetime.now().strftime("%Hh%M")
     archive_dir = os.path.join(base_dir, "logs", "process", date_str)
     os.makedirs(archive_dir, exist_ok=True)
 
     # logs/process/2026-06-25/topcv.log
-    log_file = os.path.join(archive_dir, f"{source_name}.log")
+    log_file = os.path.join(archive_dir, f"{source_name}_{time_str}.log")
     
     log = logging.getLogger(source_name)
     log.setLevel(logging.INFO)
@@ -67,11 +68,12 @@ def setup_orchestration_log(source_name='orchestration') -> logging.Logger:
     base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
     date_str = datetime.now().strftime("%Y-%m-%d")
+    time_str = datetime.now().strftime("%Hh%M")
     archive_dir = os.path.join(base_dir, "logs", "orchestration", date_str)
     os.makedirs(archive_dir, exist_ok=True)
 
     # logs/orchestration/2026-06-25/orchestration.log
-    log_file = os.path.join(archive_dir, f"{source_name}.log")
+    log_file = os.path.join(archive_dir, f"{source_name}_{time_str}.log")
     
     log = logging.getLogger(source_name)
     log.setLevel(logging.INFO)
@@ -97,11 +99,12 @@ def setup_testing_log(source_name='testing') -> logging.Logger:
     base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
     date_str = datetime.now().strftime("%Y-%m-%d")
+    time_str = datetime.now().strftime("%Hh%M")
     archive_dir = os.path.join(base_dir, "logs", "testing", date_str)
     os.makedirs(archive_dir, exist_ok=True)
 
     # logs/testing/2026-06-25/testing.log
-    log_file = os.path.join(archive_dir, f"{source_name}.log")
+    log_file = os.path.join(archive_dir, f"{source_name}_{time_str}.log")
     
     log = logging.getLogger(source_name)
     log.setLevel(logging.INFO)
