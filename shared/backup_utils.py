@@ -1,7 +1,7 @@
 import subprocess
 import os
 from dotenv import load_dotenv
-os.load_dotenv()
+load_dotenv()
 import glob
 import logging
 from datetime import datetime
