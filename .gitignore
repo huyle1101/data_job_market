@@ -38,3 +38,4 @@ test_*.py
 dbeaver_queries/
 wts_logs/
 shared/manual_login.py
+backup/
