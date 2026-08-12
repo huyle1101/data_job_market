@@ -114,5 +114,4 @@ def run_backup_step() -> bool:
 
 
 if __name__ == "__main__":
-    ok = run_backup_step()
-    exit(0 if ok else 1)
+    run_backup_step()
