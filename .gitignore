@@ -40,3 +40,4 @@ wts_logs/
 shared/manual_login.py
 backup/
 logs_old/
+staticfiles/
