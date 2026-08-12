@@ -1,156 +1,73 @@
-import os
 import logging
 from datetime import datetime
+from pathlib import Path
 
 
-def setup_crawler_log(source_name: str) -> logging.Logger:
+RUN_ID_FORMAT = "%Y-%m-%d/%H-%M-%S"
 
-    base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-    now = datetime.now()
-    date_str = now.strftime("%Y-%m-%d")
-    time_str = now.strftime("%Hh%M")
+def create_run_id() -> str:
+    return datetime.now().strftime(RUN_ID_FORMAT)
 
-    archive_dir = os.path.join(base_dir, "logs", "crawling", date_str)
-    os.makedirs(archive_dir, exist_ok=True)
 
-    # logs/crawling/2026-06-07/topcv_08h52.log
-    log_file = os.path.join(archive_dir, f"{source_name}_{time_str}.log")
-    
-    log = logging.getLogger(source_name)
+def _resolve_run_id(run_id: str | None) -> str:
+    run_id = run_id or create_run_id()
+    datetime.strptime(run_id, RUN_ID_FORMAT)  # Validate the expected run_id format.
+    return run_id
+
+
+def _get_log_file(task_name: str, source_name: str, run_id: str | None) -> Path:
+    base_dir = Path(__file__).resolve().parent.parent
+    date_str, time_str = _resolve_run_id(run_id).split("/")
+    log_dir = base_dir / "logs" / date_str / time_str / task_name
+    log_dir.mkdir(parents=True, exist_ok=True)
+    return log_dir / f"{source_name}.log"
+
+
+def _setup_logger(logger_name: str, log_file: Path, formatter: logging.Formatter, propagate: bool | None = None) -> logging.Logger:
+    log = logging.getLogger(logger_name)
     log.setLevel(logging.INFO)
-    log.propagate = False
 
-    if not log.handlers:
-        formatter = logging.Formatter("%(asctime)s - %(levelname)s - %(message)s")
-        # 2026-06-07 09:35:14,256 - INFO - Browser started successfully
-        
-        
-        file_handler = logging.FileHandler(log_file, encoding="utf-8")
-        file_handler.setFormatter(formatter)
-        log.addHandler(file_handler)
+    if propagate is not None:
+        log.propagate = propagate
 
-    return log
+    # Replace old file handlers so a new pipeline run never writes to a previous run's file.
+    for handler in log.handlers[:]:
+        if isinstance(handler, logging.FileHandler):
+            handler.close()
+            log.removeHandler(handler)
 
-def setup_process_log(source_name: str) -> logging.Logger:
-    base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-
-    date_str = datetime.now().strftime("%Y-%m-%d")
-    time_str = datetime.now().strftime("%Hh%M")
-    archive_dir = os.path.join(base_dir, "logs", "process", date_str)
-    os.makedirs(archive_dir, exist_ok=True)
-
-    # logs/process/2026-06-25/topcv.log
-    log_file = os.path.join(archive_dir, f"{source_name}_{time_str}.log")
-    
-    log = logging.getLogger(source_name)
-    log.setLevel(logging.INFO)
-    log.propagate = False
-    
-    if not log.handlers:
-        formatter = logging.Formatter(
-            "[%(asctime)s] [%(levelname)s] -> %(message)s", 
-            datefmt="%Y-%m-%d %H:%M:%S"
-        )
-        
-        file_handler = logging.FileHandler(log_file, encoding="utf-8")
-        file_handler.setFormatter(formatter)
-        log.addHandler(file_handler)
-        
-        # stream_handler = logging.StreamHandler()
-        # stream_handler.setFormatter(formatter)
-        # log.addHandler(stream_handler)
-        
+    file_handler = logging.FileHandler(log_file, encoding="utf-8")
+    file_handler.setFormatter(formatter)
+    log.addHandler(file_handler)
     return log
 
 
-def setup_orchestration_log(source_name='orchestration') -> logging.Logger:
-    base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-
-    date_str = datetime.now().strftime("%Y-%m-%d")
-    time_str = datetime.now().strftime("%Hh%M")
-    archive_dir = os.path.join(base_dir, "logs", "orchestration", date_str)
-    os.makedirs(archive_dir, exist_ok=True)
-
-    # logs/orchestration/2026-06-25/orchestration.log
-    log_file = os.path.join(archive_dir, f"{source_name}_{time_str}.log")
-    
-    log = logging.getLogger(source_name)
-    log.setLevel(logging.INFO)
-    
-    if not log.handlers:
-        formatter = logging.Formatter(
-            "[%(asctime)s] [%(levelname)s] -> %(message)s", 
-            datefmt="%Y-%m-%d %H:%M:%S"
-        )
-        
-        file_handler = logging.FileHandler(log_file, encoding="utf-8")
-        file_handler.setFormatter(formatter)
-        log.addHandler(file_handler)
-        
-        # stream_handler = logging.StreamHandler()
-        # stream_handler.setFormatter(formatter)
-        # log.addHandler(stream_handler)
-        
-    return log
+def setup_crawler_log(source_name: str, run_id: str | None = None) -> logging.Logger:
+    log_file = _get_log_file("crawling", source_name, run_id)
+    formatter = logging.Formatter("%(asctime)s - %(levelname)s - %(message)s")
+    return _setup_logger(f"crawling.{source_name}", log_file, formatter, propagate=False)
 
 
-def setup_testing_log(source_name='testing') -> logging.Logger:
-    base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+def setup_process_log(source_name: str, run_id: str | None = None) -> logging.Logger:
+    log_file = _get_log_file("process", source_name, run_id)
+    formatter = logging.Formatter("[%(asctime)s] [%(levelname)s] -> %(message)s", datefmt="%Y-%m-%d %H:%M:%S")
+    return _setup_logger(f"process.{source_name}", log_file, formatter, propagate=False)
 
-    date_str = datetime.now().strftime("%Y-%m-%d")
-    time_str = datetime.now().strftime("%Hh%M")
-    archive_dir = os.path.join(base_dir, "logs", "testing", date_str)
-    os.makedirs(archive_dir, exist_ok=True)
 
-    # logs/testing/2026-06-25/testing.log
-    log_file = os.path.join(archive_dir, f"{source_name}_{time_str}.log")
-    
-    log = logging.getLogger(source_name)
-    log.setLevel(logging.INFO)
-    
-    if not log.handlers:
-        formatter = logging.Formatter(
-            "[%(asctime)s] [%(levelname)s] -> %(message)s", 
-            datefmt="%Y-%m-%d %H:%M:%S"
-        )
-        
-        file_handler = logging.FileHandler(log_file, encoding="utf-8")
-        file_handler.setFormatter(formatter)
-        log.addHandler(file_handler)
-        
-        # stream_handler = logging.StreamHandler()
-        # stream_handler.setFormatter(formatter)
-        # log.addHandler(stream_handler)
-        
-    return log
+def setup_orchestration_log(source_name: str = "orchestration", run_id: str | None = None) -> logging.Logger:
+    log_file = _get_log_file("orchestration", source_name, run_id)
+    formatter = logging.Formatter("[%(asctime)s] [%(levelname)s] -> %(message)s", datefmt="%Y-%m-%d %H:%M:%S")
+    return _setup_logger(f"orchestration.{source_name}", log_file, formatter)
 
-def setup_backup_log(source_name='backup') -> logging.Logger:
-    base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-    date_str = datetime.now().strftime("%Y-%m-%d")
-    time_str = datetime.now().strftime("%Hh%M")
-    archive_dir = os.path.join(base_dir, "logs", "backup", date_str)
-    os.makedirs(archive_dir, exist_ok=True)
+def setup_testing_log(source_name: str = "testing", run_id: str | None = None) -> logging.Logger:
+    log_file = _get_log_file("testing", source_name, run_id)
+    formatter = logging.Formatter("[%(asctime)s] [%(levelname)s] -> %(message)s", datefmt="%Y-%m-%d %H:%M:%S")
+    return _setup_logger(f"testing.{source_name}", log_file, formatter)
 
-    # logs/backup/2026-06-25/backup.log
-    log_file = os.path.join(archive_dir, f"{source_name}_{time_str}.log")
-    
-    log = logging.getLogger(source_name)
-    log.setLevel(logging.INFO)
-    
-    if not log.handlers:
-        formatter = logging.Formatter(
-            "[%(asctime)s] [%(levelname)s] -> %(message)s", 
-            datefmt="%Y-%m-%d %H:%M:%S"
-        )
-        
-        file_handler = logging.FileHandler(log_file, encoding="utf-8")
-        file_handler.setFormatter(formatter)
-        log.addHandler(file_handler)
-        
-        # stream_handler = logging.StreamHandler()
-        # stream_handler.setFormatter(formatter)
-        # log.addHandler(stream_handler)
-        
-    return log
+
+def setup_backup_log(source_name: str = "backup", run_id: str | None = None) -> logging.Logger:
+    log_file = _get_log_file("backup", source_name, run_id)
+    formatter = logging.Formatter("[%(asctime)s] [%(levelname)s] -> %(message)s", datefmt="%Y-%m-%d %H:%M:%S")
+    return _setup_logger(f"backup.{source_name}", log_file, formatter)
