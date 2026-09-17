@@ -464,6 +464,8 @@ async def main():
     await tab.get("https://www.facebook.com/")
     await dismiss_restore_popup(tab)
     # await tab.fullscreen()
+    await human_sleep(5,10)
+    await get_dom(tab)
     await human_sleep(3, 4)
     
     if await login(tab) is False:
