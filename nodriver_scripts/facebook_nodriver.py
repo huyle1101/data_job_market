@@ -451,19 +451,19 @@ async def main():
     # await get_dom(tab)
     await human_sleep(3, 4)
     
-    candidates = await tab.select_all("div[aria-label]")
-    pattern = re.complie(r"Continue*", re.IGNORECASE)
+    el = await tab.find_all("Continue")
+    await el[-1].click()
+    await human_sleep(2,3)
+    # await get_dom(tab)
+    
+    password_box = await tab.select('input[autocomplete="current-password webauthn"]')
+    # print(password_box)
+    await password_box.send_keys(FACEBOOK_PASSWORD)
+    await human_sleep(2,3)
 
-    matches = [
-        el for el in candidates 
-        if el.attrs.get("aria-label") and pattern.search(el.attrs["aria-label"])
-    ]
-    
-    for el in matches:
-        print(el)
-        await el.click()    
-    
-    # continue_button = await tab.find()
+    login_btn = await tab.find_all("Log in")
+    await login_btn[-1].click()
+    await human_sleep(5,6)
     
     if await login(tab) is False:
         log.error("Login failed", exc_info=True)
