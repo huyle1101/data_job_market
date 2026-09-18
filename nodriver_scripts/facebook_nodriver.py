@@ -468,6 +468,20 @@ async def main():
     # await get_dom(tab)
     await human_sleep(3, 4)
     
+    candidates = await tab.select_all("div[aria-label]")
+    pattern = re.complie(r"Continue*", re.IGNORECASE)
+
+    matches = [
+        el for el in candidates 
+        if el.attrs.get("aria-label") and pattern.search(el.attrs["aria-label"])
+    ]
+    
+    for el in matches:
+        print(el)
+        await el.click()    
+    
+    # continue_button = await tab.find()
+    
     if await login(tab) is False:
         log.error("Login failed", exc_info=True)
         return
