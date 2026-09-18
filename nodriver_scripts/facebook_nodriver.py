@@ -47,23 +47,6 @@ async def human_sleep(min_s=1.0, max_s=4.0):
     secs = float(np.clip(np.random.normal(mean, std), min_s, max_s))
     await asyncio.sleep(secs)
 
-# # wait for clouflare verification to pass and do nothing else since nodriver looks like a real human
-# async def wait_for_cloudflare(tab, timeout=30):
-#     content = await tab.get_content()
-#     if "Just a moment" not in content and "Verify you are human" not in content: # skip if there is no cloudflare
-#         return True
-    
-#     log.info("Waiting for Cloudflare to clear...")
-#     for _ in range(timeout):
-#         content = await tab.get_content()
-#         if "Just a moment" not in content and "Verify you are human" not in content:
-#             await human_sleep(60, 120)
-#             log.info("Cloudflare cleared!")
-#             return True
-#         await asyncio.sleep(1)
-
-#     log.warning("Cloudflare challenge timed out.")
-#     return False
 
 async def dismiss_restore_popup(tab):
     try:
