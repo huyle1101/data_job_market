@@ -41,3 +41,6 @@ shared/manual_login.py
 backup/
 logs_old/
 staticfiles/
+
+# Added by ggshield
+.cache_ggshield
