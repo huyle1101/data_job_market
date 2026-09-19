@@ -451,19 +451,19 @@ async def main():
     # await get_dom(tab)
     await human_sleep(3, 4)
     
-    el = await tab.find_all("Continue")
-    await el[-1].click()
-    await human_sleep(2,3)
-    # await get_dom(tab)
+    # el = await tab.find_all("Continue")
+    # await el[-1].click()
+    # await human_sleep(2,3)
+    # # await get_dom(tab)
     
-    password_box = await tab.select('input[autocomplete="current-password webauthn"]')
-    # print(password_box)
-    await password_box.send_keys(FACEBOOK_PASSWORD)
-    await human_sleep(2,3)
+    # password_box = await tab.select('input[autocomplete="current-password webauthn"]')
+    # # print(password_box)
+    # await password_box.send_keys(FACEBOOK_PASSWORD)
+    # await human_sleep(2,3)
 
-    login_btn = await tab.find_all("Log in")
-    await login_btn[-1].click()
-    await human_sleep(5,6)
+    # login_btn = await tab.find_all("Log in")
+    # await login_btn[-1].click()
+    # await human_sleep(5,6)
     
     if await login(tab) is False:
         log.error("Login failed", exc_info=True)
