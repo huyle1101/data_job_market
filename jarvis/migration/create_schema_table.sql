@@ -1,12 +1,9 @@
 CREATE SCHEMA rag;
 
-CREATE TABLE vector_table(
-	id SERIAL PRIMARY KEY,
-	job_id CHAR(35) REFERENCES main.job(job_id) NOT NULL
-	
+CREATE TABLE rag.vector_table(
+	job_id CHAR(35) PRIMARY KEY REFERENCES main.job(job_id) ON DELETE CASCADE ON UPDATE CASCADE,
     job_description text NOT NULL, -- content column used for embeding model and as prompt for LLM to generate answer
-    embedding vector(1536),
-    
+    embedding vector(3072),
     title text,
     company_name varchar(200),
     city_name text,
@@ -19,7 +16,5 @@ CREATE TABLE vector_table(
     is_salary_disclosed boolean,
     min_months_of_experience float,
     posted_date date,
-    
     inserted_at timestamptz DEFAULT now()
-		
-);
+)
