@@ -1,8 +1,11 @@
 CREATE SCHEMA rag;
 
 CREATE TABLE rag.vector_table(
-	job_id CHAR(35) PRIMARY KEY REFERENCES main.job(job_id) ON DELETE CASCADE ON UPDATE CASCADE,
-    job_description text NOT NULL, -- content column used for embeding model and as prompt for LLM to generate answer
+    id SERIAl PRIMARY KEY
+	job_id CHAR(35) NOT NULL REFERENCES main.job(job_id) ON DELETE CASCADE ON UPDATE CASCADE,
+    chunk_index INT NOT NULL,
+
+    job_description_chunk text NOT NULL, -- content column used for embeding model and as prompt for LLM to generate answer
     embedding vector(3072),
     title text,
     company_name varchar(200),
