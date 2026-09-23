@@ -1,0 +1,173 @@
+import os
+import sys
+
+import psycopg2
+import tiktoken
+from dotenv import load_dotenv
+
+load_dotenv()
+
+MAX_TOKENS_PER_CHUNK = 2000
+BATCH_SIZE = 500  # Commit in batches to prevent overly large single transactions
+
+
+def get_connection():
+    try:
+        return psycopg2.connect(
+            host=os.environ["DB_HOST"],
+            port=os.environ.get("PG_PORT", "5432"),
+            dbname=os.environ["DB_NAME"],
+            user=os.environ["DB_USER"],
+            password=os.environ["DB_PASSWORD"],
+        )
+    except KeyError as e:
+        sys.exit(f"Missing environment variable: {e}")
+    except psycopg2.OperationalError as e:
+        sys.exit(f"Could not connect to database: {e}")
+
+
+def chunk_text_by_tokens(text: str, encoding, max_tokens: int = MAX_TOKENS_PER_CHUNK):
+    """Splits text into chunks, each containing at most max_tokens tokens."""
+    if not text:
+        return []
+
+    tokens = encoding.encode(text)
+    if len(tokens) <= max_tokens:
+        return [text]
+
+    chunks = []
+    for start in range(0, len(tokens), max_tokens):
+        chunk_tokens = tokens[start : start + max_tokens]
+        chunks.append(encoding.decode(chunk_tokens))
+    return chunks
+
+
+def fetch_jobs(conn):
+    """Fetches all jobs along with required metadata"""
+    query = """
+        SELECT
+            j.job_id,
+            jd.job_description,
+            j.title,
+            j.job_url,
+            c.company_name,
+            ci.city_name,
+            i.industry_name,
+            j.seniority_level,
+            j.education_level,
+            j.employment_type,
+            j.work_type,
+            (
+                SELECT array_to_string(array_agg(DISTINCT s.skill_name), ', ')
+                FROM main.bridge_job_skill bjs
+                JOIN main.skills s ON s.skill_id = bjs.skill_id
+                WHERE bjs.job_id = j.job_id
+            ) AS skill_names,
+            j.min_salary,
+            j.max_salary,
+            j.salary_currency,
+            j.salary_unit_text,
+            j.is_salary_disclosed,
+            j.min_months_of_experience,
+            j.max_months_of_experience,
+            to_date(j.posted_date_key::text, 'YYYYMMDD') AS posted_date,
+            to_date(j.due_date_key::text, 'YYYYMMDD') AS due_date
+        FROM main.job j
+        JOIN main.job_details jd ON jd.job_id = j.job_id
+        LEFT JOIN main.company c ON c.company_id = j.company_id
+        LEFT JOIN main.bridge_job_city bjc ON bjc.job_id = j.job_id
+        LEFT JOIN main.city ci ON ci.city_id = bjc.city_id
+        LEFT JOIN main.industry i ON i.industry_id = j.industry_id;
+    """
+    with conn.cursor() as cur:
+        cur.execute(query)
+        rows = cur.fetchall()
+        columns = [desc[0] for desc in cur.description]
+    return [dict(zip(columns, row)) for row in rows]
+
+
+INSERT_SQL = """
+    INSERT INTO rag.vector_table (
+        job_id, chunk_index, job_description_chunk,
+        title, job_url, company_name, city_name, industry_name,
+        seniority_level, education_level, employment_type, work_type,
+        skill_names, min_salary, max_salary, salary_currency, salary_unit_text,
+        is_salary_disclosed, min_months_of_experience, max_months_of_experience,
+        posted_date, due_date
+    ) VALUES (
+        %(job_id)s, %(chunk_index)s, %(chunk_content)s,
+        %(title)s, %(job_url)s, %(company_name)s, %(city_name)s, %(industry_name)s,
+        %(seniority_level)s, %(education_level)s, %(employment_type)s, %(work_type)s,
+        %(skill_names)s, %(min_salary)s, %(max_salary)s, %(salary_currency)s, %(salary_unit_text)s,
+        %(is_salary_disclosed)s, %(min_months_of_experience)s, %(max_months_of_experience)s,
+        %(posted_date)s, %(due_date)s
+    )
+    ON CONFLICT (job_id, chunk_index) DO UPDATE SET
+        job_description_chunk = EXCLUDED.job_description_chunk,
+        title = EXCLUDED.title,
+        job_url = EXCLUDED.job_url,
+        company_name = EXCLUDED.company_name,
+        city_name = EXCLUDED.city_name,
+        industry_name = EXCLUDED.industry_name,
+        seniority_level = EXCLUDED.seniority_level,
+        education_level = EXCLUDED.education_level,
+        employment_type = EXCLUDED.employment_type,
+        work_type = EXCLUDED.work_type,
+        skill_names = EXCLUDED.skill_names,
+        min_salary = EXCLUDED.min_salary,
+        max_salary = EXCLUDED.max_salary,
+        salary_currency = EXCLUDED.salary_currency,
+        salary_unit_text = EXCLUDED.salary_unit_text,
+        is_salary_disclosed = EXCLUDED.is_salary_disclosed,
+        min_months_of_experience = EXCLUDED.min_months_of_experience,
+        max_months_of_experience = EXCLUDED.max_months_of_experience,
+        posted_date = EXCLUDED.posted_date,
+        due_date = EXCLUDED.due_date;
+"""
+
+
+def main():
+    encoding = tiktoken.get_encoding("cl100k_base")
+    conn = get_connection()
+
+    try:
+        jobs = fetch_jobs(conn)
+        total_jobs = len(jobs)
+        total_chunks = 0
+        jobs_with_multiple_chunks = 0
+
+        with conn.cursor() as cur:
+            for i, job in enumerate(jobs, start=1):
+                chunks = chunk_text_by_tokens(job["job_description"], encoding)
+                if len(chunks) > 1:
+                    jobs_with_multiple_chunks += 1
+
+                for idx, chunk_content in enumerate(chunks):
+                    params = dict(job)
+                    params["chunk_index"] = idx
+                    params["chunk_content"] = chunk_content
+                    cur.execute(INSERT_SQL, params)
+                    total_chunks += 1
+
+                # Batch commit to prevent keeping a giant transaction open
+                if i % BATCH_SIZE == 0:
+                    conn.commit()
+                    print(f"Processed {i}/{total_jobs} jobs...")
+
+        conn.commit()  # Commit remaining records
+
+        print(f"\nBulk insert completed.")
+        print(f"Total jobs: {total_jobs}")
+        print(f"Total chunks inserted: {total_chunks}")
+        print(f"Jobs split into multiple chunks: {jobs_with_multiple_chunks}")
+
+
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+if __name__ == "__main__":
+    main()
