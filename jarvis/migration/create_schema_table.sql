@@ -28,3 +28,9 @@ CREATE TABLE rag.vector_table (
     inserted_at TIMESTAMPTZ DEFAULT NOW(),
     UNIQUE (job_id, chunk_index)
 );
+
+
+CREATE TABLE IF NOT EXISTS rag.etl_watermark (
+    pipeline_name    TEXT PRIMARY KEY DEFAULT 'data_job_market',
+    last_inserted_at TIMESTAMPTZ NOT NULL
+);
