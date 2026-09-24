@@ -58,7 +58,7 @@ def fetch_jobs(conn):
             j.employment_type,
             j.work_type,
             (
-                SELECT array_to_string(array_agg(DISTINCT s.skill_name), ', ')
+                SELECT array_agg(DISTINCT s.skill_name)
                 FROM main.bridge_job_skill bjs
                 JOIN main.skills s ON s.skill_id = bjs.skill_id
                 WHERE bjs.job_id = j.job_id
