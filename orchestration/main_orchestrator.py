@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import signal
 import subprocess
+import ctypes
 import sys
 import time
 from pathlib import Path
@@ -333,6 +334,9 @@ def run_backup_task() -> dict:
 # Number of seconds Windows waits before shutting down
 SHUTDOWN_DELAY_SECONDS = 60
 
+# Number of seconds to wait for user confirmation before proceeding with shutdown
+CONFIRM_TIMEOUT_SECONDS = 30
+
 # Set to False when testing the flow to prevent automatic shutdown
 AUTO_SHUTDOWN = True
 
@@ -350,6 +354,32 @@ def shutdown_computer() -> dict:
         return {
             "stage": "shutdown",
             "status": "skipped",
+        }
+
+    # Ask the user to confirm shutdown; auto-confirm if no response within the timeout
+    IDNO = 7
+    MB_YESNO = 0x04
+    MB_ICONQUESTION = 0x20
+    MB_TOPMOST = 0x40000
+    MB_SETFOREGROUND = 0x10000
+
+    confirm_result = ctypes.windll.user32.MessageBoxTimeoutW(
+        0,
+        "Data job market flow has completed.\n"
+        f"Your laptop will shut down automatically after {SHUTDOWN_DELAY_SECONDS}s if received no response.\n\n"
+        "Do you want to shutdown the laptop",
+        "Confirm",
+        MB_YESNO | MB_ICONQUESTION | MB_TOPMOST | MB_SETFOREGROUND,
+        0,
+        CONFIRM_TIMEOUT_SECONDS * 1000,
+    )
+
+    if confirm_result == IDNO:
+        log.info("User declined shutdown - cancelling")
+
+        return {
+            "stage": "shutdown",
+            "status": "cancelled_by_user",
         }
 
     # /s: shut down the computer
