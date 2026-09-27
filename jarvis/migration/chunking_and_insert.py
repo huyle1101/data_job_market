@@ -10,6 +10,15 @@ load_dotenv()
 MAX_TOKENS_PER_CHUNK = 2000
 BATCH_SIZE = 500  # Commit in batches to prevent overly large single transactions
 
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
+
+from shared.log_utils import setup_process_log
+
+log = setup_process_log("chunking_insert_embedding")
+
+log.info("Start chunking and insert step")
 
 def get_connection():
     try:
@@ -21,9 +30,14 @@ def get_connection():
             password=os.environ["DB_PASSWORD"],
         )
     except KeyError as e:
-        sys.exit(f"Missing environment variable: {e}")
+        # Raise instead of sys.exit(): SystemExit is not a subclass of
+        # Exception, so a bare `except Exception` in the calling Prefect
+        # task (or anything else wrapping this) would never catch it, and
+        # the whole process/worker would die instead of the task just
+        # failing gracefully.
+        raise RuntimeError(f"Missing environment variable: {e}") from e
     except psycopg2.OperationalError as e:
-        sys.exit(f"Could not connect to database: {e}")
+        raise RuntimeError(f"Could not connect to database: {e}") from e
 
 
 PIPELINE_NAME = "job_vector_chunking"
@@ -82,7 +96,12 @@ def fetch_jobs(conn, since=None, until=None):
             j.title,
             j.job_url,
             c.company_name,
-            ci.city_name,
+            (
+                SELECT array_to_string(array_agg(DISTINCT ci.city_name ORDER BY ci.city_name), ', ')
+                FROM main.bridge_job_city bjc
+                JOIN main.city ci ON ci.city_id = bjc.city_id
+                WHERE bjc.job_id = j.job_id
+            ) AS city_name,
             i.industry_name,
             j.seniority_level,
             j.education_level,
@@ -106,8 +125,6 @@ def fetch_jobs(conn, since=None, until=None):
         FROM main.job j
         JOIN main.job_details jd ON jd.job_id = j.job_id
         LEFT JOIN main.company c ON c.company_id = j.company_id
-        LEFT JOIN main.bridge_job_city bjc ON bjc.job_id = j.job_id
-        LEFT JOIN main.city ci ON ci.city_id = bjc.city_id
         LEFT JOIN main.industry i ON i.industry_id = j.industry_id
         WHERE (%(since)s IS NULL OR j.inserted_at > %(since)s)
           AND (%(until)s IS NULL OR j.inserted_at <= %(until)s);
@@ -174,9 +191,9 @@ def main(incremental: bool = True):
 
         since = get_watermark(conn, PIPELINE_NAME) if incremental else None
         if incremental:
-            print(f"Incremental run. Watermark (last run): {since}")
+            log.info(f"Incremental run. Watermark (last run): {since}")
         else:
-            print("Full run (no watermark filter).")
+            log.info("Full run (no watermark filter).")
 
         jobs = fetch_jobs(conn, since=since, until=run_start_time)
         total_jobs = len(jobs)
@@ -185,15 +202,6 @@ def main(incremental: bool = True):
 
         with conn.cursor() as cur:
             for i, job in enumerate(jobs, start=1):
-                # Remove any existing chunks for this job first. Without this,
-                # if a job's description got shorter (fewer chunks than
-                # before), the old extra chunk_index rows would be left
-                # behind as orphaned/stale rows that ON CONFLICT never touches.
-                cur.execute(
-                    "DELETE FROM rag.vector_table WHERE job_id = %s",
-                    (job["job_id"],),
-                )
-
                 chunks = chunk_text_by_tokens(job["job_description"], encoding)
                 if len(chunks) > 1:
                     jobs_with_multiple_chunks += 1
@@ -205,21 +213,38 @@ def main(incremental: bool = True):
                     cur.execute(INSERT_SQL, params)
                     total_chunks += 1
 
+                # Clean up only the *orphaned* leftover chunk_index rows (e.g.
+                # if the description got shorter and now produces fewer
+                # chunks than before). Rows that match an existing
+                # (job_id, chunk_index) are handled by ON CONFLICT DO UPDATE
+                # above, which deliberately does NOT touch the `embedding`
+                # column -- so previously computed embeddings are preserved
+                # instead of being wiped back to NULL on every re-run.
+                cur.execute(
+                    "DELETE FROM rag.vector_table WHERE job_id = %s AND chunk_index >= %s",
+                    (job["job_id"], len(chunks)),
+                )
+
                 # Batch commit to prevent keeping a giant transaction open
                 if i % BATCH_SIZE == 0:
                     conn.commit()
-                    print(f"Processed {i}/{total_jobs} jobs...")
+                    log.info(f"Processed {i}/{total_jobs} jobs...")
 
         # Only advance the watermark after all rows have committed successfully,
         # so a crash mid-run doesn't cause the next run to skip these jobs.
         set_watermark(conn, PIPELINE_NAME, run_start_time)
         conn.commit()  # Commit remaining records + watermark
 
-        print(f"\nIncremental insert completed.")
-        print(f"Total jobs processed: {total_jobs}")
-        print(f"Total chunks inserted: {total_chunks}")
-        print(f"Jobs split into multiple chunks: {jobs_with_multiple_chunks}")
+        log.info(f"\nIncremental insert completed.")
+        log.info(f"Total jobs processed: {total_jobs}")
+        log.info(f"Total chunks inserted: {total_chunks}")
+        log.info(f"Jobs split into multiple chunks: {jobs_with_multiple_chunks}")
 
+        return {
+            "total_jobs": total_jobs,
+            "total_chunks": total_chunks,
+            "jobs_with_multiple_chunks": jobs_with_multiple_chunks,
+        }
 
     except Exception:
         conn.rollback()
