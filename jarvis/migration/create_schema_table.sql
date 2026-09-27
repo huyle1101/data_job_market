@@ -34,3 +34,6 @@ CREATE TABLE IF NOT EXISTS rag.etl_watermark (
     pipeline_name    TEXT PRIMARY KEY DEFAULT 'data_job_market',
     last_inserted_at TIMESTAMPTZ NOT NULL
 );
+
+ALTER TABLE rag.vector_table 
+ALTER COLUMN embedding TYPE halfvec(3072);
