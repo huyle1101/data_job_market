@@ -37,3 +37,7 @@ CREATE TABLE IF NOT EXISTS rag.etl_watermark (
 
 ALTER TABLE rag.vector_table 
 ALTER COLUMN embedding TYPE halfvec(3072);
+
+CREATE INDEX hnsw_index ON rag.vector_table 
+USING hnsw (embedding halfvec_cosine_ops)
+WITH (m = 16, ef_construction = 64);
