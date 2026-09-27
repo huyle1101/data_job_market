@@ -22,6 +22,8 @@ from kaggle_orchestrator import (
 )
 from finalize import run as run_finalize
 from processors.uni_processor import run as run_uni_processor, load_to_postgres
+from jarvis.migration.chunking_and_insert import main as chunking_and_insert
+from jarvis.migration.backfill_embedding import main as backfill_embeddings
 
 log = setup_orchestration_log()
 
@@ -314,7 +316,7 @@ def run_dbt_build() -> dict:
     }
 
 @task(
-    name="Run backup step",
+    name="Run main schema backup step",
     retries=2,
     retry_delay_seconds=30,
 )
@@ -322,12 +324,47 @@ def run_backup_task() -> dict:
     try:
         success = run_backup_step()
         if success:
-            return {"stage": "backup", "status": "success"}
+            return {"stage": "main schema backup", "status": "success"}
         else:
-            return {"stage": "backup", "status": "failed"}
+            return {"stage": "main schema backup", "status": "failed"}
     except Exception as e:
-        log.error(f"Backup step failed. Error: {e}")
+        log.error(f"Main schema backup step failed. Error: {e}")
         return {"stage": "backup", "status": "failed", "error": str(e)}
+
+
+@task(
+    name="Run chunking and insert",
+    retries=0,
+)
+def run_chunking_and_insert_task() -> dict:
+    log.info("Starting chunking and insert (incremental job -> rag.vector_table)")
+    try:
+        result = chunking_and_insert()
+        log.info(
+            f"Chunking and insert finished. "
+            f"Total jobs: {result['total_jobs']}, "
+            f"total chunks: {result['total_chunks']}, "
+            f"jobs with multiple chunks: {result['jobs_with_multiple_chunks']}"
+        )
+        return {"stage": "chunking_and_insert", "status": "success", **result}
+    except Exception as e:
+        log.error(f"Chunking and insert failed. Error: {e}")
+        return {"stage": "chunking_and_insert", "status": "failed", "error": str(e)}
+ 
+ 
+@task(
+    name="Run backfill embeddings",
+    retries=3,
+)
+def run_backfill_embeddings_task() -> dict:
+    log.info("Starting backfill embeddings (Gemini gemini-embedding-001 -> rag.vector_table)")
+    try:
+        result = backfill_embeddings()
+        log.info(f"Backfill embeddings finished. Total rows embedded: {result['total_embedded']}")
+        return {"stage": "backfill_embeddings", "status": "success", **result}
+    except Exception as e:
+        log.error(f"Backfill embeddings failed. Error: {e}")
+        return {"stage": "backfill_embeddings", "status": "failed", "error": str(e)}
 
 
 
@@ -628,6 +665,40 @@ def main_orchestrator() -> list[dict]:
         )
 
     log.info(f"Backup's explicit result: {backup_results[0]}")
+    
+    
+    log.info("Starting vector pipeline (chunking_and_insert -> backfill_embeddings)")
+ 
+    vector_pipeline_results = []
+    
+    chunking_result = run_chunking_and_insert_task()
+    vector_pipeline_results.append(chunking_result)
+    
+    if chunking_result["status"] == "success":
+        embedding_result = run_backfill_embeddings_task()
+    else:
+        log.error(
+            "Skipping backfill_embeddings because chunking_and_insert failed: "
+            f"{chunking_result.get('error')}"
+        )
+        embedding_result = {
+            "stage": "backfill_embeddings",
+            "status": "skipped",
+            "reason": "chunking_and_insert failed",
+        }
+    vector_pipeline_results.append(embedding_result)
+    
+    vector_success_count = sum(1 for r in vector_pipeline_results if r["status"] == "success")
+    vector_failed_count = sum(1 for r in vector_pipeline_results if r["status"] == "failed")
+    vector_skipped_count = sum(1 for r in vector_pipeline_results if r["status"] == "skipped")
+    
+    log.info(
+        f"Vector pipeline finished"
+        f". Success: {vector_success_count}, Failed: {vector_failed_count}, Skipped: {vector_skipped_count}"
+    )
+    
+    for result in vector_pipeline_results:
+        log.info(f"Vector pipeline result: {result}")
 
     # Schedule computer shutdown only after every stage in the flow has finished
     shutdown_result = shutdown_computer.submit().result()
