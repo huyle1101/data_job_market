@@ -97,7 +97,7 @@ def fetch_jobs(conn, since=None, until=None):
             j.job_url,
             c.company_name,
             (
-                SELECT array_to_string(array_agg(DISTINCT ci.city_name ORDER BY ci.city_name), ', ')
+                SELECT array_agg(DISTINCT ci.city_name ORDER BY ci.city_name)
                 FROM main.bridge_job_city bjc
                 JOIN main.city ci ON ci.city_id = bjc.city_id
                 WHERE bjc.job_id = j.job_id
