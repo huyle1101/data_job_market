@@ -4,7 +4,7 @@ jarvis/schema_context.py
 PURPOSE
 -------
 Tell Gemini what data exists in `rag.vector_table`, so that it can turn a
-free-text question into structured filters.
+free-text question into a filled-in "form" (see `QueryMetadata` in schemas.py).
 
 Example: for "Find remote Data Analyst jobs in HCM", Gemini must know that
 the valid work types are e.g. "Remote" / "Hybrid" / "On-site" and that the
@@ -16,24 +16,27 @@ HOW IT IS USED (data flow)
 --------------------------
     rag.vector_table  --(SELECT DISTINCT ...)-->  get_schema_context()   (cached)
                                                        |
-                       +-------------------------------+---------------------+
-                       |                                                     |
-                 get_enums()                                       render_schema_prompt()
-       lists of allowed values for the                     plain text describing the data,
-       Gemini `response_schema` (hard limit:               pasted into the system instruction
-       Gemini can only pick from the list)                 (soft guidance: explains meaning,
-                                                           e.g. "HCM" -> the real city name)
+             +-----------------------+-----------------+-------------------+
+             |                       |                                     |
+       get_enums()          render_schema_prompt()               get_skill_lookup()
+  allowed values for the    plain text pasted into the      real skill names in the DB,
+  Gemini `response_schema`  system instruction (explains    used by schemas.py AFTER
+  (hard limit: Gemini can   what each field means and how   Gemini answers, to fix the
+  only pick from the list)  to map the user's wording)      spelling of skill names
 
-We use BOTH on purpose: the enum guarantees valid values, the text explains
-what each field means and how to map the user's wording onto it.
+We use the enum AND the text on purpose: the enum guarantees valid values, the
+text explains what each field means.
 
 DESIGN DECISIONS
 ----------------
-* Only columns with a small, clean set of values become filters (city,
-  seniority level, employment type, work type, education level).
-* `industry_name`, `skill_names` and company names are NOT filters. They have
-  too many distinct values, so they go into `semantic_query` and are handled
-  by vector search on `job_description_chunk`.
+* Columns with a small, clean set of values (city, seniority level, employment
+  type, work type, education level) are filters chosen from a fixed list.
+* `job_titles` and `skill_names` are filters too, but they are FREE TEXT taken
+  from the user's question. We do NOT paste the list of skills into the prompt
+  (there are too many). Instead, after Gemini answers, Python checks each skill
+  against the real skill names in the DB (`get_skill_lookup`) ignoring case and
+  spaces, so "powerbi" becomes "Power BI".
+* Industry and company names are NOT filters: they go into `semantic_queries`.
 * Salary is NOT a filter (data is returned exactly as stored, no normalisation).
 * Follows the conventions of core/queries.py: plain Django connection,
   parameterised SQL, no separate psycopg2 connection.
@@ -63,6 +66,13 @@ MAX_INLINE_ENUM = 60
 
 # Truncate abnormally long values (protects the prompt from dirty data).
 MAX_VALUE_LEN = 80
+
+# Maximum number of items per free-text field, mentioned in the prompt.
+# These MUST match MAX_JOB_TITLES / MAX_SKILL_NAMES / MAX_SEMANTIC_QUERIES in
+# schemas.py (schema_context.py does not import schemas.py on purpose).
+MAX_JOB_TITLES_HINT = 3
+MAX_SKILL_NAMES_HINT = 5
+MAX_SEMANTIC_QUERIES_HINT = 3
 
 _TABLE = "rag.vector_table"
 
@@ -103,23 +113,52 @@ def _fetch_values(sql: str) -> list[str]:
     return sorted(values)
 
 
-def _city_column_is_array() -> bool:
-    """Check whether `city_name` is `text[]` (already migrated) or plain `text`.
+def normalize_skill(name: str) -> str:
+    """Comparison key for a skill name: lower-case, without spaces/hyphens/underscores.
 
-    Historically `city_name` was a comma-joined string ("Bac Ninh, Hanoi").
-    It was later migrated to `text[]`. This check lets the code work in both
-    states. NOTE: the migration is done in production, so this fallback is
-    now optional and can be deleted to save one small query per cache refresh.
+    "Power BI", "power bi" and "PowerBI" all become "powerbi".
+    Symbols are kept on purpose, so "C", "C++" and "C#" stay different.
     """
-    sql = """
-        SELECT data_type
-        FROM information_schema.columns
-        WHERE table_schema = %s AND table_name = %s AND column_name = %s
+    return re.sub(r"[\s\-_]+", "", str(name).casefold())
+
+
+def _load_skill_lookup() -> tuple[dict[str, str], list[str]]:
+    """Read every skill name in the DB and build {comparison key -> real name}.
+
+    The value is the EXACT text stored in the `skill_names` array, so it can be
+    used directly in a SQL condition. If two stored spellings collapse to the
+    same key (e.g. "Power BI" and "PowerBI"), the one used by more jobs wins.
+
+    This lookup is never pasted into a prompt, so the values are not cleaned.
+
+    Returns:
+        (lookup, collisions) where `collisions` lists the spellings that
+        collapsed together, for example ["PowerBI | Power BI"]. It is only
+        used for logging / manual checking of dirty data.
+    """
+    sql = f"""
+        SELECT s, COUNT(DISTINCT job_id) AS n_jobs
+        FROM {_TABLE}, UNNEST(skill_names) AS s
+        WHERE s IS NOT NULL
+        GROUP BY s
     """
     with connection.cursor() as cursor:
-        cursor.execute(sql, ["rag", "vector_table", "city_name"])
-        row = cursor.fetchone()
-    return bool(row) and row[0] == "ARRAY"
+        cursor.execute(sql)
+        rows = cursor.fetchall()
+
+    best: dict[str, tuple[str, int]] = {}
+    variants: dict[str, list[str]] = {}
+    for name, n_jobs in rows:
+        if not str(name).strip():
+            continue
+        key = normalize_skill(name)
+        variants.setdefault(key, []).append(name)
+        if key not in best or n_jobs > best[key][1]:
+            best[key] = (name, n_jobs)
+
+    lookup = {key: name for key, (name, _) in best.items()}
+    collisions = sorted(" | ".join(sorted(v)) for v in variants.values() if len(v) > 1)
+    return lookup, collisions
 
 
 def _load_distinct_values() -> dict:
@@ -132,18 +171,14 @@ def _load_distinct_values() -> dict:
           "employment_types": [...],
           "work_types": [...],
           "education_levels": [...],
-          "total_jobs": 12345,          # for logging only
+          "skill_lookup": {"powerbi": "Power BI", ...},   # not for the prompt
+          "skill_collisions": [...],                      # logging only
+          "total_jobs": 5579,                             # logging only
         }
     """
-    if _city_column_is_array():
-        # A job can have several cities (text[]). UNNEST turns each array
-        # element into its own row, so DISTINCT gives every individual city.
-        cities_sql = f"SELECT DISTINCT c FROM {_TABLE}, UNNEST(city_name) AS c"
-    else:
-        # Legacy state: split "A, B, C" into separate rows.
-        cities_sql = (
-            f"SELECT DISTINCT regexp_split_to_table(city_name, ',\\s*') FROM {_TABLE}"
-        )
+    # `city_name` is a text[] (a job can have several cities). UNNEST turns
+    # each array element into its own row, so DISTINCT gives every city.
+    cities_sql = f"SELECT DISTINCT c FROM {_TABLE}, UNNEST(city_name) AS c"
 
     # key in the result dict -> column name in the table
     scalar_columns = {
@@ -161,6 +196,8 @@ def _load_distinct_values() -> dict:
             f"SELECT DISTINCT {column} FROM {_TABLE} WHERE {column} IS NOT NULL"
         )
 
+    data["skill_lookup"], data["skill_collisions"] = _load_skill_lookup()
+
     # Overall size, only useful for logs / sanity checks (not put in the prompt).
     with connection.cursor() as cursor:
         cursor.execute(f"SELECT COUNT(DISTINCT job_id) FROM {_TABLE}")
@@ -168,7 +205,7 @@ def _load_distinct_values() -> dict:
 
     logger.info(
         "schema_context loaded: %s",
-        {k: (len(v) if isinstance(v, list) else v) for k, v in data.items()},
+        {k: (len(v) if isinstance(v, (list, dict)) else v) for k, v in data.items()},
     )
     return data
 
@@ -195,6 +232,15 @@ def get_schema_context(force_refresh: bool = False) -> dict:
     return data
 
 
+def get_skill_lookup() -> dict[str, str]:
+    """Return {normalize_skill(name) -> exact skill name stored in the DB}.
+
+    Used by schemas.parse_query_metadata() to fix the spelling of the skills
+    Gemini wrote, and to detect skills that do not exist in the data.
+    """
+    return get_schema_context().get("skill_lookup", {})
+
+
 # ---------------------------------------------------------------------------
 # Enums for Gemini's response_schema (structured output)
 # ---------------------------------------------------------------------------
@@ -202,8 +248,8 @@ def get_enums() -> dict[str, list[str]]:
     """Return the allowed values for each enum-type filter.
 
     These lists go into Gemini's `response_schema`, which FORCES Gemini to
-    choose only from them (or null). This is the hard guarantee that a filter
-    value really exists in the database.
+    choose only from them. This is the hard guarantee that a filter value
+    really exists in the database.
 
     A column with too many values (more than MAX_INLINE_ENUM) or no values
     returns an empty list; the caller (schemas.py) should then treat that
@@ -222,10 +268,10 @@ def get_enums() -> dict[str, list[str]]:
 # Text pasted into Gemini's system instruction
 # ---------------------------------------------------------------------------
 def _render_list(title: str, values: list[str], note: str = "") -> str:
-    """Render one bullet: the attribute name plus its list of valid values.
+    """Render one bullet: the field name plus its list of valid values.
 
     Example output:
-        - work_type: Hybrid | On-site | Remote
+        - work_types: Hybrid | On-site | Remote
     Returns "" when there are no values (the bullet is skipped entirely).
     """
     if not values:
@@ -236,7 +282,7 @@ def _render_list(title: str, values: list[str], note: str = "") -> str:
 
 
 def render_schema_prompt() -> str:
-    """Build the text that describes the data for Gemini.
+    """Build the text that describes the data and the form for Gemini.
 
     This text is appended to the system instruction of the metadata-extraction
     step. It complements `get_enums()`: the enum limits WHICH values are
@@ -247,20 +293,21 @@ def render_schema_prompt() -> str:
 
     parts = [
         "## QUERYABLE DATA (job postings table)\n",
-        "Each job posting has the attributes below. When filling a filter, use "
-        "ONLY the exact values listed. If the user does not mention the "
-        "attribute, or nothing in the list matches, set it to null. "
-        "Never invent a value.\n\n",
-        "### Attributes filtered by a fixed list of values\n",
+        "Fill in the form using ONLY what the user actually said. Leave a field "
+        "as an empty list (or null for a number) when the user does not mention "
+        "it. Never invent a value.\n\n",
+        "### Fields with a fixed list of values\n",
+        "Use ONLY the exact values listed. If nothing in the list matches, "
+        "leave the field empty.\n",
         _render_list(
-            "city", enums["cities"],
+            "cities", enums["cities"],
             "the user may abbreviate or omit diacritics, e.g. 'HCM', 'Sài Gòn', "
             "'Ha Noi' -> choose the matching value from this list",
         ),
-        _render_list("seniority", enums["seniority_levels"]),
-        _render_list("employment_type", enums["employment_types"]),
-        _render_list("work_type", enums["work_types"]),
-        _render_list("education_level", enums["education_levels"]),
+        _render_list("seniority_levels", enums["seniority_levels"]),
+        _render_list("employment_types", enums["employment_types"]),
+        _render_list("work_types", enums["work_types"]),
+        _render_list("education_levels", enums["education_levels"]),
     ]
 
     parts += [
@@ -270,19 +317,53 @@ def render_schema_prompt() -> str:
         "has (e.g. '2 năm kinh nghiệm' -> 24, 'fresher' -> 0), or null\n",
         "- posted_within_days: only jobs posted in the last N days "
         "(e.g. 'tuần này' -> 7, '3 tháng qua' -> 90), or null\n",
+        "\n### job_titles (free text, matched against the job title)\n",
+        "Fill it only when the user names a clear position, e.g. 'Data Analyst' "
+        "or 'kỹ sư dữ liệu'. Job titles in the data mix Vietnamese and English, "
+        f"so write up to {MAX_JOB_TITLES_HINT} ways the same position may be "
+        "written, in English and Vietnamese, e.g. "
+        "[\"Data Analyst\", \"Phân tích dữ liệu\"]. A job matches if its title "
+        "contains ANY of them.\n",
+        "Leave it empty when the user only describes an area "
+        "('việc liên quan đến dữ liệu') or compares several positions; put "
+        "those into semantic_queries instead.\n",
+        "\n### skill_names (free text, matched against the job's skill list)\n",
+        "Tools, technologies and skills the job must require, in their standard "
+        "name, e.g. 'Power BI', 'PyTorch', 'SQL', 'English'. A job matches only "
+        f"if it has ALL of them (at most {MAX_SKILL_NAMES_HINT}). NEVER put a job "
+        "title, an industry or a company name here.\n",
         "\n### Salary\n",
         "There is NO salary filter. Ignore any salary amount the user mentions "
-        "and do NOT put salary numbers into `semantic_query`.\n",
-        "\n### Industry, company and skills (NO separate filter)\n",
-        "Industry (e.g. 'banking', 'logistics'), company names and skills / "
-        "technologies (Python, React, SQL...) mentioned by the user must all "
-        "go into `semantic_query`. Do NOT create a separate filter for them.\n",
-        "\n### semantic_query\n",
-        "Rewrite the user's need as one short job-description-style phrase, "
-        "keeping skills, role and industry, and removing anything already "
-        "captured by a filter (city, seniority, work type, salary...). "
-        "Example: 'tìm việc remote Data Analyst biết SQL ở HCM' -> "
-        "'Data Analyst with SQL skills'.\n",
+        "and do NOT put salary numbers into `semantic_queries`.\n",
+        "\n### semantic_queries (everything that has no field above)\n",
+        "Anything in the question that has no field above goes here, so that no "
+        "part of the question is lost: industry (banking, logistics...), company "
+        "names, tasks or responsibilities, a work style, and so on.\n",
+        "Rules:\n",
+        "1. Write each item as one short sentence in the style of a job "
+        "description (what the job does), NOT as a bare list of keywords.\n",
+        "2. Keep the user's language and add the English equivalent of technical "
+        "terms when useful (the data mixes both languages).\n",
+        "3. Do NOT repeat what is already captured by another field (city, "
+        "seniority, skills, job title, salary...).\n",
+        "4. Leave it empty when the question is fully covered by the other "
+        "fields (e.g. 'how many remote jobs in Da Nang').\n",
+        f"5. If the user compares several groups (e.g. 'Data Analyst vs Data "
+        f"Engineer'), write ONE sentence per group, at most "
+        f"{MAX_SEMANTIC_QUERIES_HINT}, and leave job_titles empty. All other "
+        "fields are shared by every group.\n",
+        "\nExamples (values in [] are illustrative):\n",
+        "- 'tìm việc Data Analyst biết SQL ở HCM' -> cities=[the HCM value], "
+        "job_titles=['Data Analyst','Phân tích dữ liệu'], skill_names=['SQL'], "
+        "semantic_queries=[]\n",
+        "- 'việc remote ở ngân hàng cần Python' -> work_types=[the Remote value], "
+        "skill_names=['Python'], "
+        "semantic_queries=['Công việc trong lĩnh vực ngân hàng, tài chính']\n",
+        "- 'việc làm dashboard báo cáo cho bộ phận kinh doanh' -> "
+        "semantic_queries=['Xây dựng dashboard và báo cáo cho bộ phận kinh doanh']\n",
+        "- 'so sánh kỹ năng Data Analyst và Data Engineer' -> "
+        "semantic_queries=['Phân tích dữ liệu, xây dựng báo cáo (Data Analyst)', "
+        "'Xây dựng data pipeline, ETL (Data Engineer)']\n",
     ]
     return "".join(p for p in parts if p)
 
@@ -293,15 +374,21 @@ def render_schema_prompt() -> str:
 #   >>> print_debug_summary()
 # ---------------------------------------------------------------------------
 def print_debug_summary() -> None:
-    """Print how many distinct values each column has, then the rendered prompt.
+    """Print the distinct values of each column, the skill count, then the prompt.
 
     Use it to verify that the values look right (no dirty or duplicate
-    variants) before trusting them inside a prompt.
+    variants such as "Hanoi" and "Ha Noi") before trusting them in a prompt.
     """
     ctx = get_schema_context(force_refresh=True)
     for key, values in ctx.items():
-        if isinstance(values, list):
-            print(f"{key}: {len(values)} distinct values")
+        if key == "skill_lookup":
+            print(f"skills: {len(values)} distinct skill names")
+        elif key == "skill_collisions":
+            print(f"skill spellings that collapse together: {len(values)}")
+            for item in values:
+                print(f"    {item}")
+        elif isinstance(values, list):
+            print(f"{key}: {len(values)} distinct values -> {values}")
         else:
             print(f"{key}: {values}")
 
