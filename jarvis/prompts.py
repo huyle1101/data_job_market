@@ -1,3 +1,8 @@
+from pathlib import Path
+
+from .schemas import MAX_JOB_TITLES, MAX_SEMANTIC_QUERIES
+
+
 SYSTEM_INSTRUCTION = """
 You are J.A.R.V.I.S., the AI assistant of DataGuida.
 
@@ -17,3 +22,94 @@ Rules:
 11. Use plain text only. Do not use Markdown, HTML, headings, or bullet symbols.
 12. Never include URLs in the answer. Job links are displayed separately by DataGuida.
 """
+
+
+# ---------------------------------------------------------------------------
+# Prompt files
+# ---------------------------------------------------------------------------
+# The text of each prompt is written in a .md file. These functions read the
+# file and fill in the parts that change at run time:
+#     retrieval_prompt.md  ->  build_retrieval_prompt()   (step 1: Gemini fills in the form)
+#     augmented_prompt.md  ->  build_augmented_prompt()   (step 2: Gemini writes the answer, not written yet)
+#
+# NOTE: everything inside a .md file is sent to Gemini, so do not write notes
+# for humans in those files. Put them here instead.
+
+# The .md files sit in the same folder as this file, so this works no matter
+# which folder the program is started from.
+PROMPT_DIR = Path(__file__).parent
+
+# Extra explanation shown under a column's list of values in retrieval_prompt.md.
+# A column that is not listed here gets no explanation.
+COLUMN_NOTES = {
+    "city_name": (
+        "a job can list several cities. The user may abbreviate or omit "
+        "diacritics, e.g. 'HCM' or 'Sài Gòn' -> choose the matching value from this list"
+    ),
+}
+
+
+def _fill_template(file_name: str, values: dict) -> str:
+    """Read a prompt file and replace every {{name}} with its value.
+
+    Input : file_name - a file in PROMPT_DIR, e.g. "retrieval_prompt.md"
+            values    - dict {placeholder name: text}, e.g. {"max_job_titles": "3"}
+    Output: the finished text.
+
+    Example:
+        text in the file : "write up to {{max_job_titles}} titles"
+        values           : {"max_job_titles": "3"}
+        output           : "write up to 3 titles"
+
+    Raises:
+        ValueError if a {{placeholder}} is left unfilled (for example a typo
+        in the .md file), so a broken prompt is never sent to Gemini.
+    """
+    text = (PROMPT_DIR / file_name).read_text(encoding="utf-8")
+    for name, value in values.items():
+        text = text.replace("{{" + name + "}}", value)
+    if "{{" in text:
+        raise ValueError(file_name + " still has an unfilled {{placeholder}}")
+    return text
+
+
+def build_retrieval_prompt(enums: list) -> str:
+    """Build the system instruction of step 1 (Gemini fills in the form).
+
+    Input : enums - the result of load_enum_values(), a list of
+                    (column, values) pairs, e.g.
+                    [("work_type", ["Hybrid", "On-site", "Remote"]), ...]
+    Output: the text of retrieval_prompt.md with its placeholders filled in.
+
+    Placeholders in retrieval_prompt.md:
+        {{fixed_lists}}          one line per column
+        {{max_job_titles}}       MAX_JOB_TITLES from schemas.py, e.g. 3
+        {{max_semantic_queries}} MAX_SEMANTIC_QUERIES from schemas.py, e.g. 3
+
+    Example of {{fixed_lists}} after filling:
+        - city_name: Da Nang | Hanoi | Ho Chi Minh City
+          (a job can list several cities. The user may abbreviate ...)
+        - work_type: Hybrid | On-site | Remote
+    """
+    # One line per column: "- work_type: Hybrid | On-site | Remote".
+    # A column with no values is skipped (it is not in the JSON schema either).
+    list_lines = []
+    for column, values in enums:
+        if len(values) == 0:
+            continue
+        line = "- " + column + ": " + " | ".join(values)
+        note = COLUMN_NOTES.get(column)
+        if note:
+            line = line + "\n  (" + note + ")"
+        list_lines.append(line)
+
+    # fixed_lists is LAST, so the text it inserts (it comes from the database)
+    # is never searched for the other placeholders.
+    return _fill_template(
+        "retrieval_prompt.md",
+        {
+            "max_job_titles": str(MAX_JOB_TITLES),
+            "max_semantic_queries": str(MAX_SEMANTIC_QUERIES),
+            "fixed_lists": "\n".join(list_lines),
+        },
+    )
