@@ -279,10 +279,11 @@ def build_response_schema(enums: list) -> dict:
     properties["include_expired"] = {
         "type": "boolean",
         "description": (
-            "true only when the user asks for market statistics (salary level, "
-            "number of postings, trends over time), where closed postings still "
-            "count. false when the user wants to find jobs or asks what "
-            "employers require now."
+            "true when the question measures or describes the market as a whole "
+            "(salary level, number of postings, comparisons, trends over time), "
+            "where closed postings still count. false (the default) when it is "
+            "about current opportunities or requirements the user can act on "
+            "now, such as finding jobs or what employers ask for at the moment."
         ),
     }
 
