@@ -99,3 +99,67 @@ def generate_text(
                     raise
 
     raise RuntimeError("Gemini is temporarily unavailable.") from last_error
+
+EMBEDDING_DIMENSIONS = 3072  # must match the halfvec(3072) column in rag.vector_table
+
+
+def embed_texts(
+    texts: list[str],
+    task_type: str = "RETRIEVAL_QUERY",
+    output_dimensionality: int = EMBEDDING_DIMENSIONS,
+    max_key_attempts: int = 5,
+) -> list[list[float]]:
+    """Turn texts into embedding vectors, in ONE call to Gemini.
+
+    Input : texts                 - the texts to embed, e.g. the form's
+                                    semantic_queries
+            task_type             - RETRIEVAL_QUERY for a user's question
+            output_dimensionality - must equal the vector size stored in the
+                                    database (3072)
+    Output: one vector (list of floats) per text, in the same order.
+
+    Example:
+        embed_texts(["Công việc trong lĩnh vực ngân hàng"])
+            -> [[0.012, -0.034, ...]]      # 1 vector with 3072 numbers
+    """
+    texts = [text.strip() for text in texts]
+
+    if not texts or any(not text for text in texts):
+        raise ValueError("Texts to embed cannot be empty.")
+
+    if not settings.GEMINI_API_KEYS:
+        raise RuntimeError("No Gemini API keys are configured.")
+
+    model = getattr(settings, "GEMINI_EMBEDDING_MODEL", "gemini-embedding-001")
+    attempts = min(max_key_attempts, len(settings.GEMINI_API_KEYS))
+    last_error: Exception | None = None
+
+    for _ in range(attempts):
+        try:
+            config = types.EmbedContentConfig(
+                task_type=task_type,
+                output_dimensionality=output_dimensionality,
+            )
+
+            with genai.Client(api_key=_next_key()) as client:
+                response = client.models.embed_content(
+                    model=model,
+                    contents=texts,
+                    config=config,
+                )
+
+            vectors = [list(item.values) for item in response.embeddings]
+
+            if len(vectors) != len(texts):
+                raise RuntimeError("Gemini returned a wrong number of embeddings.")
+
+            return vectors
+
+        except errors.APIError as exc:
+            last_error = exc
+            code = getattr(exc, "code", None)
+
+            if code not in RETRYABLE_CODES:
+                raise
+
+    raise RuntimeError("Gemini embedding is temporarily unavailable.") from last_error
