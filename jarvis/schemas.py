@@ -69,6 +69,14 @@ class QueryMetadata:
            posted_within_days           only jobs posted in the last N days
                                         ("tuần này" -> 7)
 
+    2b. A yes/no flag derived from the question (NOT a database column):
+           include_expired   True  = also count postings whose due date has
+                                     passed (market statistics: salary level,
+                                     number of postings, trends)
+                             False = only postings that are still open
+                                     (finding jobs, skills employers want now)
+                             Default False.
+
     3. Free text:
            job_titles        up to MAX_JOB_TITLES ways to write the position
                              e.g. ["Data Analyst", "Phân tích dữ liệu"]
@@ -96,6 +104,9 @@ class QueryMetadata:
     # 2. numbers
     candidate_experience_months: float | None = None
     posted_within_days: float | None = None
+
+    # 2b. yes/no flag
+    include_expired: bool = False
 
     # 3. free text
     job_titles: list[str] = field(default_factory=list)
@@ -227,6 +238,7 @@ def build_response_schema(enums: list) -> dict:
             "work_type": {"type": "array",
                           "items": {"type": "string", "enum": ["Hybrid", "On-site", "Remote"]}, ...},
             "candidate_experience_months": {"type": "number", "nullable": True, ...},
+            "include_expired": {"type": "boolean", ...},
             "job_titles": {"type": "array", "items": {"type": "string"}, "maxItems": 3, ...},
             "skill_names": {"type": "array", "items": {"type": "string"}, ...},
             "semantic_queries": {"type": "array", "items": {"type": "string"}, "maxItems": 3, ...},
@@ -261,6 +273,17 @@ def build_response_schema(enums: list) -> dict:
         "type": "number",
         "nullable": True,
         "description": "Only jobs posted in the last N days, or null.",
+    }
+
+    # Yes/no flag: should postings that already closed be counted?
+    properties["include_expired"] = {
+        "type": "boolean",
+        "description": (
+            "true only when the user asks for market statistics (salary level, "
+            "number of postings, trends over time), where closed postings still "
+            "count. false when the user wants to find jobs or asks what "
+            "employers require now."
+        ),
     }
 
     # Free text lists.
@@ -315,6 +338,7 @@ def parse_query_metadata(raw: Any, enums: list, skill_lookup: dict) -> QueryMeta
         raw = {
             "work_type": ["Remote", "Moon Base"],
             "candidate_experience_months": 24,
+            "include_expired": True,
             "job_titles": ["Data Analyst", "data analyst", "Phân tích dữ liệu"],
             "skill_names": ["mysql", "K8s"],
             "semantic_queries": ["Công việc trong lĩnh vực ngân hàng"],
@@ -324,6 +348,7 @@ def parse_query_metadata(raw: Any, enums: list, skill_lookup: dict) -> QueryMeta
 
         form.work_type                   -> ["Remote"]   ("Moon Base" is not in the list, dropped)
         form.candidate_experience_months -> 24
+        form.include_expired             -> True
         form.job_titles                  -> ["Data Analyst", "Phân tích dữ liệu"]
         form.skill_names                 -> [["My SQL", "MySQL"]]
         form.unmatched_skills            -> ["K8s"]
@@ -347,6 +372,9 @@ def parse_query_metadata(raw: Any, enums: list, skill_lookup: dict) -> QueryMeta
     # 2. Numbers: 0 or more, otherwise None.
     form.candidate_experience_months = _clean_number(data.get("candidate_experience_months"))
     form.posted_within_days = _clean_number(data.get("posted_within_days"))
+
+    # 2b. Flag: only a real JSON `true` turns it on. "true", 1, None -> False.
+    form.include_expired = data.get("include_expired") is True
 
     # 3. Job titles: clean, at most MAX_JOB_TITLES.
     form.job_titles = _clean_text_list(data.get("job_titles"), MAX_JOB_TITLES)
