@@ -96,7 +96,7 @@ class JarvisRouterTests(SimpleTestCase):
     def test_job_question_runs_full_flow(
         self, mock_fill_form, mock_retrieve, mock_generate
     ):
-        form = SimpleNamespace(needs_market_data=True)
+        form = SimpleNamespace(needs_market_data=True, wants_job_list=True)
         result, sources = self._make_result()
         mock_fill_form.return_value = form
         mock_retrieve.return_value = result
@@ -121,7 +121,9 @@ class JarvisRouterTests(SimpleTestCase):
         self, mock_fill_form, mock_retrieve, mock_generate
     ):
         result, _ = self._make_result()
-        mock_fill_form.return_value = SimpleNamespace(needs_market_data=True)
+        mock_fill_form.return_value = SimpleNamespace(
+            needs_market_data=True, wants_job_list=True
+        )
         mock_retrieve.return_value = result
 
         answer_question("Show Data Engineer jobs in Hanoi")
@@ -134,6 +136,45 @@ class JarvisRouterTests(SimpleTestCase):
         self.assertNotIn("987654321", prompt)
         self.assertNotIn("secret-url", prompt)
         self.assertNotIn("0.8123456", prompt)
+
+    @patch("jarvis.router.generate_text", return_value="Test answer")
+    @patch("jarvis.router.retrieve")
+    @patch("jarvis.router.fill_form")
+    def test_job_list_hidden_when_not_wanted(
+        self, mock_fill_form, mock_retrieve, mock_generate
+    ):
+        result, _ = self._make_result()
+        mock_fill_form.return_value = SimpleNamespace(
+            needs_market_data=True, wants_job_list=False
+        )
+        mock_retrieve.return_value = result
+
+        response = answer_question("Compare Data Analyst and Data Engineer skills")
+
+        # The answer still sees the data, but no job cards are shown.
+        self.assertEqual(response.sources, [])
+        self.assertIn('"job_count": 40', mock_generate.call_args.kwargs["prompt"])
+
+    @patch("jarvis.router.generate_text", return_value="Test answer")
+    @patch("jarvis.router.retrieve")
+    @patch("jarvis.router.fill_form")
+    def test_job_list_is_capped(
+        self, mock_fill_form, mock_retrieve, mock_generate
+    ):
+        from jarvis.router import MAX_SOURCES_SHOWN
+
+        result, _ = self._make_result()
+        many = [{"job_id": i} for i in range(MAX_SOURCES_SHOWN + 5)]
+        result.sources = many
+        mock_fill_form.return_value = SimpleNamespace(
+            needs_market_data=True, wants_job_list=True
+        )
+        mock_retrieve.return_value = result
+
+        response = answer_question("Show Data Engineer jobs in Hanoi")
+
+        self.assertEqual(len(response.sources), MAX_SOURCES_SHOWN)
+        self.assertEqual(response.sources, many[:MAX_SOURCES_SHOWN])
 
     @patch("jarvis.router.generate_text", return_value="Test answer")
     @patch("jarvis.router.retrieve")
