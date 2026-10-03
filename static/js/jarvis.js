@@ -39,6 +39,54 @@
         messages.scrollTop = messages.scrollHeight;
     }
 
+
+
+    // Render the limited Markdown subset the model is allowed to use:
+    // **bold**, "- " bullet lines, blank lines between blocks.
+    // Built with createElement/textContent only (never innerHTML), so model output cannot inject HTML.
+    function renderInline(parent, line) {
+        line.split(/\*\*(.+?)\*\*/g).forEach((part, index) => {
+            if (!part) return;
+            if (index % 2 === 1) {
+                const strong = document.createElement("strong");
+                strong.textContent = part;
+                parent.appendChild(strong);
+            } else {
+                parent.appendChild(document.createTextNode(part));
+            }
+        });
+    }
+
+    function renderRichText(text) {
+        const root = document.createElement("div");
+        root.className = "jarvis-rich";
+        let list = null;
+
+        String(text).split("\n").forEach((rawLine) => {
+            const line = rawLine.trim();
+            if (!line) {
+                list = null;
+                return;
+            }
+            if (line.startsWith("- ")) {
+                if (!list) {
+                    list = document.createElement("ul");
+                    root.appendChild(list);
+                }
+                const item = document.createElement("li");
+                renderInline(item, line.slice(2));
+                list.appendChild(item);
+                return;
+            }
+            list = null;
+            const paragraph = document.createElement("p");
+            renderInline(paragraph, line);
+            root.appendChild(paragraph);
+        });
+
+        return root;
+    }
+
     function appendMessage(role, text, extraClass = "") {
         const message = document.createElement("article");
         const avatar = document.createElement("div");
