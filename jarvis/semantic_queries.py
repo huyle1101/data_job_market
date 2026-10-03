@@ -32,10 +32,7 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-import os
-from dotenv import load_dotenv
-
-RAG_TABLE = os.getenv("RAG_TABLE")
+RAG_TABLE = "rag.vector_table"
 
 # A job is "related" to a semantic query when its best chunk scores at least
 # this much (1 = same meaning, 0 = unrelated). TEMPORARY: tune it with real
@@ -45,6 +42,11 @@ SIMILARITY_THRESHOLD = 0.80
 # Job titles are matched with full text search. Set to False if the database
 # does not have the `unaccent` extension (CREATE EXTENSION unaccent).
 FTS_USE_UNACCENT = True
+
+# Schema-qualified name of the unaccent function. Django's connection searches
+# schema `main` only, while the extension is installed in schema `rag`, so a
+# bare `unaccent(...)` is not found. Change the schema here if it lives elsewhere.
+UNACCENT_FUNCTION = "rag.unaccent"
 
 DEFAULT_JOB_LIMIT = 10
 DEFAULT_SKILL_LIMIT = 10
@@ -101,8 +103,6 @@ def _build_conditions(form: "QueryMetadata", params: _Params) -> list[str]:
         ["t.city_name && %(p0)s::text[]",
          "t.skill_names && %(p1)s::text[]",
          "(t.due_date IS NULL OR t.due_date >= CURRENT_DATE)"]
-    
-    && operator is to find the similar elements between 2 arrays
     """
     conditions: list[str] = []
 
@@ -159,8 +159,8 @@ def _build_conditions(form: "QueryMetadata", params: _Params) -> list[str]:
             placeholder = f"{params.add(title)}::text"
             if FTS_USE_UNACCENT:
                 matches.append(
-                    "to_tsvector('simple', unaccent(t.title)) "
-                    f"@@ plainto_tsquery('simple', unaccent({placeholder}))"
+                    f"to_tsvector('simple', {UNACCENT_FUNCTION}(t.title)) "
+                    f"@@ plainto_tsquery('simple', {UNACCENT_FUNCTION}({placeholder}))"
                 )
             else:
                 matches.append(
@@ -242,7 +242,7 @@ def _run_group(
 
         matched AS (
             -- one row per job: its most similar chunk (above the threshold)
-            SELECT DISTINCT ON (job_id) * -- get the first distinct job_id, * gets all columns of that distinct job_id row
+            SELECT DISTINCT ON (job_id) *
             FROM scored
             {similarity_filter}
             ORDER BY job_id, similarity DESC NULLS LAST
@@ -309,10 +309,10 @@ def _run_group(
         ),
 
         skill_rows AS (
-            -- clean skills
+            -- skills cleaned the same way as core/queries.py
             SELECT
                 m.job_id,
-                REGEXP_REPLACE(BTRIM(s.skill), '\\s+', ' ', 'g') AS skill_name -- flag 'g' means replace all matching position, instead of replacing the first matching position
+                REGEXP_REPLACE(BTRIM(s.skill), '\\s+', ' ', 'g') AS skill_name
             FROM matched AS m
             CROSS JOIN LATERAL UNNEST(m.skill_names) AS s(skill)
             WHERE NULLIF(BTRIM(s.skill), '') IS NOT NULL
@@ -515,6 +515,8 @@ def debug_similarity(
     city: str | None = None,
     include_expired: bool = True,
     limit: int = 20,
+    deep: int = 300,
+    step: int = 25,
 ) -> None:
     """Print the best jobs for ONE semantic query, with their scores.
 
@@ -524,9 +526,11 @@ def debug_similarity(
         debug_similarity("Công việc trong lĩnh vực ngân hàng")
         debug_similarity("Xây dựng data pipeline, ETL", city="Hanoi")
 
-    It prints (1) the top jobs with the threshold switched OFF, so you can see
-    at which score the titles start to go off-topic, and (2) how many jobs each
-    candidate threshold would keep.
+    It prints, with the threshold switched OFF:
+      (1) the top `limit` jobs, one line each, with rank and score;
+      (2) then every `step`-th job down to rank `deep`, to see at which score
+          the results stop matching the question;
+      (3) how many jobs each candidate threshold would keep.
     """
     from .client import embed_texts
     from .schemas import QueryMetadata
@@ -538,12 +542,22 @@ def debug_similarity(
     )
     vectors = embed_texts([text])
 
-    top = run_form_query(form, vectors, job_limit=limit, threshold=0.0)
-    print(f"\nTop {limit} jobs for: {text!r}  (city={city}, include_expired={include_expired})")
-    for job in top["groups"][0]["jobs"]:
-        print(f"  {job['similarity']:.4f}  {job['title']}  |  {job['company_name']}")
+    top = run_form_query(form, vectors, job_limit=max(limit, deep), threshold=0.0)
+    jobs = top["groups"][0]["jobs"]
+
+    print(f"\nQuestion: {text!r}  (city={city}, include_expired={include_expired})")
+    print(f"\nTop {limit} jobs:")
+    for rank, job in enumerate(jobs[:limit], start=1):
+        print(f"  #{rank:<4}{job['similarity']:.4f}  {job['title']}  |  {job['company_name']}")
+
+    print(f"\nThen every {step}th job (to see where the results stop matching):")
+    for rank in range(step, len(jobs) + 1, step):
+        if rank <= limit:
+            continue
+        job = jobs[rank - 1]
+        print(f"  #{rank:<4}{job['similarity']:.4f}  {job['title']}  |  {job['company_name']}")
 
     print("\nJobs kept by each threshold:")
-    for value in (0.70, 0.75, 0.80, 0.85, 0.90):
+    for value in (0.64, 0.66, 0.68, 0.70, 0.72, 0.74, 0.76, 0.78, 0.80):
         count = run_form_query(form, vectors, job_limit=0, threshold=value)["groups"][0]["job_count"]
         print(f"  >= {value:.2f}: {count}")
