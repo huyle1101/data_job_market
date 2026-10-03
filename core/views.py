@@ -22,7 +22,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 import json
 import logging
 logger = logging.getLogger(__name__)
-from jarvis.router import answer_question
+from jarvis.router import MAX_QUESTION_LENGTH, answer_question
 
 EXPERIENCE_OPTIONS = [
     ("no_experience", "No experience"),
@@ -395,7 +395,7 @@ def jarvis_chat(request):
             status=400,
         )
 
-    if len(question) > 500:
+    if len(question) > MAX_QUESTION_LENGTH:
         return JsonResponse(
             {"ok": False, "error": "The question is too long."},
             status=400,
