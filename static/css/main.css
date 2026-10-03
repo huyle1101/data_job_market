@@ -3032,6 +3032,24 @@ html[lang="vi"] .tracker-status-dropdown.status-rejected .tracker-status-trigger
     white-space: pre-wrap;
 }
 
+
+.jarvis-rich p {
+    margin: 0 0 8px;
+}
+
+.jarvis-rich ul {
+    margin: 0 0 8px;
+    padding-left: 20px;
+}
+
+.jarvis-rich li {
+    margin: 0 0 4px;
+}
+
+.jarvis-rich> :last-child {
+    margin-bottom: 0;
+}
+
 .jarvis-message-loading .jarvis-avatar {
     animation: jarvis-avatar-pulse 1s ease-in-out infinite;
 }
@@ -3643,4 +3661,3 @@ html[lang="vi"] .tracker-status-dropdown.status-rejected .tracker-status-trigger
         width: max-content;
     }
 }
-
