@@ -82,6 +82,14 @@ class QueryMetadata:
                             False = the question has nothing to do
                                     with job data at all
 
+    2d. A yes/no flag derived from the question (NOT a database column):
+        wants_job_list     True  = the user wants to find, see or apply to
+                                   specific jobs or companies, so the list
+                                   of matching postings is shown under the
+                                   answer
+                            False = numbers, comparisons, skills, trends or
+                                    advice (default): no list is shown
+
     3. Free text:
            job_titles        up to MAX_JOB_TITLES ways to write the position
                              e.g. ["Data Analyst", "Phân tích dữ liệu"]
@@ -115,6 +123,9 @@ class QueryMetadata:
     
     # 2c. yes/no flag
     needs_market_data: bool = True
+
+    # 2d. yes/no flag
+    wants_job_list: bool = False
 
     # 3. free text
     job_titles: list[str] = field(default_factory=list)
@@ -306,6 +317,16 @@ def build_response_schema(enums: list) -> dict:
         ),
     }
 
+    # Yes/no flag: should the matching job postings be listed under the answer?
+    properties["wants_job_list"] = {
+        "type": "boolean",
+        "description": (
+            "true only when the user wants to find, see or apply to specific "
+            "jobs or companies. false (the default) when the user wants "
+            "numbers, comparisons, skills, trends or advice."
+        ),
+    }
+
     # Free text lists.
     properties["job_titles"] = {
         "type": "array",
@@ -402,6 +423,10 @@ def parse_query_metadata(raw: Any, enums: list, skill_lookup: dict) -> QueryMeta
     # a query we did not need costs little, while skipping one we needed
     # makes Gemini answer about the market without any numbers.
     form.needs_market_data = data.get("needs_market_data") is not False
+
+    # 2d. Flag: the opposite default. Only a real JSON `true` shows the job
+    # list; missing, null or "true" as text keeps it hidden.
+    form.wants_job_list = data.get("wants_job_list") is True
 
     # 3. Job titles: clean, at most MAX_JOB_TITLES.
     form.job_titles = _clean_text_list(data.get("job_titles"), MAX_JOB_TITLES)
