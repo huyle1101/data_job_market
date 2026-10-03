@@ -105,9 +105,12 @@
             avatar.textContent = form.dataset.userLabel;
         }
 
-        paragraph.textContent = text;
-
-        bubble.appendChild(paragraph);
+        if (role === "assistant") {
+            bubble.appendChild(renderRichText(text));
+        } else {
+            paragraph.textContent = text;
+            bubble.appendChild(paragraph);
+        }
         message.append(avatar, bubble);
         messages.appendChild(message);
         scrollToBottom();
