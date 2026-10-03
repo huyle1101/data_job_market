@@ -1,157 +1,123 @@
-from typing import Any, Callable
+import logging
 
-from core.queries import (
-    count_jobs_for_jarvis,
-    get_salary_statistics_for_jarvis,
-    get_top_skills_for_jarvis,
-    search_jobs_for_jarvis,
+from jarvis.client import embed_texts, generate_text
+from jarvis.prompts import build_retrieval_prompt
+from jarvis.schema_context import load_enum_values, load_skill_lookup
+from jarvis.schemas import (
+    QueryMetadata,
+    ToolResult,
+    build_response_schema,
+    parse_query_metadata,
 )
-from jarvis.schemas import ToolResult
+from jarvis.semantic_queries import run_form_query
 
 
-SENIORITY_MAP = {
-    "intern": "Intern",
-    "entry level": "Entry Level",
-    "entry-level": "Entry Level",
-    "junior": "Junior",
-    "mid level": "Mid Level",
-    "mid-level": "Mid Level",
-    "senior": "Senior",
-    "manager": "Manager",
-    "director": "Director",
-}
+logger = logging.getLogger(__name__)
+
+# Output limit for the Gemini call that fills in the form. The JSON of the form
+# is small (a few hundred tokens); the rest is room for "thinking" tokens, which
+# count toward this limit on some Gemini models. If the form comes back empty
+# or broken (ValueError while parsing), raise this number first.
+FORM_MAX_OUTPUT_TOKENS = 1500
 
 
-def _clean_text(value: Any, field_name: str, max_length: int = 100) -> str | None:
-    if value is None:
-        return None
+class RetrievalError(Exception):
+    """A real failure while answering a question (not "no data found").
 
-    if not isinstance(value, str):
-        raise ValueError(f"{field_name} must be a string.")
+    stage = "form"   -> Gemini or the database failed while filling in the form
+    stage = "search" -> the embedding call or the SQL query failed
 
-    value = " ".join(value.split())
+    The router catches this and shows a friendly "please try again later"
+    message. The technical reason is only written to the log.
+    """
 
-    if not value:
-        return None
-
-    if len(value) > max_length:
-        raise ValueError(f"{field_name} is too long.")
-
-    return value
+    def __init__(self, stage: str):
+        super().__init__("Retrieval failed at stage: " + stage)
+        self.stage = stage
 
 
-def _clean_seniority(value: Any) -> str | None:
-    value = _clean_text(value, "seniority", 30)
+def fill_form(question: str) -> QueryMetadata:
+    """Step 1: let Gemini fill in the form (QueryMetadata) for one question.
 
-    if value is None:
-        return None
-
-    seniority = SENIORITY_MAP.get(value.lower())
-
-    if seniority is None:
-        raise ValueError("Unsupported seniority level.")
-
-    return seniority
-
-
-def _clean_limit(value: Any, default: int, maximum: int) -> int:
-    if value is None:
-        return default
-
+    Input : question - the user's question, e.g.
+                       "Luong Data Analyst o Ha Noi co nhieu khong?"
+    Output: a QueryMetadata, e.g. job_titles=["Data Analyst"],
+            city_name=["Ha Noi"], include_expired=True
+    Raises: RetrievalError("form") on any failure (Gemini, database, bad JSON).
+    """
     try:
-        value = int(value)
-    except (TypeError, ValueError) as exc:
-        raise ValueError("limit must be an integer.") from exc
+        enums = load_enum_values()
+        skill_lookup = load_skill_lookup()
 
-    if value < 1:
-        raise ValueError("limit must be greater than zero.")
-
-    return min(value, maximum)
-
-
-def search_jobs_tool(arguments: dict[str, Any]) -> ToolResult:
-    keyword = _clean_text(arguments.get("keyword"), "keyword")
-    city = _clean_text(arguments.get("city"), "city")
-    seniority = _clean_seniority(arguments.get("seniority"))
-    limit = _clean_limit(arguments.get("limit"), default=5, maximum=10)
-
-    filters = {
-        "keyword": keyword,
-        "city": city,
-        "seniority": seniority,
-        "limit": limit,
-    }
-    jobs = search_jobs_for_jarvis(**filters)
-
-    sources = [
-        {
-            "job_id": job["job_id"],
-            "title": job["title"],
-            "company_name": job["company_name"],
-            "cities": job["cities"],
-            "url": job["detail_url"],
-        }
-        for job in jobs
-    ]
-
-    return ToolResult("search_jobs", filters, jobs, sources)
+        raw = generate_text(
+            prompt=question,
+            system_instruction=build_retrieval_prompt(enums),
+            response_schema=build_response_schema(enums),
+            max_output_tokens=FORM_MAX_OUTPUT_TOKENS,
+        )
+        return parse_query_metadata(raw, enums, skill_lookup)
+    except Exception as exc:
+        logger.exception("fill_form failed")
+        raise RetrievalError("form") from exc
 
 
-def count_jobs_tool(arguments: dict[str, Any]) -> ToolResult:
-    filters = {
-        "keyword": _clean_text(arguments.get("keyword"), "keyword"),
-        "city": _clean_text(arguments.get("city"), "city"),
-        "seniority": _clean_seniority(arguments.get("seniority")),
-    }
+def _collect_sources(data: dict) -> list:
+    """Collect the jobs of every group for the job cards, without duplicates.
 
-    return ToolResult(
-        "count_jobs",
-        filters,
-        {"job_count": count_jobs_for_jarvis(**filters)},
-    )
-
-
-def salary_statistics_tool(arguments: dict[str, Any]) -> ToolResult:
-    filters = {
-        "keyword": _clean_text(arguments.get("keyword"), "keyword"),
-        "city": _clean_text(arguments.get("city"), "city"),
-        "seniority": _clean_seniority(arguments.get("seniority")),
-    }
-
-    return ToolResult(
-        "salary_statistics",
-        filters,
-        get_salary_statistics_for_jarvis(**filters),
-    )
-
-
-def top_skills_tool(arguments: dict[str, Any]) -> ToolResult:
-    filters = {
-        "keyword": _clean_text(arguments.get("keyword"), "keyword"),
-        "city": _clean_text(arguments.get("city"), "city"),
-        "seniority": _clean_seniority(arguments.get("seniority")),
-        "limit": _clean_limit(arguments.get("limit"), default=10, maximum=10),
-    }
-
-    return ToolResult(
-        "top_skills",
-        filters,
-        get_top_skills_for_jarvis(**filters),
-    )
+    Input : data - the result of run_form_query()
+    Output: a list of dicts with the same keys the job cards already use:
+            job_id, title, company_name, cities, url
+            (run_form_query calls the last one "detail_url").
+    """
+    sources = []
+    seen = set()
+    for group in data["groups"]:
+        for job in group["jobs"]:
+            if job["job_id"] in seen:
+                continue
+            seen.add(job["job_id"])
+            sources.append(
+                {
+                    "job_id": job["job_id"],
+                    "title": job["title"],
+                    "company_name": job["company_name"],
+                    "cities": job["cities"],
+                    "url": job["detail_url"],
+                }
+            )
+    return sources
 
 
-TOOL_REGISTRY: dict[str, Callable[[dict[str, Any]], ToolResult]] = {
-    "search_jobs": search_jobs_tool,
-    "count_jobs": count_jobs_tool,
-    "salary_statistics": salary_statistics_tool,
-    "top_skills": top_skills_tool,
-}
+def retrieve(form: QueryMetadata) -> ToolResult:
+    """Step 2: run the form on the database.
+
+    Input : form - the QueryMetadata from fill_form()
+    Output: ToolResult(name="retrieve",
+                       filters=the filters that were applied,
+                       data=the dict from run_form_query() (groups, numbers),
+                       sources=jobs for the job cards)
+    Raises: RetrievalError("search") on any failure. If the embedding fails,
+            the whole question fails (we never run the SQL without the vector
+            part, because that would return many more jobs without telling
+            the user).
+    """
+    try:
+        query_vectors = None
+        if form.semantic_queries:
+            query_vectors = embed_texts(form.semantic_queries)
+
+        data = run_form_query(form, query_vectors=query_vectors)
+        return ToolResult(
+            "retrieve",
+            data["filters"],
+            data,
+            _collect_sources(data),
+        )
+    except Exception as exc:
+        logger.exception("retrieve failed")
+        raise RetrievalError("search") from exc
 
 
-def run_tool(name: str, arguments: dict[str, Any] | None = None) -> ToolResult:
-    tool = TOOL_REGISTRY.get(name)
-
-    if tool is None:
-        raise ValueError("Unsupported tool.")
-
-    return tool(arguments or {})
+def retrieve_for_question(question: str) -> ToolResult:
+    """Step 1 + step 2 for one question. Raises RetrievalError."""
+    return retrieve(fill_form(question))
