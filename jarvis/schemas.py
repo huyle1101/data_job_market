@@ -76,6 +76,11 @@ class QueryMetadata:
                              False = only postings that are still open
                                      (finding jobs, skills employers want now)
                              Default False.
+    
+    2c. A yes/no flag derived from the question (NOT a database column):
+        needs_market_data  True  = search the job database (default)
+                            False = the question has nothing to do
+                                    with job data at all
 
     3. Free text:
            job_titles        up to MAX_JOB_TITLES ways to write the position
@@ -107,6 +112,9 @@ class QueryMetadata:
 
     # 2b. yes/no flag
     include_expired: bool = False
+    
+    # 2c. yes/no flag
+    needs_market_data: bool = True
 
     # 3. free text
     job_titles: list[str] = field(default_factory=list)
@@ -286,6 +294,17 @@ def build_response_schema(enums: list) -> dict:
             "now, such as finding jobs or what employers ask for at the moment."
         ),
     }
+    
+    
+    # Yes/no flag: should the job database be searched at all?
+    properties["needs_market_data"] = {
+        "type": "boolean",
+        "description": (
+            "true (default) when the question can be answered, fully or "
+            "partly, with job market data. false only when the question "
+            "has nothing to do with the job data at all."
+        ),
+    }
 
     # Free text lists.
     properties["job_titles"] = {
@@ -376,6 +395,13 @@ def parse_query_metadata(raw: Any, enums: list, skill_lookup: dict) -> QueryMeta
 
     # 2b. Flag: only a real JSON `true` turns it on. "true", 1, None -> False.
     form.include_expired = data.get("include_expired") is True
+    
+    
+    # 2c. Flag: only a real JSON `false` turns the search off. Anything else
+    # (missing, null, "false" as text) keeps the search on, because running
+    # a query we did not need costs little, while skipping one we needed
+    # makes Gemini answer about the market without any numbers.
+    form.needs_market_data = data.get("needs_market_data") is not False
 
     # 3. Job titles: clean, at most MAX_JOB_TITLES.
     form.job_titles = _clean_text_list(data.get("job_titles"), MAX_JOB_TITLES)
