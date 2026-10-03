@@ -124,9 +124,10 @@ def build_retrieval_prompt(enums: list) -> str:
 
 NO_MARKET_DATA_BLOCK = (
     "No job data was retrieved because this question is not about the job market. "
-    "Say this at the start of the answer, then answer only if you can do so "
-    "without job data; otherwise briefly explain what you can help with "
-    "(questions about Data jobs in Vietnam)."
+    "If the user is only greeting or chatting, reply briefly and warmly, then invite them "
+    "to ask about Data jobs, salaries, or skills in Vietnam. "
+    "Otherwise, say at the start that you have no job data for this question, answer only "
+    "if you can do so without job data, and briefly explain what you can help with."
 )
 
 # Fields the writer must not see: ids and URLs are not for the answer,
