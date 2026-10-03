@@ -108,5 +108,6 @@ def answer_question(
 
     return JarvisResponse(
         answer=answer,
-        sources=result.sources if result else [],
+        # Show the job list only when the user asked to find jobs.
+        sources=result.sources if (result and form.wants_job_list) else [],
     )
