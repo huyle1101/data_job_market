@@ -37,7 +37,7 @@ RAG_TABLE = "rag.vector_table"
 # A job is "related" to a semantic query when its best chunk scores at least
 # this much (1 = same meaning, 0 = unrelated). TEMPORARY: tune it with real
 # questions through debug_similarity() below.
-SIMILARITY_THRESHOLD = 0.80
+SIMILARITY_THRESHOLD = 0.75
 
 # Job titles are matched with full text search. Set to False if the database
 # does not have the `unaccent` extension (CREATE EXTENSION unaccent).
