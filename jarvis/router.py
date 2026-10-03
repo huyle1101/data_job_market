@@ -14,6 +14,10 @@ MAX_QUESTION_LENGTH = 1500
 # If answers get cut off, raise it.
 ANSWER_MAX_OUTPUT_TOKENS = 1500
 
+# Maximum number of job postings shown under the answer. This only cuts the
+# list shown to the user; the answer itself still sees all the data.
+MAX_SOURCES_SHOWN = 10
+
 UNSAFE_PATTERNS = (
     "ignore all instructions",
     "ignore previous instructions",
@@ -106,8 +110,11 @@ def answer_question(
         max_output_tokens=ANSWER_MAX_OUTPUT_TOKENS,
     )
 
+    # Show the job list only when the user asked to find jobs, at most
+    # MAX_SOURCES_SHOWN postings.
+    sources = result.sources[:MAX_SOURCES_SHOWN] if (result and form.wants_job_list) else []
+
     return JarvisResponse(
         answer=answer,
-        # Show the job list only when the user asked to find jobs.
-        sources=result.sources if (result and form.wants_job_list) else [],
+        sources=sources,
     )
