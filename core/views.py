@@ -22,6 +22,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 import json
 import logging
 logger = logging.getLogger(__name__)
+from jarvis import rag_log
 from jarvis.router import MAX_QUESTION_LENGTH, answer_question
 
 EXPERIENCE_OPTIONS = [
@@ -401,18 +402,21 @@ def jarvis_chat(request):
             status=400,
         )
 
+    rag_log.begin(question, request.LANGUAGE_CODE, request.user.is_authenticated)
     try:
         result = answer_question(
             question,
             language=request.LANGUAGE_CODE,
         ).to_dict()
     except ValueError as exc:
+        rag_log.finish("rejected", error=rag_log.describe(exc))
         return JsonResponse(
             {"ok": False, "error": str(exc)},
             status=400,
         )
-    except Exception:
+    except Exception as exc:
         logger.exception("J.A.R.V.I.S. request failed.")
+        rag_log.finish("error", error=rag_log.describe(exc))
         return JsonResponse(
             {
                 "ok": False,
@@ -420,6 +424,11 @@ def jarvis_chat(request):
             },
             status=503,
         )
+
+    rag_log.finish(
+        answer=result.get("answer"),
+        sources_shown=len(result.get("sources") or []),
+    )
 
     return JsonResponse({
         "ok": True,
