@@ -42,6 +42,8 @@ backup/
 logs_old/
 staticfiles/
 jarvis/*.md
+rag_logs/
+
 
 # Added by ggshield
 .cache_ggshield
