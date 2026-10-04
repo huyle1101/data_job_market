@@ -17,6 +17,9 @@ from .views import (
     update_job_tracker,
     jarvis,
     jarvis_chat,
+    jarvis_session_delete,
+    jarvis_session_detail,
+    jarvis_sessions,
 )
 
 
@@ -37,4 +40,15 @@ urlpatterns = [
     path("job-tracker/<str:job_id>/update/", update_job_tracker, name="update_job_tracker"),
     path("jarvis/", jarvis, name="jarvis"),
     path("api/jarvis/chat/", jarvis_chat, name="jarvis_chat"),
+    path("api/jarvis/sessions/", jarvis_sessions, name="jarvis_sessions"),
+    path(
+        "api/jarvis/sessions/<int:session_id>/",
+        jarvis_session_detail,
+        name="jarvis_session_detail",
+    ),
+    path(
+        "api/jarvis/sessions/<int:session_id>/delete/",
+        jarvis_session_delete,
+        name="jarvis_session_delete",
+    ),
 ]
