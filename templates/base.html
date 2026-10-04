@@ -423,6 +423,56 @@
                 });
             </script>
         {% endif %}
+        {% with page=request.resolver_match.url_name %}
+        {% if page == 'jobs' or page == 'dashboard' or page == 'job_tracker' %}
+        {% if request.user.is_authenticated or request.session.is_guest %}
+        <div id="jarvisBubble"
+             class="jv-widget"
+             data-signed-in="{% if request.user.is_authenticated %}true{% else %}false{% endif %}"
+             data-chat-url="{% url 'jarvis_chat' %}"
+             data-session-url="{% url 'jarvis_session_detail' 0 %}"
+             data-loading-text="{% trans 'Thinking...' %}"
+             data-error-text="{% trans 'J.A.R.V.I.S. could not process that request.' %}"
+             data-sources-text="{% trans 'Related jobs' %}"
+             data-user-label="{% trans 'You' %}"
+             data-job-link-label="{% trans 'Open job details' %}">
+          <button type="button"
+                  id="jarvisBubbleToggle"
+                  class="jv-fab"
+                  aria-expanded="false"
+                  aria-controls="jarvisBubblePanel"
+                  aria-label="{% trans 'Open J.A.R.V.I.S. chat' %}">
+            <img src="{% static 'images/jarvis-icon-transparent.png' %}" alt="" width="36" height="36">
+          </button>
+          <section id="jarvisBubblePanel" class="jv-panel" role="dialog" aria-label="J.A.R.V.I.S." hidden>
+            <header class="jv-header">
+              <strong>J.A.R.V.I.S.</strong>
+              <div class="jv-header-actions">
+                <button type="button" id="jarvisBubbleNew" class="jv-icon-btn" aria-label="{% trans 'New chat' %}" title="{% trans 'New chat' %}">+</button>
+                <button type="button" id="jarvisBubbleClose" class="jv-icon-btn" aria-label="{% trans 'Close' %}" title="{% trans 'Close' %}">&times;</button>
+              </div>
+            </header>
+            <div id="jarvisBubbleMessages" class="jv-messages" aria-live="polite"></div>
+            <p id="jarvisBubbleHint" class="jv-hint">{% trans "Ask about jobs, salaries, or skills." %}</p>
+            <p class="jv-warning"><span aria-hidden="true">⚠</span> {% trans "J.A.R.V.I.S. can make mistakes." %}</p>
+            <form id="jarvisBubbleForm" class="jv-form">
+              {% csrf_token %}
+              <label class="sr-only" for="jarvisBubbleQuestion">{% trans "Ask J.A.R.V.I.S. a question" %}</label>
+              <textarea id="jarvisBubbleQuestion"
+                        name="question"
+                        rows="1"
+                        maxlength="1500"
+                        placeholder="{% trans 'Ask J.A.R.V.I.S. a question' %}"
+                        required></textarea>
+              <button type="submit" aria-label="{% trans 'Send question' %}">{% trans "Send" %}</button>
+            </form>
+          </section>
+        </div>
+        <script src="{% static 'js/jarvis-core.js' %}" defer></script>
+        <script src="{% static 'js/jarvis-bubble.js' %}" defer></script>
+        {% endif %}
+        {% endif %}
+        {% endwith %}
         {% block scripts %}{% endblock %}
     </body>
 </html>
