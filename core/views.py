@@ -1,5 +1,5 @@
 from django.contrib.auth import authenticate, login, logout
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
 from django.contrib.auth.forms import UserCreationForm
@@ -16,7 +16,8 @@ from .queries import (
     fetch_seniority_levels,
 )
 from django.http import Http404, JsonResponse
-from .models import JobTracker
+from django.db import transaction
+from .models import ChatMessage, ChatSession, JobTracker
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.shortcuts import get_object_or_404, redirect, render
 import json
@@ -402,6 +403,23 @@ def jarvis_chat(request):
             status=400,
         )
 
+    chat_session = None
+    session_id = payload.get("session_id")
+    if request.user.is_authenticated and session_id is not None:
+        if isinstance(session_id, bool) or not isinstance(session_id, int):
+            return JsonResponse(
+                {"ok": False, "error": "Invalid conversation."},
+                status=400,
+            )
+        chat_session = ChatSession.objects.filter(
+            pk=session_id, user=request.user
+        ).first()
+        if chat_session is None:
+            return JsonResponse(
+                {"ok": False, "error": "Conversation not found."},
+                status=404,
+            )
+
     rag_log.begin(question, request.LANGUAGE_CODE, request.user.is_authenticated)
     try:
         result = answer_question(
@@ -430,7 +448,119 @@ def jarvis_chat(request):
         sources_shown=len(result.get("sources") or []),
     )
 
+    response_data = {"ok": True, **result}
+    if request.user.is_authenticated:
+        # Only reached when answer_question returned normally, so requests that
+        # raised (503) are never stored. Guests are never stored.
+        try:
+            response_data["session_id"] = _save_chat_turn(
+                request.user, chat_session, question, result
+            )
+        except Exception:
+            logger.exception("Could not save J.A.R.V.I.S. conversation history.")
+
+    return JsonResponse(response_data)
+
+
+# ---------------------------------------------------------------------------
+# J.A.R.V.I.S. conversation history (signed-in users only)
+# ---------------------------------------------------------------------------
+SESSION_TITLE_LENGTH = 60
+SESSION_LIST_LIMIT = 200  # display cap for the sidebar only; nothing is deleted
+
+
+def _history_auth_error():
+    return JsonResponse(
+        {"ok": False, "error": "Authentication required."},
+        status=403,
+    )
+
+
+def _history_not_found():
+    return JsonResponse(
+        {"ok": False, "error": "Conversation not found."},
+        status=404,
+    )
+
+
+def _save_chat_turn(user, chat_session, question, result):
+    """Store one question/answer pair, creating the session on first use."""
+    with transaction.atomic():
+        if chat_session is None:
+            title = question
+            if len(title) > SESSION_TITLE_LENGTH:
+                title = title[: SESSION_TITLE_LENGTH - 1].rstrip() + "\u2026"
+            chat_session = ChatSession.objects.create(user=user, title=title)
+
+        ChatMessage.objects.create(
+            session=chat_session,
+            role="user",
+            content=question,
+        )
+        ChatMessage.objects.create(
+            session=chat_session,
+            role="assistant",
+            content=result.get("answer") or "",
+            sources=result.get("sources") or [],
+        )
+        chat_session.save(update_fields=["updated_at"])
+
+    return chat_session.id
+
+
+@require_GET
+def jarvis_sessions(request):
+    if not request.user.is_authenticated:
+        return _history_auth_error()
+
+    sessions = ChatSession.objects.filter(user=request.user)[:SESSION_LIST_LIMIT]
     return JsonResponse({
         "ok": True,
-        **result,
+        "sessions": [
+            {
+                "id": item.id,
+                "title": item.title,
+                "updated_at": item.updated_at.isoformat(),
+            }
+            for item in sessions
+        ],
     })
+
+
+@require_GET
+def jarvis_session_detail(request, session_id):
+    if not request.user.is_authenticated:
+        return _history_auth_error()
+
+    chat_session = ChatSession.objects.filter(
+        pk=session_id, user=request.user
+    ).first()
+    if chat_session is None:
+        return _history_not_found()
+
+    return JsonResponse({
+        "ok": True,
+        "session": {"id": chat_session.id, "title": chat_session.title},
+        "messages": [
+            {
+                "role": item.role,
+                "content": item.content,
+                "sources": item.sources,
+            }
+            for item in chat_session.messages.all()
+        ],
+    })
+
+
+@require_POST
+def jarvis_session_delete(request, session_id):
+    if not request.user.is_authenticated:
+        return _history_auth_error()
+
+    deleted, _ = ChatSession.objects.filter(
+        pk=session_id, user=request.user
+    ).delete()
+    if not deleted:
+        return _history_not_found()
+
+    return JsonResponse({"ok": True})
