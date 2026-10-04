@@ -281,8 +281,8 @@ msgid "How many Junior Data Engineer jobs are in Hanoi?"
 msgstr "Có bao nhiêu job Junior Data Engineer tại Hà Nội?"
 
 #: .\templates\core\jarvis.html:21 .\templates\core\jarvis.html:75
-msgid "J.A.R.V.I.S. is in Beta and may provide inaccurate results."
-msgstr "J.A.R.V.I.S. đang trong giai đoạn Beta và có thể đưa ra kết quả chưa chính xác."
+msgid "J.A.R.V.I.S. can make mistakes."
+msgstr "J.A.R.V.I.S. có thể mắc sai sót."
 
 #: .\templates\core\jarvis.html:24
 msgid "Suggested questions"
