@@ -452,3 +452,189 @@ class GeminiClientTests(SimpleTestCase):
             called_models,
             ["model-main", "model-fallback"],
         )
+
+
+# ---------------------------------------------------------------------------
+# J.A.R.V.I.S. conversation history
+# ---------------------------------------------------------------------------
+import json
+
+from django.contrib.auth import get_user_model
+
+from core.models import ChatMessage, ChatSession
+
+
+class JarvisHistoryTests(TestCase):
+    ANSWER = "Có 40 công việc."
+
+    def setUp(self):
+        User = get_user_model()
+        self.alice = User.objects.create_user("alice", password="pw")
+        self.bob = User.objects.create_user("bob", password="pw")
+
+    def _ask(self, question="Có bao nhiêu job Data Engineer?", session_id=None):
+        body = {"question": question}
+        if session_id is not None:
+            body["session_id"] = session_id
+        with patch("core.views.answer_question") as mock_answer:
+            mock_answer.return_value = JarvisResponse(
+                answer=self.ANSWER,
+                sources=[],
+            )
+            return self.client.post(
+                reverse("jarvis_chat"),
+                data=json.dumps(body),
+                content_type="application/json",
+            )
+
+    def _make_session(self, user, title="Câu hỏi"):
+        session = ChatSession.objects.create(user=user, title=title)
+        ChatMessage.objects.create(session=session, role="user", content="Q")
+        ChatMessage.objects.create(session=session, role="assistant", content="A")
+        return session
+
+    def test_signed_in_user_turn_is_saved(self):
+        self.client.force_login(self.alice)
+
+        response = self._ask("Lương Data Analyst ở Đà Nẵng?")
+
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        session = ChatSession.objects.get(pk=data["session_id"])
+        self.assertEqual(session.user, self.alice)
+        self.assertEqual(session.title, "Lương Data Analyst ở Đà Nẵng?")
+        self.assertEqual(
+            list(session.messages.values_list("role", "content")),
+            [("user", "Lương Data Analyst ở Đà Nẵng?"), ("assistant", self.ANSWER)],
+        )
+
+    def test_long_question_title_is_shortened(self):
+        self.client.force_login(self.alice)
+
+        data = self._ask("a" * 100).json()
+
+        title = ChatSession.objects.get(pk=data["session_id"]).title
+        self.assertEqual(len(title), 60)
+        self.assertTrue(title.endswith("\u2026"))
+
+    def test_follow_up_is_added_to_same_session(self):
+        self.client.force_login(self.alice)
+        first = self._ask().json()
+
+        second = self._ask("Còn ở Hà Nội?", session_id=first["session_id"]).json()
+
+        self.assertEqual(second["session_id"], first["session_id"])
+        self.assertEqual(ChatSession.objects.count(), 1)
+        self.assertEqual(ChatMessage.objects.count(), 4)
+
+    def test_guest_is_never_saved(self):
+        session = self.client.session
+        session["is_guest"] = True
+        session.save()
+
+        response = self._ask()
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("session_id", response.json())
+        self.assertEqual(ChatSession.objects.count(), 0)
+        self.assertEqual(ChatMessage.objects.count(), 0)
+
+    def test_failed_request_is_not_saved(self):
+        self.client.force_login(self.alice)
+
+        with patch("core.views.answer_question", side_effect=RuntimeError("boom")):
+            response = self.client.post(
+                reverse("jarvis_chat"),
+                data=json.dumps({"question": "Hi"}),
+                content_type="application/json",
+            )
+
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(ChatSession.objects.count(), 0)
+
+    def test_cannot_write_into_another_users_session(self):
+        bobs = self._make_session(self.bob)
+        self.client.force_login(self.alice)
+
+        response = self._ask(session_id=bobs.id)
+
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(bobs.messages.count(), 2)
+
+    def test_invalid_session_id_is_rejected(self):
+        self.client.force_login(self.alice)
+
+        response = self._ask(session_id="abc")
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(ChatSession.objects.count(), 0)
+
+    def test_list_shows_only_own_sessions_newest_first(self):
+        older = self._make_session(self.alice, "Cũ")
+        newer = self._make_session(self.alice, "Mới")
+        self._make_session(self.bob, "Của Bob")
+        self.client.force_login(self.alice)
+
+        response = self.client.get(reverse("jarvis_sessions"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            [item["id"] for item in response.json()["sessions"]],
+            [newer.id, older.id],
+        )
+
+    def test_detail_returns_messages_in_order(self):
+        session = self._make_session(self.alice)
+        self.client.force_login(self.alice)
+
+        response = self.client.get(reverse("jarvis_session_detail", args=[session.id]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            [item["role"] for item in response.json()["messages"]],
+            ["user", "assistant"],
+        )
+
+    def test_detail_of_another_user_is_404(self):
+        bobs = self._make_session(self.bob)
+        self.client.force_login(self.alice)
+
+        response = self.client.get(reverse("jarvis_session_detail", args=[bobs.id]))
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_history_requires_login(self):
+        session = self._make_session(self.alice)
+
+        self.assertEqual(self.client.get(reverse("jarvis_sessions")).status_code, 403)
+        self.assertEqual(
+            self.client.get(
+                reverse("jarvis_session_detail", args=[session.id])
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post(
+                reverse("jarvis_session_delete", args=[session.id])
+            ).status_code,
+            403,
+        )
+
+    def test_delete_removes_own_session_and_messages(self):
+        session = self._make_session(self.alice)
+        self.client.force_login(self.alice)
+
+        response = self.client.post(reverse("jarvis_session_delete", args=[session.id]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(ChatSession.objects.filter(pk=session.id).exists())
+        self.assertEqual(ChatMessage.objects.count(), 0)
+
+    def test_cannot_delete_another_users_session(self):
+        bobs = self._make_session(self.bob)
+        self.client.force_login(self.alice)
+
+        response = self.client.post(reverse("jarvis_session_delete", args=[bobs.id]))
+
+        self.assertEqual(response.status_code, 404)
+        self.assertTrue(ChatSession.objects.filter(pk=bobs.id).exists())
