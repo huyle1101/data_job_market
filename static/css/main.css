@@ -3949,211 +3949,583 @@ html[lang="vi"] .tracker-status-dropdown.status-rejected .tracker-status-trigger
 }
 
 /* --- Floating bubble (Find Jobs, Dashboard, Job Tracker) --- */
+/* Flat widget: white panel, hairline border, same dark-red J.A.R.V.I.S. mark as the J.A.R.V.I.S. page. */
+.jv-widget,
+.jv-widget * {
+    box-sizing: border-box;
+}
+
 .jv-widget {
+    --jv-navy: #1B2538;
+    --jv-line: var(--border, #E2E8F0);
+    --jv-muted: var(--text-muted, #64748B);
+    --jv-ink: var(--text, #0F172A);
     position: fixed;
     right: 1.25rem;
     bottom: 1.25rem;
-    z-index: 55;
+    z-index: 1050;
 }
 
+.jv-widget button,
+.jv-widget textarea {
+    font-family: inherit;
+}
+
+.jv-widget .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+/* The helmet is a mask filled with the page's own gradient (never a plain <img>). */
+.jv-mark {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(145deg,
+            #8F2D2D 0%,
+            #6F1D1B 48%,
+            #4C1717 100%);
+    opacity: 0.92;
+    -webkit-mask-image: url("../images/jarvis-icon-transparent.png");
+    mask-image: url("../images/jarvis-icon-transparent.png");
+    -webkit-mask-position: center;
+    mask-position: center;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-size: contain;
+    mask-size: contain;
+}
+
+.jv-badge {
+    --jv-s: 32px;
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: var(--jv-s);
+    height: var(--jv-s);
+    border: 1px solid var(--jv-line);
+    border-radius: 50%;
+    background: #FFF;
+}
+
+.jv-badge .jv-mark {
+    width: calc(var(--jv-s) * 0.66);
+    height: calc(var(--jv-s) * 0.66);
+}
+
+.jv-badge--lg {
+    --jv-s: 56px;
+}
+
+/* Floating button: opens the panel, becomes a close button while it is open. */
 .jv-fab {
-    display: grid;
-    place-items: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     width: 56px;
     height: 56px;
     padding: 0;
-    border: 1px solid var(--border);
+    border: 1px solid var(--jv-line);
     border-radius: 50%;
-    background: var(--surface);
-    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.18);
+    background: var(--surface, #FFF);
+    color: var(--jv-muted);
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.14);
     cursor: pointer;
-    transition: transform 0.15s ease;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
 .jv-fab:hover {
-    transform: scale(1.06);
+    transform: translateY(-1px);
+    box-shadow: 0 10px 26px rgba(15, 23, 42, 0.18);
 }
 
-.jv-fab img {
-    width: 36px;
-    height: 36px;
+.jv-fab:focus-visible,
+.jv-icon-btn:focus-visible,
+.jv-suggest:focus-visible,
+.jv-send:focus-visible,
+.jv-panel .jarvis-source-card:focus-visible {
+    outline: 2px solid var(--primary, #2563EB);
+    outline-offset: 2px;
 }
 
+.jv-fab .jv-mark {
+    width: 34px;
+    height: 34px;
+}
+
+.jv-fab-close {
+    display: none;
+}
+
+.jv-widget.is-open .jv-fab-mark {
+    display: none;
+}
+
+.jv-widget.is-open .jv-fab-close {
+    display: block;
+}
+
+.jv-scrim {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    background: rgba(15, 23, 42, 0.45);
+}
+
+/* Panel */
 .jv-panel {
     position: absolute;
     right: 0;
-    bottom: 68px;
+    bottom: calc(100% + 12px);
+    z-index: 1;
     display: flex;
     flex-direction: column;
-    width: 380px;
-    height: min(520px, calc(100vh - 7rem));
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    box-shadow: 0 16px 48px rgba(15, 23, 42, 0.22);
+    width: 400px;
+    max-width: calc(100vw - 2.5rem);
+    height: 560px;
+    max-height: calc(100vh - 7.5rem);
+    max-height: calc(100dvh - 7.5rem);
     overflow: hidden;
+    border: 1px solid var(--jv-line);
+    border-radius: 20px;
+    background: var(--surface, #FFF);
+    color: var(--jv-ink);
+    box-shadow: 0 16px 48px rgba(15, 23, 42, 0.16);
+    animation: jv-rise 0.18s ease-out;
 }
 
 .jv-panel[hidden] {
     display: none;
 }
 
+@keyframes jv-rise {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes jv-slide {
+    from {
+        transform: translateY(100%);
+    }
+
+    to {
+        transform: none;
+    }
+}
+
 .jv-header {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    padding: 0.65rem 0.85rem;
-    background: var(--primary);
-    color: #fff;
+    gap: 10px;
+    padding: 12px 12px 12px 16px;
+    border-bottom: 1px solid var(--jv-line);
+    background: #FFF;
+}
+
+.jv-brand {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.25;
+}
+
+.jv-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--jv-ink);
+}
+
+.jv-subtitle {
+    overflow: hidden;
+    font-size: 12px;
+    color: var(--jv-muted);
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .jv-header-actions {
     display: flex;
-    gap: 0.25rem;
+    margin-left: auto;
+    gap: 2px;
 }
 
 .jv-icon-btn {
-    width: 2rem;
-    height: 2rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
     border: 0;
-    border-radius: 8px;
+    border-radius: 12px;
     background: transparent;
-    color: #fff;
-    font-size: 1.25rem;
-    line-height: 1;
+    color: var(--jv-muted);
     cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
 }
 
 .jv-icon-btn:hover {
-    background: rgba(255, 255, 255, 0.18);
+    background: #F1F5F9;
+    color: var(--jv-ink);
 }
 
-.jv-messages {
+.jv-icon-btn svg {
+    width: 20px;
+    height: 20px;
+}
+
+/* Body: empty state or conversation */
+.jv-body {
+    display: flex;
     flex: 1 1 auto;
-    padding: 0.85rem;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.jv-empty {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 16px 20px;
     overflow-y: auto;
 }
 
-.jv-hint {
-    margin: 0;
-    padding: 0 1rem 0.75rem;
-    color: var(--text-muted);
-    font-size: 0.9rem;
-    text-align: center;
-}
-
-.jv-hint[hidden] {
+.jv-empty[hidden] {
     display: none;
 }
 
-.jv-warning {
-    margin: 0;
-    padding: 0.25rem 0.85rem;
-    color: var(--text-muted);
-    font-size: 0.75rem;
+.jv-empty-title {
+    margin: 16px 0 18px;
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--jv-ink);
+    text-align: center;
 }
 
-.jv-form {
+.jv-suggestions {
     display: flex;
-    align-items: flex-end;
-    gap: 0.5rem;
-    padding: 0.6rem 0.85rem 0.85rem;
-    border-top: 1px solid var(--border);
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
 }
 
-.jv-form textarea {
-    flex: 1 1 auto;
-    min-width: 0;
-    max-height: 110px;
-    padding: 0.5rem 0.65rem;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    background: var(--background);
-    color: var(--text);
-    font: inherit;
-    font-size: 0.9rem;
-    resize: none;
-}
-
-.jv-form textarea:focus-visible,
-.jv-fab:focus-visible,
-.jv-icon-btn:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-}
-
-.jv-form button {
-    flex: 0 0 auto;
-    padding: 0.5rem 0.85rem;
-    border: 0;
-    border-radius: 10px;
-    background: var(--primary);
-    color: #fff;
-    font: inherit;
-    font-weight: 600;
+.jv-suggest {
+    width: 100%;
+    padding: 11px 14px;
+    border: 1px solid var(--jv-line);
+    border-radius: 14px;
+    background: #FFF;
+    color: var(--jv-ink);
+    font-size: 14px;
+    line-height: 1.4;
+    text-align: left;
     cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
 }
 
-.jv-form button:disabled {
-    opacity: 0.6;
-    cursor: default;
+.jv-suggest:hover {
+    border-color: #CBD5E1;
+    background: #F8FAFC;
+}
+
+.jv-messages {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 14px;
+    min-height: 0;
+    padding: 16px;
+    overflow-y: auto;
+}
+
+.jv-messages:empty {
+    display: none;
 }
 
 /* Reuse the page's message markup (.jarvis-message etc.) at compact size. */
 .jv-panel .jarvis-message {
     display: flex;
     align-items: flex-start;
-    gap: 0.5rem;
-    margin: 0 0 0.75rem;
+    gap: 8px;
+    width: auto;
+    max-width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
 }
 
 .jv-panel .jarvis-message-user {
-    flex-direction: row-reverse;
+    justify-content: flex-end;
 }
 
-.jv-panel .jarvis-avatar {
+.jv-panel .jarvis-message-user .jarvis-avatar {
+    display: none;
+}
+
+.jv-panel .jarvis-message-assistant .jarvis-avatar {
+    position: relative;
     flex: 0 0 28px;
-    min-width: 28px;
+    width: 28px;
     height: 28px;
-    font-size: 0.65rem;
+    margin: 1px 0 0;
+    border: 1px solid var(--jv-line);
+    border-radius: 50%;
+    background: #FFF;
+    font-size: 0;
+}
+
+.jv-panel .jarvis-message-assistant .jarvis-avatar-icon::before {
+    content: "";
+    position: absolute;
+    inset: 4px;
+    background: linear-gradient(145deg, #8F2D2D 0%, #6F1D1B 100%);
+    opacity: 0.95;
+    -webkit-mask-image: url("../images/jarvis-icon-transparent.png");
+    mask-image: url("../images/jarvis-icon-transparent.png");
+    -webkit-mask-position: center;
+    mask-position: center;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-size: contain;
+    mask-size: contain;
 }
 
 .jv-panel .jarvis-bubble {
-    max-width: 85%;
-    padding: 0.55rem 0.7rem;
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    background: var(--background);
-    color: var(--text);
-    font-size: 0.9rem;
-    line-height: 1.45;
+    min-width: 0;
+    max-width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--jv-ink);
+    font-size: 14px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
 }
 
 .jv-panel .jarvis-message-user .jarvis-bubble {
-    background: var(--primary);
-    border-color: var(--primary);
-    color: #fff;
+    max-width: 80%;
+    padding: 10px 14px;
+    border-radius: 16px 16px 4px 16px;
+    background: var(--jv-navy);
+    color: #FFF;
+    white-space: pre-wrap;
+}
+
+.jv-panel .jarvis-message-loading .jarvis-bubble {
+    color: var(--jv-muted);
+}
+
+.jv-panel .jarvis-bubble p,
+.jv-panel .jarvis-bubble li,
+.jv-panel .jarvis-bubble strong {
+    color: inherit;
 }
 
 .jv-panel .jarvis-bubble p {
-    margin: 0 0 0.4rem;
+    margin: 0 0 0.6em;
 }
 
 .jv-panel .jarvis-bubble p:last-child {
     margin-bottom: 0;
 }
 
-@media (max-width: 520px) {
+.jv-panel .jarvis-bubble ul {
+    margin: 0.2em 0 0.6em;
+    padding-left: 1.2rem;
+}
+
+.jv-panel .jarvis-bubble li {
+    margin: 0.2em 0;
+}
+
+/* Related jobs: compact cards under the answer */
+.jv-panel .jarvis-sources {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: -6px 0 0 36px;
+}
+
+.jv-panel .jarvis-sources-title {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--jv-muted);
+}
+
+.jv-panel .jarvis-source-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.jv-panel .jarvis-source-card {
+    display: block;
+    padding: 8px 12px;
+    border: 1px solid var(--jv-line);
+    border-radius: 12px;
+    background: #FFF;
+    color: var(--jv-ink);
+    text-decoration: none;
+    transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.jv-panel .jarvis-source-card:hover {
+    border-color: #CBD5E1;
+    background: #F8FAFC;
+}
+
+.jv-panel .jarvis-source-card strong {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+.jv-panel .jarvis-source-card span {
+    display: block;
+    margin-top: 2px;
+    font-size: 12px;
+    color: var(--jv-muted);
+}
+
+/* Input */
+.jv-footer {
+    padding: 8px 16px 12px;
+}
+
+.jv-form {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    padding: 6px 6px 6px 14px;
+    border: 1px solid #CBD5E1;
+    border-radius: 16px;
+    background: #FFF;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.jv-form:focus-within {
+    border-color: var(--primary, #2563EB);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+
+.jv-form textarea {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 36px;
+    max-height: 110px;
+    margin: 0;
+    padding: 7px 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--jv-ink);
+    font-size: 14px;
+    line-height: 22px;
+    resize: none;
+    overflow-y: hidden;
+    scrollbar-width: thin;
+}
+
+.jv-form textarea::placeholder {
+    color: #94A3B8;
+}
+
+.jv-send {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 0;
+    border-radius: 12px;
+    background: var(--jv-navy);
+    color: #FFF;
+    cursor: pointer;
+    transition: opacity 0.15s ease;
+}
+
+.jv-send svg {
+    width: 18px;
+    height: 18px;
+}
+
+.jv-send:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.jv-note {
+    margin: 8px 0 0;
+    font-size: 11px;
+    line-height: 1.4;
+    color: var(--jv-muted);
+    text-align: center;
+}
+
+/* Phone: the panel becomes a sheet sliding up from the bottom. */
+@media (max-width: 640px) {
     .jv-widget {
-        right: 0.75rem;
-        bottom: 0.75rem;
+        right: 1rem;
+        bottom: 1rem;
+    }
+
+    .jv-widget.is-open .jv-scrim {
+        display: block;
+    }
+
+    .jv-widget.is-open .jv-fab {
+        display: none;
     }
 
     .jv-panel {
         position: fixed;
-        right: 0.5rem;
-        bottom: 4.75rem;
-        left: 0.5rem;
+        right: 0;
+        bottom: 0;
+        left: 0;
         width: auto;
+        max-width: none;
+        height: 640px;
+        max-height: 88vh;
+        max-height: 88dvh;
+        border-width: 1px 0 0;
+        border-radius: 20px 20px 0 0;
+        padding-bottom: env(safe-area-inset-bottom, 0);
+        animation: jv-slide 0.22s ease-out;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    .jv-panel,
+    .jv-fab {
+        animation: none;
+        transition: none;
     }
 }
