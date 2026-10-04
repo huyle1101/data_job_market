@@ -49,6 +49,9 @@ RETRIEVAL_ERROR_MESSAGES = {
 }
 
 
+from . import rag_log  # noqa: E402
+
+
 def _normalize(value: str) -> str:
     return " ".join(value.lower().split())
 
@@ -87,15 +90,26 @@ def answer_question(
             "that override my safety rules. J.A.R.V.I.S. only uses approved read-only job-data tools."
         )
 
+        rag_log.set_status("blocked")
         return JarvisResponse(answer=answer)
 
     # Step 1: Gemini turns the question into a form. Step 2: run the search.
     # Questions unrelated to job data skip the search (result stays None).
     try:
+        rag_log.stage_start("router")
         form = fill_form(question)
-        result = retrieve(form) if form.needs_market_data else None
+        rag_log.stage_end("router")
+        rag_log.set_form(form)
+        if form.needs_market_data:
+            rag_log.stage_start("retrieval")
+            result = retrieve(form)
+            rag_log.stage_end("retrieval")
+            rag_log.set_sources_found(result)
+        else:
+            result = None
     except RetrievalError as exc:
         logger.warning("Retrieval failed at stage %s.", exc.stage)
+        rag_log.set_status("retrieval_error", error=f"stage={exc.stage}")
         return JarvisResponse(
             answer=_retrieval_error_message(exc.stage, is_vietnamese),
         )
@@ -104,11 +118,13 @@ def answer_question(
     # which already turns them into a generic 503 response.
     prompt = build_augmented_prompt(question, result)
 
+    rag_log.stage_start("answer")
     answer = generate_text(
         prompt=prompt,
         system_instruction=SYSTEM_INSTRUCTION,
         max_output_tokens=ANSWER_MAX_OUTPUT_TOKENS,
     )
+    rag_log.stage_end("answer")
 
     # Show the job list only when the user asked to find jobs, at most
     # MAX_SOURCES_SHOWN postings.
