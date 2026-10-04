@@ -1376,3 +1376,57 @@ msgstr "Insights hàng ngày về thị trường việc làm Data tại Việt 
 
 msgid "Your AI assistant."
 msgstr "Trợ lý AI của bạn."
+
+msgid "Chat history"
+msgstr "Lịch sử trò chuyện"
+
+msgid "New chat"
+msgstr "Cuộc trò chuyện mới"
+
+msgid "Delete conversation"
+msgstr "Xóa cuộc trò chuyện"
+
+msgid "Delete this conversation? This cannot be undone."
+msgstr "Xóa cuộc trò chuyện này? Không thể hoàn tác."
+
+msgid "No conversations yet."
+msgstr "Chưa có cuộc trò chuyện nào."
+
+msgid "Could not load this conversation."
+msgstr "Không thể tải cuộc trò chuyện này."
+
+msgid "Open J.A.R.V.I.S. chat"
+msgstr "Mở trò chuyện J.A.R.V.I.S."
+
+msgid "Close"
+msgstr "Đóng"
+
+msgid "Ask about jobs, salaries, or skills."
+msgstr "Hỏi về việc làm, mức lương hoặc kỹ năng."
+
+msgid "If you are signed in, DataGuida saves your J.A.R.V.I.S. conversations, including your questions, the answers, and the related jobs shown, so you can reopen them later. You can delete any conversation at any time from the conversation list. Conversations from guest sessions are not saved."
+msgstr "Nếu bạn đã đăng nhập, DataGuida lưu các cuộc trò chuyện với J.A.R.V.I.S. của bạn, bao gồm câu hỏi, câu trả lời và các việc làm liên quan được hiển thị, để bạn có thể mở lại sau. Bạn có thể xóa bất kỳ cuộc trò chuyện nào vào bất cứ lúc nào từ danh sách trò chuyện. Các cuộc trò chuyện của phiên khách không được lưu."
+
+msgid "To improve answer quality, DataGuida also keeps technical logs of J.A.R.V.I.S. questions and answers for up to 30 days. These logs do not include your name, account identifier, or IP address."
+msgstr "Để cải thiện chất lượng câu trả lời, DataGuida cũng lưu nhật ký kỹ thuật về câu hỏi và câu trả lời của J.A.R.V.I.S. trong tối đa 30 ngày. Các nhật ký này không bao gồm tên, mã định danh tài khoản hoặc địa chỉ IP của bạn."
+
+msgid "Saved J.A.R.V.I.S. conversations are retained until you delete them or your account is deleted."
+msgstr "Các cuộc trò chuyện J.A.R.V.I.S. đã lưu được giữ cho đến khi bạn xóa chúng hoặc tài khoản của bạn bị xóa."
+
+msgid "Hide chat history"
+msgstr "Ẩn lịch sử trò chuyện"
+
+msgid "Show chat history"
+msgstr "Hiện lịch sử trò chuyện"
+
+msgid "Today"
+msgstr "Hôm nay"
+
+msgid "Yesterday"
+msgstr "Hôm qua"
+
+msgid "Previous 7 days"
+msgstr "7 ngày trước"
+
+msgid "Earlier"
+msgstr "Trước đó"
