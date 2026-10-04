@@ -14,6 +14,9 @@ _key_cycle = cycle(settings.GEMINI_API_KEYS)
 _key_lock = Lock()
 
 
+from . import rag_log  # noqa: E402
+
+
 def _next_key() -> str:
     with _key_lock:
         return next(_key_cycle)
@@ -63,8 +66,12 @@ def generate_text(
     attempts = min(max_key_attempts, len(settings.GEMINI_API_KEYS))
     last_error: Exception | None = None
 
+    _t0 = rag_log.clock()
+    _tries = 0
+
     for model in models:
         for _ in range(attempts):
+            _tries += 1
             try:
                 config = types.GenerateContentConfig(
                     system_instruction=system_instruction or None,
@@ -82,6 +89,8 @@ def generate_text(
                     )
 
                 text = (response.text or "").strip()
+                if text:
+                    rag_log.note_llm(model, model != models[0], _tries, rag_log.clock() - _t0)
 
                 if not text:
                     raise RuntimeError("Gemini returned an empty response.")
