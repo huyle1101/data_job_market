@@ -1,7 +1,8 @@
 (() => {
+    const core = window.JarvisCore;
     const form = document.getElementById("jarvisForm");
 
-    if (!form) return;
+    if (!form || !core) return;
 
     const shell = document.getElementById("jarvisShell");
     const hero = document.getElementById("jarvisHero");
@@ -18,7 +19,35 @@
     const suggestionButtons = [
         ...document.querySelectorAll("[data-jarvis-prompt]")
     ];
+
+    // History sidebar: only rendered for signed-in users, so these are null for guests.
+    const historyPanel = document.getElementById("jarvisHistory");
+    const historyList = document.getElementById("jarvisHistoryList");
+    const newChatButton = document.getElementById("jarvisNewChat");
+    const hideButton = document.getElementById("jarvisHistoryToggle");
+    const openButton = document.getElementById("jarvisHistoryOpen");
+    const scrim = document.getElementById("jarvisHistoryScrim");
+
+    const COLLAPSED_KEY = "jarvis.historyCollapsed";
+    const mobileQuery = window.matchMedia
+        ? window.matchMedia("(max-width: 900px)")
+        : { matches: false, addEventListener() {} };
+
+    const messageOptions = { userLabel: form.dataset.userLabel };
+    const sourceLabels = {
+        sourcesText: form.dataset.sourcesText,
+        jobLinkLabel: form.dataset.jobLinkLabel,
+    };
     let hasConversation = false;
+    let sessionId = null;
+
+    function appendMessage(role, text, extraClass = "") {
+        return core.appendMessage(messages, role, text, { ...messageOptions, extraClass });
+    }
+
+    function appendSources(sources) {
+        core.appendSources(messages, sources, sourceLabels);
+    }
 
     function setGreeting() {
         if (!greetings.length) return;
@@ -33,130 +62,6 @@
         hasConversation = true;
         shell.classList.add("has-conversation");
         hero.setAttribute("aria-hidden", "true");
-    }
-
-    function scrollToBottom() {
-        messages.scrollTop = messages.scrollHeight;
-    }
-
-
-
-    // Render the limited Markdown subset the model is allowed to use:
-    // **bold**, "- " bullet lines, blank lines between blocks.
-    // Built with createElement/textContent only (never innerHTML), so model output cannot inject HTML.
-    function renderInline(parent, line) {
-        line.split(/\*\*(.+?)\*\*/g).forEach((part, index) => {
-            if (!part) return;
-            if (index % 2 === 1) {
-                const strong = document.createElement("strong");
-                strong.textContent = part;
-                parent.appendChild(strong);
-            } else {
-                parent.appendChild(document.createTextNode(part));
-            }
-        });
-    }
-
-    function renderRichText(text) {
-        const root = document.createElement("div");
-        root.className = "jarvis-rich";
-        let list = null;
-
-        String(text).split("\n").forEach((rawLine) => {
-            const line = rawLine.trim();
-            if (!line) {
-                list = null;
-                return;
-            }
-            if (line.startsWith("- ")) {
-                if (!list) {
-                    list = document.createElement("ul");
-                    root.appendChild(list);
-                }
-                const item = document.createElement("li");
-                renderInline(item, line.slice(2));
-                list.appendChild(item);
-                return;
-            }
-            list = null;
-            const paragraph = document.createElement("p");
-            renderInline(paragraph, line);
-            root.appendChild(paragraph);
-        });
-
-        return root;
-    }
-
-    function appendMessage(role, text, extraClass = "") {
-        const message = document.createElement("article");
-        const avatar = document.createElement("div");
-        const bubble = document.createElement("div");
-        const paragraph = document.createElement("p");
-
-        message.className = `jarvis-message jarvis-message-${role} ${extraClass}`.trim();
-        avatar.className = "jarvis-avatar";
-        bubble.className = "jarvis-bubble";
-
-        if (role === "assistant") {
-            avatar.classList.add("jarvis-avatar-icon");
-            avatar.setAttribute("aria-label", "J.A.R.V.I.S.");
-            avatar.textContent = "";
-        } else {
-            avatar.textContent = form.dataset.userLabel;
-        }
-
-        if (role === "assistant") {
-            bubble.appendChild(renderRichText(text));
-        } else {
-            paragraph.textContent = text;
-            bubble.appendChild(paragraph);
-        }
-        message.append(avatar, bubble);
-        messages.appendChild(message);
-        scrollToBottom();
-
-        return message;
-    }
-
-    function appendSources(sources) {
-        if (!Array.isArray(sources) || !sources.length) return;
-
-        const container = document.createElement("section");
-        const heading = document.createElement("p");
-        const list = document.createElement("div");
-
-        container.className = "jarvis-sources";
-        heading.className = "jarvis-sources-title";
-        list.className = "jarvis-source-list";
-        heading.textContent = form.dataset.sourcesText;
-
-        sources.forEach((source) => {
-            const link = document.createElement("a");
-            const title = document.createElement("strong");
-            const meta = document.createElement("span");
-            const cities = Array.isArray(source.cities)
-                ? source.cities.join(", ")
-                : "";
-
-            link.className = "jarvis-source-card";
-            link.href = source.url;
-            link.setAttribute(
-                "aria-label",
-                `${form.dataset.jobLinkLabel}: ${source.title || "Job"}`
-            );
-
-            title.textContent = source.title || "Job";
-            meta.textContent = [source.company_name, cities]
-                .filter(Boolean)
-                .join(" · ");
-
-            link.append(title, meta);
-            list.appendChild(link);
-        });
-
-        container.append(heading, list);
-        messages.appendChild(container);
-        scrollToBottom();
     }
 
     function setLoading(isLoading) {
@@ -179,6 +84,279 @@
         input.focus();
         input.setSelectionRange(input.value.length, input.value.length);
     }
+
+    // ---- Sidebar layout: desktop rail (remembered) / mobile drawer -----
+
+    function readCollapsed() {
+        try {
+            return window.localStorage.getItem(COLLAPSED_KEY) === "1";
+        } catch (error) {
+            return false;
+        }
+    }
+
+    function storeCollapsed(collapsed) {
+        try {
+            if (collapsed) {
+                window.localStorage.setItem(COLLAPSED_KEY, "1");
+            } else {
+                window.localStorage.removeItem(COLLAPSED_KEY);
+            }
+        } catch (error) {
+            /* preference just isn't remembered */
+        }
+    }
+
+    function syncToggle() {
+        if (!hideButton) return;
+
+        const expanded = mobileQuery.matches
+            ? true
+            : !historyPanel.classList.contains("is-collapsed");
+        const label = expanded
+            ? hideButton.dataset.hideLabel
+            : hideButton.dataset.showLabel;
+
+        hideButton.setAttribute("aria-expanded", String(expanded));
+        hideButton.setAttribute("aria-label", label);
+        hideButton.title = label;
+    }
+
+    function openDrawer() {
+        historyPanel.classList.add("is-open");
+        scrim.classList.add("is-visible");
+        hideButton.focus();
+    }
+
+    function closeDrawer() {
+        if (!historyPanel) return;
+
+        const wasOpen = historyPanel.classList.contains("is-open");
+        historyPanel.classList.remove("is-open");
+        scrim.classList.remove("is-visible");
+        if (wasOpen && mobileQuery.matches && openButton) openButton.focus();
+    }
+
+    function applyLayout() {
+        if (mobileQuery.matches) {
+            historyPanel.classList.remove("is-collapsed");
+        } else {
+            historyPanel.classList.toggle("is-collapsed", readCollapsed());
+            historyPanel.classList.remove("is-open");
+            scrim.classList.remove("is-visible");
+        }
+        syncToggle();
+    }
+
+    // ---- History (signed-in users) ------------------------------------
+
+    function markActive() {
+        if (!historyList) return;
+
+        historyList.querySelectorAll(".jarvis-history-row").forEach((row) => {
+            row.classList.toggle("is-active", Number(row.dataset.id) === sessionId);
+        });
+    }
+
+    function setSession(id) {
+        sessionId = id;
+        core.storedSession.set(id);
+        markActive();
+    }
+
+    // Today / Yesterday / Previous 7 days / Earlier, from the local calendar day.
+    function groupLabel(isoString) {
+        const date = new Date(isoString);
+        if (Number.isNaN(date.getTime())) return historyPanel.dataset.labelOlder;
+
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        date.setHours(0, 0, 0, 0);
+        const days = Math.round((today - date) / 86400000);
+
+        if (days <= 0) return historyPanel.dataset.labelToday;
+        if (days === 1) return historyPanel.dataset.labelYesterday;
+        if (days <= 7) return historyPanel.dataset.labelWeek;
+        return historyPanel.dataset.labelOlder;
+    }
+
+    function trashIcon() {
+        const ns = "http://www.w3.org/2000/svg";
+        const svg = document.createElementNS(ns, "svg");
+        const path = document.createElementNS(ns, "path");
+
+        svg.setAttribute("viewBox", "0 0 24 24");
+        svg.setAttribute("class", "jarvis-history-icon");
+        svg.setAttribute("aria-hidden", "true");
+        path.setAttribute("d", "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3");
+        svg.appendChild(path);
+
+        return svg;
+    }
+
+    function renderHistory(sessions) {
+        historyList.replaceChildren();
+
+        if (!sessions.length) {
+            const empty = document.createElement("li");
+            empty.className = "jarvis-history-empty";
+            empty.textContent = historyPanel.dataset.emptyText;
+            historyList.appendChild(empty);
+            return;
+        }
+
+        let currentGroup = null;
+
+        sessions.forEach((item) => {
+            const label = groupLabel(item.updated_at);
+
+            if (label !== currentGroup) {
+                const heading = document.createElement("li");
+                heading.className = "jarvis-history-group";
+                heading.textContent = label;
+                historyList.appendChild(heading);
+                currentGroup = label;
+            }
+
+            const row = document.createElement("li");
+            const open = document.createElement("button");
+            const remove = document.createElement("button");
+
+            row.className = "jarvis-history-row";
+            row.dataset.id = item.id;
+
+            open.type = "button";
+            open.className = "jarvis-history-open";
+            open.textContent = item.title;
+            open.title = item.title;
+
+            remove.type = "button";
+            remove.className = "jarvis-history-delete";
+            remove.setAttribute("aria-label", historyPanel.dataset.deleteLabel);
+            remove.title = historyPanel.dataset.deleteLabel;
+            remove.appendChild(trashIcon());
+
+            row.append(open, remove);
+            historyList.appendChild(row);
+        });
+
+        markActive();
+    }
+
+    async function refreshHistory() {
+        if (!historyList) return;
+
+        try {
+            const { ok, data } = await core.requestJson(historyPanel.dataset.sessionsUrl);
+            if (ok) renderHistory(data.sessions || []);
+        } catch (error) {
+            /* the list is a convenience; chatting still works */
+        }
+    }
+
+    function resetConversation() {
+        messages.replaceChildren();
+        hasConversation = false;
+        shell.classList.remove("has-conversation");
+        hero.removeAttribute("aria-hidden");
+        setGreeting();
+        setSession(null);
+        input.focus();
+        closeDrawer();
+    }
+
+    async function openSession(id) {
+        if (shell.classList.contains("is-loading")) return;
+
+        try {
+            const { ok, status, data } = await core.requestJson(
+                core.urlFor(historyPanel.dataset.sessionUrl, id)
+            );
+
+            if (!ok) {
+                if (status === 404) refreshHistory();
+                startConversation();
+                appendMessage("assistant", historyPanel.dataset.loadErrorText);
+                return;
+            }
+
+            messages.replaceChildren();
+            startConversation();
+            (data.messages || []).forEach((item) => {
+                appendMessage(item.role, item.content);
+                if (item.role === "assistant") appendSources(item.sources);
+            });
+            setSession(id);
+            closeDrawer();
+            input.focus();
+        } catch (error) {
+            startConversation();
+            appendMessage("assistant", historyPanel.dataset.loadErrorText);
+        }
+    }
+
+    async function deleteSession(id) {
+        if (!window.confirm(historyPanel.dataset.confirmText)) return;
+
+        try {
+            const { ok } = await core.requestJson(
+                core.urlFor(historyPanel.dataset.deleteUrl, id),
+                { method: "POST", csrfToken, body: {} }
+            );
+
+            if (ok && sessionId === id) {
+                resetConversation();
+            } else if (ok && core.storedSession.get() === id) {
+                core.storedSession.set(null);
+            }
+        } catch (error) {
+            /* leave the list as is; the next refresh shows the truth */
+        }
+
+        refreshHistory();
+    }
+
+    if (historyList) {
+        historyList.addEventListener("click", (event) => {
+            const row = event.target.closest(".jarvis-history-row");
+            if (!row) return;
+
+            const id = Number(row.dataset.id);
+
+            if (event.target.closest(".jarvis-history-delete")) {
+                deleteSession(id);
+            } else if (event.target.closest(".jarvis-history-open")) {
+                openSession(id);
+            }
+        });
+
+        newChatButton.addEventListener("click", resetConversation);
+
+        hideButton.addEventListener("click", () => {
+            if (mobileQuery.matches) {
+                closeDrawer();
+                return;
+            }
+
+            const collapsed = historyPanel.classList.toggle("is-collapsed");
+            storeCollapsed(collapsed);
+            syncToggle();
+        });
+
+        if (openButton) openButton.addEventListener("click", openDrawer);
+        if (scrim) scrim.addEventListener("click", closeDrawer);
+
+        document.addEventListener("keydown", (event) => {
+            if (event.key === "Escape" && historyPanel.classList.contains("is-open")) {
+                closeDrawer();
+            }
+        });
+
+        mobileQuery.addEventListener("change", applyLayout);
+        applyLayout();
+    }
+
+    // ---- Composer -----------------------------------------------------
 
     suggestionButtons.forEach((button) => {
         button.addEventListener("click", () => {
@@ -211,25 +389,27 @@
         );
 
         try {
-            const response = await fetch(form.dataset.chatUrl, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    "X-CSRFToken": csrfToken,
-                    "X-Requested-With": "XMLHttpRequest",
-                },
-                body: JSON.stringify({ question }),
+            const { ok, status, data } = await core.sendQuestion({
+                url: form.dataset.chatUrl,
+                csrfToken,
+                question,
+                sessionId,
             });
-
-            const data = await response.json();
             loadingMessage.remove();
 
-            if (!response.ok || !data.ok) {
+            if (!ok) {
+                // The stored conversation no longer exists (deleted elsewhere): start fresh next time.
+                if (status === 404 && sessionId) setSession(null);
                 throw new Error(data.error || form.dataset.errorText);
             }
 
             appendMessage("assistant", data.answer);
             appendSources(data.sources);
+
+            if (data.session_id) {
+                setSession(data.session_id);
+                refreshHistory();
+            }
         } catch (error) {
             loadingMessage.remove();
             appendMessage(
@@ -239,7 +419,7 @@
         } finally {
             setLoading(false);
             input.focus();
-            scrollToBottom();
+            messages.scrollTop = messages.scrollHeight;
         }
     });
 
@@ -254,4 +434,5 @@
 
     setGreeting();
     resizeInput();
+    refreshHistory();
 })();
