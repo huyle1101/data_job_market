@@ -4553,3 +4553,11 @@ html[lang="vi"] .tracker-status-dropdown.status-rejected .tracker-status-trigger
         padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
     }
 }
+
+/* faro-mobile-shell */
+/* Column layout (<=900px): size the empty-state card from its content, not from flex-basis 0. */
+@media (max-width: 900px) {
+    .jarvis-layout > .jarvis-shell:not(.has-conversation) {
+        flex: 0 0 auto;
+    }
+}
