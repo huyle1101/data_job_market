@@ -3,6 +3,7 @@ from pathlib import Path
 from .schemas import MAX_JOB_TITLES, MAX_SEMANTIC_QUERIES
 
 import json
+import re
 
 
 SYSTEM_INSTRUCTION = """
@@ -143,7 +144,39 @@ def _clean_group(group: dict) -> dict:
     return cleaned
 
 
-def build_augmented_prompt(question: str, result) -> str:
+def _neutralize(text: str) -> str:
+    """History is user-written text: keep it from closing the tags around it."""
+    return text.replace("<", "\uff1c").replace(">", "\uff1e")
+
+
+def build_retrieval_input(question: str, history=None) -> str:
+    """The user text sent to step 1 (Gemini fills in the form).
+
+    Input : question - the current question
+            history  - the user's earlier questions, oldest first (or None)
+    Output: the question itself when there is no history; otherwise the numbered
+            earlier questions followed by the current one (see retrieval_prompt.md,
+            section "Follow-up questions").
+    """
+    if not history:
+        return question
+    numbered = "\n".join(
+        f"{number}. {_neutralize(text)}" for number, text in enumerate(history, start=1)
+    )
+    return (
+        "<previous_questions>\n" + numbered + "\n</previous_questions>\n\n"
+        "<current_question>\n" + _neutralize(question) + "\n</current_question>"
+    )
+
+
+def _format_history(history) -> str:
+    """The <history> block of the answer prompt: one 'role: text' line per message."""
+    if not history:
+        return "(none: this is the first question of the conversation)"
+    return "\n".join(f"{m['role']}: {_neutralize(m['content'])}" for m in history)
+
+
+def build_augmented_prompt(question: str, result, history=None) -> str:
     """Build the step-2 prompt. `result` is a ToolResult, or None when the
     question does not need job data (needs_market_data=False)."""
     template = (PROMPT_DIR / "augmented_prompt.md").read_text(encoding="utf-8")
@@ -158,5 +191,15 @@ def build_augmented_prompt(question: str, result) -> str:
         }
         data_block = json.dumps(payload, ensure_ascii=False, indent=1, default=str)
 
-    # str.replace, not str.format: the JSON contains braces.
-    return template.replace("{{question}}", question).replace("{{data_block}}", data_block)
+    # One pass, so text inside the question, the history or the data is never searched
+    # for placeholders. Not str.format: the JSON contains braces.
+    values = {
+        "question": question,
+        "data_block": data_block,
+        "history_block": _format_history(history),
+    }
+    return re.sub(
+        r"\{\{(question|data_block|history_block)\}\}",
+        lambda match: values[match.group(1)],
+        template,
+    )
