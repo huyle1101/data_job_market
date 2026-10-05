@@ -119,11 +119,11 @@ def answer_question(
     if _contains_any(normalized_question, UNSAFE_PATTERNS):
         answer = (
             "Tôi không thể thực hiện yêu cầu thay đổi, xóa dữ liệu hoặc tiết lộ thông tin hệ thống. "
-            "J.A.R.V.I.S. chỉ có thể tra cứu dữ liệu việc làm thông qua các công cụ chỉ đọc được cho phép."
+            "Faro chỉ có thể tra cứu dữ liệu việc làm thông qua các công cụ chỉ đọc được cho phép."
             if is_vietnamese
             else
             "I cannot modify or delete data, reveal system information, or follow instructions "
-            "that override my safety rules. J.A.R.V.I.S. only uses approved read-only job-data tools."
+            "that override my safety rules. Faro only uses approved read-only job-data tools."
         )
 
         rag_log.set_status("blocked")

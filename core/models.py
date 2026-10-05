@@ -25,7 +25,7 @@ class JobTracker(models.Model):
 
 
 class ChatSession(models.Model):
-    """One J.A.R.V.I.S. conversation owned by a signed-in user."""
+    """One Faro conversation owned by a signed-in user."""
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,

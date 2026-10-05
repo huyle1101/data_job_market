@@ -63,7 +63,7 @@
 
         if (role === "assistant") {
             avatar.classList.add("jarvis-avatar-icon");
-            avatar.setAttribute("aria-label", "J.A.R.V.I.S.");
+            avatar.setAttribute("aria-label", "Faro");
             bubble.appendChild(renderRichText(text));
         } else {
             const paragraph = document.createElement("p");
@@ -159,7 +159,7 @@
         return template.replace("/0/", `/${id}/`);
     }
 
-    // The conversation currently open, shared by the J.A.R.V.I.S. page and the bubble.
+    // The conversation currently open, shared by the Faro page and the bubble.
     const storedSession = {
         get() {
             try {

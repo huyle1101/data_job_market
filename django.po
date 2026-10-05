@@ -223,10 +223,10 @@ msgstr "Theo dõi đơn ứng tuyển"
 msgid "Save jobs, update application stages, and keep personal notes throughout the recruitment process."
 msgstr "Lưu job, cập nhật trạng thái ứng tuyển và ghi chú cá nhân trong suốt quá trình tuyển dụng."
 
-# | msgid "Ask J.A.R.V.I.S. a question"
+# | msgid "Ask Faro a question"
 #: .\templates\core\about.html:318
-msgid "Ask J.A.R.V.I.S."
-msgstr "Hỏi J.A.R.V.I.S."
+msgid "Ask Faro"
+msgstr "Hỏi Faro"
 
 #: .\templates\core\about.html:320
 msgid "Ask focused questions about available jobs, salary statistics, job counts, and in-demand skills."
@@ -281,8 +281,8 @@ msgid "How many Junior Data Engineer jobs are in Hanoi?"
 msgstr "Có bao nhiêu job Junior Data Engineer tại Hà Nội?"
 
 #: .\templates\core\jarvis.html:21 .\templates\core\jarvis.html:75
-msgid "J.A.R.V.I.S. is in Beta and may provide inaccurate results."
-msgstr "J.A.R.V.I.S. đang trong giai đoạn Beta và có thể đưa ra kết quả chưa chính xác."
+msgid "Faro is in Beta and may provide inaccurate results."
+msgstr "Faro đang trong giai đoạn Beta và có thể đưa ra kết quả chưa chính xác."
 
 #: .\templates\core\jarvis.html:24
 msgid "Suggested questions"
@@ -293,16 +293,16 @@ msgid "Try asking"
 msgstr "Thử hỏi"
 
 #: .\templates\core\jarvis.html:71
-msgid "Conversation with J.A.R.V.I.S."
-msgstr "Trò chuyện với J.A.R.V.I.S."
+msgid "Conversation with Faro"
+msgstr "Trò chuyện với Faro"
 
 #: .\templates\core\jarvis.html:80
 msgid "Thinking..."
 msgstr "Đang xử lý..."
 
 #: .\templates\core\jarvis.html:81
-msgid "J.A.R.V.I.S. could not process that request."
-msgstr "J.A.R.V.I.S. không thể xử lý yêu cầu này."
+msgid "Faro could not process that request."
+msgstr "Faro không thể xử lý yêu cầu này."
 
 #: .\templates\core\jarvis.html:82
 msgid "Related jobs"
@@ -317,8 +317,8 @@ msgid "Open job details"
 msgstr "Xem chi tiết việc làm"
 
 #: .\templates\core\jarvis.html:86
-msgid "Ask J.A.R.V.I.S. a question"
-msgstr "Đặt câu hỏi cho J.A.R.V.I.S."
+msgid "Ask Faro a question"
+msgstr "Đặt câu hỏi cho Faro"
 
 #: .\templates\core\jarvis.html:91
 msgid "Example: Find Data Engineer jobs in Da Nang"
@@ -663,11 +663,11 @@ msgstr "1. Phạm vi áp dụng"
 #: .\templates\core\privacy.html:24
 msgid ""
 "This Privacy Policy applies when you use the DataGuida website, including Find Jobs, Dashboard, "
-"Job Tracker, and J.A.R.V.I.S. It does not govern external recruitment websites or other third-"
+"Job Tracker, and Faro It does not govern external recruitment websites or other third-"
 "party services linked from DataGuida."
 msgstr ""
 "Chính sách quyền riêng tư này áp dụng khi bạn sử dụng website DataGuida, bao gồm Find Jobs, "
-"Dashboard, Job Tracker và J.A.R.V.I.S. Chính sách này không điều chỉnh các website tuyển dụng bên"
+"Dashboard, Job Tracker và Faro Chính sách này không điều chỉnh các website tuyển dụng bên"
 " ngoài hoặc dịch vụ bên thứ ba khác được liên kết từ DataGuida."
 
 #: .\templates\core\privacy.html:32
@@ -700,19 +700,19 @@ msgstr ""
 "Nếu bạn sử dụng Job Tracker, DataGuida lưu các job bạn đã lưu, trạng thái ứng tuyển, ghi chú cá "
 "nhân và thời điểm những bản ghi đó được cập nhật."
 
-# | msgid "Ask J.A.R.V.I.S. a question"
+# | msgid "Ask Faro a question"
 #: .\templates\core\privacy.html:47
 #, fuzzy
-msgid "J.A.R.V.I.S. interactions"
-msgstr "Đặt câu hỏi cho J.A.R.V.I.S."
+msgid "Faro interactions"
+msgstr "Đặt câu hỏi cho Faro"
 
 #: .\templates\core\privacy.html:49
 msgid ""
-"When you ask J.A.R.V.I.S. a question, DataGuida processes the question, interface language, and "
+"When you ask Faro a question, DataGuida processes the question, interface language, and "
 "the limited context needed to generate an answer. Do not submit passwords, identity documents, "
 "financial information, confidential employer data, or other sensitive personal information."
 msgstr ""
-"Khi bạn đặt câu hỏi cho J.A.R.V.I.S., DataGuida xử lý câu hỏi, ngôn ngữ giao diện và lượng ngữ "
+"Khi bạn đặt câu hỏi cho Faro, DataGuida xử lý câu hỏi, ngôn ngữ giao diện và lượng ngữ "
 "cảnh giới hạn cần thiết để tạo câu trả lời. Không gửi mật khẩu, giấy tờ tùy thân, thông tin tài "
 "chính, dữ liệu bí mật của nhà tuyển dụng hoặc thông tin cá nhân nhạy cảm khác."
 
@@ -743,8 +743,8 @@ msgid "Save and update Job Tracker records."
 msgstr "Lưu và cập nhật bản ghi Job Tracker."
 
 #: .\templates\core\privacy.html:70
-msgid "Answer supported job market questions through J.A.R.V.I.S."
-msgstr "Trả lời các câu hỏi được hỗ trợ về thị trường việc làm thông qua J.A.R.V.I.S."
+msgid "Answer supported job market questions through Faro"
+msgstr "Trả lời các câu hỏi được hỗ trợ về thị trường việc làm thông qua Faro"
 
 #: .\templates\core\privacy.html:71
 msgid "Display dashboards, job listings, and related platform features."
@@ -778,12 +778,12 @@ msgstr "5. Nhà cung cấp dịch vụ và bên thứ ba"
 
 #: .\templates\core\privacy.html:91
 msgid ""
-"J.A.R.V.I.S. uses the Google Gemini API. Questions and generated responses may be processed and "
+"Faro uses the Google Gemini API. Questions and generated responses may be processed and "
 "retained by Google according to the Gemini service tier and Google's applicable terms. Data use "
 "differs between paid and unpaid Gemini services, so users should not include sensitive, "
 "confidential, or unnecessary personal information."
 msgstr ""
-"J.A.R.V.I.S. sử dụng Google Gemini API. Câu hỏi và câu trả lời được tạo có thể được Google xử lý "
+"Faro sử dụng Google Gemini API. Câu hỏi và câu trả lời được tạo có thể được Google xử lý "
 "và lưu giữ tùy theo gói dịch vụ Gemini và các điều khoản áp dụng của Google. Cách dữ liệu được sử"
 " dụng khác nhau giữa dịch vụ Gemini trả phí và miễn phí, vì vậy người dùng không nên đưa vào "
 "thông tin nhạy cảm, bí mật hoặc không cần thiết."
@@ -902,10 +902,10 @@ msgstr "11. Yêu cầu về độ tuổi"
 
 #: .\templates\core\privacy.html:178
 msgid ""
-"DataGuida and J.A.R.V.I.S. are intended for users who are at least 18 years old. DataGuida does "
+"DataGuida and Faro are intended for users who are at least 18 years old. DataGuida does "
 "not knowingly seek personal information from children."
 msgstr ""
-"DataGuida và J.A.R.V.I.S. dành cho người dùng từ đủ 18 tuổi trở lên. DataGuida không chủ động thu"
+"DataGuida và Faro dành cho người dùng từ đủ 18 tuổi trở lên. DataGuida không chủ động thu"
 " thập thông tin cá nhân từ trẻ em."
 
 #: .\templates\core\privacy.html:185
@@ -987,11 +987,11 @@ msgstr "3. DataGuida cung cấp những gì"
 #: .\templates\core\terms.html:42
 msgid ""
 "DataGuida provides tools to explore aggregated Data job listings, view job market dashboards, "
-"track applications, and ask supported job market questions through J.A.R.V.I.S."
+"track applications, and ask supported job market questions through Faro"
 msgstr ""
 "DataGuida cung cấp các công cụ để khám phá danh sách job Data được tổng hợp, xem dashboard thị "
 "trường việc làm, theo dõi ứng tuyển và đặt các câu hỏi được hỗ trợ về thị trường việc làm thông "
-"qua J.A.R.V.I.S."
+"qua Faro"
 
 #: .\templates\core\terms.html:49
 msgid ""
@@ -1064,8 +1064,8 @@ msgid "Circumvent rate limits, authentication, safety controls, or technical res
 msgstr "Vượt qua giới hạn tần suất, xác thực, biện pháp an toàn hoặc hạn chế kỹ thuật."
 
 #: .\templates\core\terms.html:74
-msgid "Use J.A.R.V.I.S. to generate unlawful, deceptive, abusive, or harmful content."
-msgstr "Sử dụng J.A.R.V.I.S. để tạo nội dung trái pháp luật, lừa đảo, lạm dụng hoặc gây hại."
+msgid "Use Faro to generate unlawful, deceptive, abusive, or harmful content."
+msgstr "Sử dụng Faro để tạo nội dung trái pháp luật, lừa đảo, lạm dụng hoặc gây hại."
 
 #: .\templates\core\terms.html:75
 msgid "Misrepresent affiliation with DataGuida, an employer, or a recruitment platform."
@@ -1102,34 +1102,34 @@ msgstr ""
 "DataGuida không chịu trách nhiệm về nội dung, bảo mật, tính khả dụng hoặc hành vi của họ."
 
 #: .\templates\core\terms.html:101
-msgid "7. J.A.R.V.I.S. and AI-generated content"
-msgstr "7. J.A.R.V.I.S. và nội dung do AI tạo"
+msgid "7. Faro and AI-generated content"
+msgstr "7. Faro và nội dung do AI tạo"
 
 #: .\templates\core\terms.html:103
 msgid ""
-"J.A.R.V.I.S. uses automated rules, fixed DataGuida tools, and the Google Gemini API to generate "
+"Faro uses automated rules, fixed DataGuida tools, and the Google Gemini API to generate "
 "responses. AI-generated content can be incomplete, outdated, or incorrect."
 msgstr ""
-"J.A.R.V.I.S. sử dụng các quy tắc tự động, công cụ cố định của DataGuida và Google Gemini API để "
+"Faro sử dụng các quy tắc tự động, công cụ cố định của DataGuida và Google Gemini API để "
 "tạo câu trả lời. Nội dung do AI tạo có thể không đầy đủ, lỗi thời hoặc không chính xác."
 
 #: .\templates\core\terms.html:109
 msgid ""
-"J.A.R.V.I.S. is provided for general job market information only. It is not legal, financial, "
+"Faro is provided for general job market information only. It is not legal, financial, "
 "medical, immigration, recruitment, or other professional advice. You are responsible for checking"
 " important information before relying on it."
 msgstr ""
-"J.A.R.V.I.S. chỉ cung cấp thông tin chung về thị trường việc làm. Đây không phải tư vấn pháp lý, "
+"Faro chỉ cung cấp thông tin chung về thị trường việc làm. Đây không phải tư vấn pháp lý, "
 "tài chính, y tế, nhập cư, tuyển dụng hoặc tư vấn chuyên môn khác. Bạn có trách nhiệm kiểm tra "
 "thông tin quan trọng trước khi dựa vào đó."
 
 #: .\templates\core\terms.html:116
 msgid ""
 "Do not submit sensitive, confidential, proprietary, or unnecessary personal information in "
-"J.A.R.V.I.S. questions."
+"Faro questions."
 msgstr ""
 "Không gửi thông tin nhạy cảm, bí mật, độc quyền hoặc thông tin cá nhân không cần thiết trong câu "
-"hỏi cho J.A.R.V.I.S."
+"hỏi cho Faro"
 
 #: .\templates\core\terms.html:123
 msgid "8. Job Tracker and user notes"

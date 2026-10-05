@@ -73,7 +73,7 @@
         input.focus();
     }
 
-    // Reopen the conversation that is currently open on the J.A.R.V.I.S. page (if any).
+    // Reopen the conversation that is currently open on the Faro page (if any).
     async function restore() {
         if (restored || !isSignedIn) return;
         restored = true;
@@ -120,7 +120,7 @@
         panel.hidden = true;
         widget.classList.remove("is-open");
         toggle.setAttribute("aria-expanded", "false");
-        toggle.setAttribute("aria-label", toggle.dataset.openLabel || "Open J.A.R.V.I.S. chat");
+        toggle.setAttribute("aria-label", toggle.dataset.openLabel || "Open Faro chat");
         toggle.focus();
     }
 

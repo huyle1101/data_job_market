@@ -7,7 +7,7 @@ import re
 
 
 SYSTEM_INSTRUCTION = """
-You are J.A.R.V.I.S., the AI assistant of DataGuida.
+You are Faro, the AI assistant of DataGuida.
 
 Answer questions about the Data job market using only the supplied tool result.
 

@@ -2692,7 +2692,7 @@ html[lang="vi"] .tracker-status-dropdown.status-rejected .tracker-status-trigger
     }
 }
 
-/* J.A.R.V.I.S. */
+/* Faro */
 .sr-only {
     position: absolute;
     width: 1px;
@@ -2754,8 +2754,8 @@ html[lang="vi"] .tracker-status-dropdown.status-rejected .tracker-status-trigger
 .jarvis-icon-scan {
     position: absolute;
     inset: 12px;
-    -webkit-mask-image: url("../images/jarvis-icon-transparent.png");
-    mask-image: url("../images/jarvis-icon-transparent.png");
+    -webkit-mask-image: url("../images/jarvis-icon-transparent.png?v=faro1");
+    mask-image: url("../images/jarvis-icon-transparent.png?v=faro1");
     -webkit-mask-position: center;
     mask-position: center;
     -webkit-mask-repeat: no-repeat;
@@ -2992,8 +2992,8 @@ html[lang="vi"] .tracker-status-dropdown.status-rejected .tracker-status-trigger
             #8F2D2D 0%,
             #6F1D1B 100%);
     opacity: 0.95;
-    -webkit-mask-image: url("../images/jarvis-icon-transparent.png");
-    mask-image: url("../images/jarvis-icon-transparent.png");
+    -webkit-mask-image: url("../images/jarvis-icon-transparent.png?v=faro1");
+    mask-image: url("../images/jarvis-icon-transparent.png?v=faro1");
     -webkit-mask-position: center;
     mask-position: center;
     -webkit-mask-repeat: no-repeat;
@@ -3663,9 +3663,9 @@ html[lang="vi"] .tracker-status-dropdown.status-rejected .tracker-status-trigger
 }
 
 
-/* ===== J.A.R.V.I.S. history sidebar + floating bubble ===== */
+/* ===== Faro history sidebar + floating bubble ===== */
 
-/* --- History sidebar (J.A.R.V.I.S. page, signed-in users) --- */
+/* --- History sidebar (Faro page, signed-in users) --- */
 /* Flush layout: the sidebar sits on the page background; the chat card is the only card. */
 .jarvis-container.jarvis-container--history {
     width: calc(100% - 3rem);
@@ -3949,7 +3949,7 @@ html[lang="vi"] .tracker-status-dropdown.status-rejected .tracker-status-trigger
 }
 
 /* --- Floating bubble (Find Jobs, Dashboard, Job Tracker) --- */
-/* Flat widget: white panel, hairline border, same dark-red J.A.R.V.I.S. mark as the J.A.R.V.I.S. page. */
+/* Flat widget: white panel, hairline border, same dark-red Faro mark as the Faro page. */
 .jv-widget,
 .jv-widget * {
     box-sizing: border-box;
@@ -3993,8 +3993,8 @@ html[lang="vi"] .tracker-status-dropdown.status-rejected .tracker-status-trigger
             #6F1D1B 48%,
             #4C1717 100%);
     opacity: 0.92;
-    -webkit-mask-image: url("../images/jarvis-icon-transparent.png");
-    mask-image: url("../images/jarvis-icon-transparent.png");
+    -webkit-mask-image: url("../images/jarvis-icon-transparent.png?v=faro1");
+    mask-image: url("../images/jarvis-icon-transparent.png?v=faro1");
     -webkit-mask-position: center;
     mask-position: center;
     -webkit-mask-repeat: no-repeat;
@@ -4300,8 +4300,8 @@ html[lang="vi"] .tracker-status-dropdown.status-rejected .tracker-status-trigger
     inset: 4px;
     background: linear-gradient(145deg, #8F2D2D 0%, #6F1D1B 100%);
     opacity: 0.95;
-    -webkit-mask-image: url("../images/jarvis-icon-transparent.png");
-    mask-image: url("../images/jarvis-icon-transparent.png");
+    -webkit-mask-image: url("../images/jarvis-icon-transparent.png?v=faro1");
+    mask-image: url("../images/jarvis-icon-transparent.png?v=faro1");
     -webkit-mask-position: center;
     mask-position: center;
     -webkit-mask-repeat: no-repeat;

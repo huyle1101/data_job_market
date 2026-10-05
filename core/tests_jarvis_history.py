@@ -1,4 +1,4 @@
-"""Tests for J.A.R.V.I.S. conversation memory (follow-up questions)."""
+"""Tests for Faro conversation memory (follow-up questions)."""
 import json
 from types import SimpleNamespace
 from unittest.mock import patch

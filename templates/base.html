@@ -179,7 +179,7 @@
                 }
             }
         </style>
-        <link rel="stylesheet" href="{% static 'css/main.css' %}?v=20261005-jv-fix">
+        <link rel="stylesheet" href="{% static 'css/main.css' %}?v=20261005-faro1">
         {% block extra_css %}{% endblock %}
     </head>
     <body class="{% block body_class %}{% endblock %}">
@@ -206,7 +206,6 @@
                          alt="DataGuida"
                          class="jobs-brand-logo">
                 </a>
-
                 <button type="button"
                         class="mobile-nav-toggle"
                         aria-label="Toggle navigation menu"
@@ -216,7 +215,6 @@
                         <path d="M4 7h16M4 12h16M4 17h16"></path>
                     </svg>
                 </button>
-
                 <div id="mobile-navigation" class="mobile-nav-panel">
                     <nav class="jobs-nav">
                         <a href="{% url 'jobs' %}"
@@ -231,9 +229,8 @@
                             {% trans "Job Tracker" %}
                         </a>
                         <a href="{% url 'jarvis' %}"
-                           class="{% if request.resolver_match.url_name == 'jarvis' %}active{% endif %}">J.A.R.V.I.S.</a>
+                           class="{% if request.resolver_match.url_name == 'jarvis' %}active{% endif %}">Faro</a>
                     </nav>
-
                     <div class="jobs-user">
                         <div class="jobs-account">
                             {% if request.user.is_authenticated %}
@@ -250,7 +247,6 @@
                                 </form>
                             {% endif %}
                         </div>
-
                         <form action="{% url 'set_language' %}"
                               method="post"
                               class="language-switch">
@@ -424,84 +420,138 @@
             </script>
         {% endif %}
         {% with page=request.resolver_match.url_name %}
-        {% if page == 'jobs' or page == 'dashboard' or page == 'job_tracker' %}
-        {% if request.user.is_authenticated or request.session.is_guest %}
-        <div id="jarvisBubble"
-             class="jv-widget"
-             data-signed-in="{% if request.user.is_authenticated %}true{% else %}false{% endif %}"
-             data-chat-url="{% url 'jarvis_chat' %}"
-             data-session-url="{% url 'jarvis_session_detail' 0 %}"
-             data-loading-text="{% trans 'Thinking...' %}"
-             data-error-text="{% trans 'J.A.R.V.I.S. could not process that request.' %}"
-             data-sources-text="{% trans 'Related jobs' %}"
-             data-user-label="{% trans 'You' %}"
-             data-job-link-label="{% trans 'Open job details' %}">
-          <button type="button"
-                  id="jarvisBubbleToggle"
-                  class="jv-fab"
-                  aria-expanded="false"
-                  aria-controls="jarvisBubblePanel"
-                  aria-label="{% trans 'Open J.A.R.V.I.S. chat' %}"
-                  data-open-label="{% trans 'Open J.A.R.V.I.S. chat' %}"
-                  data-close-label="{% trans 'Close' %}">
-            <span class="jv-mark jv-fab-mark" aria-hidden="true"></span>
-            <svg class="jv-fab-close" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-          </button>
-          <div id="jarvisBubbleScrim" class="jv-scrim"></div>
-          <section id="jarvisBubblePanel" class="jv-panel" role="dialog" aria-label="J.A.R.V.I.S." hidden>
-            <header class="jv-header">
-              <span class="jv-badge" aria-hidden="true"><span class="jv-mark"></span></span>
-              <div class="jv-brand">
-                <strong class="jv-title">J.A.R.V.I.S.</strong>
-                <span class="jv-subtitle">{% trans 'Jobs, salaries and skills' %}</span>
-              </div>
-              <div class="jv-header-actions">
-                <button type="button" id="jarvisBubbleNew" class="jv-icon-btn" aria-label="{% trans 'New chat' %}" title="{% trans 'New chat' %}">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/></svg>
-                </button>
-                <button type="button" id="jarvisBubbleClose" class="jv-icon-btn" aria-label="{% trans 'Close' %}" title="{% trans 'Close' %}">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-                </button>
-              </div>
-            </header>
-            <div class="jv-body">
-              <div id="jarvisBubbleMessages" class="jv-messages" aria-live="polite"></div>
-              <div id="jarvisBubbleHint" class="jv-empty">
-                <span class="jv-badge jv-badge--lg" aria-hidden="true"><span class="jv-mark"></span></span>
-                <p class="jv-empty-title">{% trans 'What are we looking for today?' %}</p>
-                <div class="jv-suggestions">
-                  {% trans 'Find Data Engineer jobs in Da Nang' as jv_s1 %}
-                  {% trans 'Compare Data Engineer salaries in Hanoi' as jv_s2 %}
-                  {% trans 'Show the top skills for Data Analyst' as jv_s3 %}
-                  <button type="button" class="jv-suggest" data-question="{{ jv_s1 }}">{{ jv_s1 }}</button>
-                  <button type="button" class="jv-suggest" data-question="{{ jv_s2 }}">{{ jv_s2 }}</button>
-                  <button type="button" class="jv-suggest" data-question="{{ jv_s3 }}">{{ jv_s3 }}</button>
-                </div>
-              </div>
-            </div>
-            <div class="jv-footer">
-              <form id="jarvisBubbleForm" class="jv-form">
-                {% csrf_token %}
-                <label class="sr-only" for="jarvisBubbleQuestion">{% trans "Ask J.A.R.V.I.S. a question" %}</label>
-                <textarea id="jarvisBubbleQuestion"
-                          name="question"
-                          rows="1"
-                          maxlength="1500"
-                          placeholder="{% trans 'Ask J.A.R.V.I.S. a question' %}"
-                          required></textarea>
-                <button type="submit" class="jv-send" aria-label="{% trans 'Send question' %}">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
-                </button>
-              </form>
-              <p class="jv-note">{% trans "J.A.R.V.I.S. can make mistakes." %}</p>
-            </div>
-          </section>
-        </div>
-        <script src="{% static 'js/jarvis-core.js' %}?v=20261005-jv-fix" defer></script>
-        <script src="{% static 'js/jarvis-bubble.js' %}?v=20261005-jv-fix" defer></script>
-        {% endif %}
-        {% endif %}
+            {% if page == 'jobs' or page == 'dashboard' or page == 'job_tracker' %}
+                {% if request.user.is_authenticated or request.session.is_guest %}
+                    <div id="jarvisBubble"
+                         class="jv-widget"
+                         data-signed-in="{% if request.user.is_authenticated %}true{% else %}false{% endif %}"
+                         data-chat-url="{% url 'jarvis_chat' %}"
+                         data-session-url="{% url 'jarvis_session_detail' 0 %}"
+                         data-loading-text="{% trans 'Thinking...' %}"
+                         data-error-text="{% trans 'Faro could not process that request.' %}"
+                         data-sources-text="{% trans 'Related jobs' %}"
+                         data-user-label="{% trans 'You' %}"
+                         data-job-link-label="{% trans 'Open job details' %}">
+                        <button type="button"
+                                id="jarvisBubbleToggle"
+                                class="jv-fab"
+                                aria-expanded="false"
+                                aria-controls="jarvisBubblePanel"
+                                aria-label="{% trans 'Open Faro chat' %}"
+                                data-open-label="{% trans 'Open Faro chat' %}"
+                                data-close-label="{% trans 'Close' %}">
+                            <span class="jv-mark jv-fab-mark" aria-hidden="true"></span>
+                            <svg class="jv-fab-close"
+                                 viewBox="0 0 24 24"
+                                 width="24"
+                                 height="24"
+                                 fill="none"
+                                 stroke="currentColor"
+                                 stroke-width="1.8"
+                                 stroke-linecap="round"
+                                 stroke-linejoin="round"
+                                 aria-hidden="true">
+                                <path d="M18 6 6 18" />
+                                <path d="m6 6 12 12" />
+                            </svg>
+                        </button>
+                        <div id="jarvisBubbleScrim" class="jv-scrim"></div>
+                        <section id="jarvisBubblePanel"
+                                 class="jv-panel"
+                                 role="dialog"
+                                 aria-label="Faro"
+                                 hidden>
+                            <header class="jv-header">
+                                <span class="jv-badge" aria-hidden="true"><span class="jv-mark"></span></span>
+                                <div class="jv-brand">
+                                    <strong class="jv-title">Faro</strong>
+                                    <span class="jv-subtitle">{% trans 'Jobs, salaries and skills' %}</span>
+                                </div>
+                                <div class="jv-header-actions">
+                                    <button type="button"
+                                            id="jarvisBubbleNew"
+                                            class="jv-icon-btn"
+                                            aria-label="{% trans 'New chat' %}"
+                                            title="{% trans 'New chat' %}">
+                                        <svg viewBox="0 0 24 24"
+                                             fill="none"
+                                             stroke="currentColor"
+                                             stroke-width="1.8"
+                                             stroke-linecap="round"
+                                             stroke-linejoin="round"
+                                             aria-hidden="true">
+                                            <path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                                            <path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z" />
+                                        </svg>
+                                    </button>
+                                    <button type="button"
+                                            id="jarvisBubbleClose"
+                                            class="jv-icon-btn"
+                                            aria-label="{% trans 'Close' %}"
+                                            title="{% trans 'Close' %}">
+                                        <svg viewBox="0 0 24 24"
+                                             fill="none"
+                                             stroke="currentColor"
+                                             stroke-width="1.8"
+                                             stroke-linecap="round"
+                                             stroke-linejoin="round"
+                                             aria-hidden="true">
+                                            <path d="M18 6 6 18" />
+                                            <path d="m6 6 12 12" />
+                                        </svg>
+                                    </button>
+                                </div>
+                            </header>
+                            <div class="jv-body">
+                                <div id="jarvisBubbleMessages" class="jv-messages" aria-live="polite"></div>
+                                <div id="jarvisBubbleHint" class="jv-empty">
+                                    <span class="jv-badge jv-badge--lg" aria-hidden="true"><span class="jv-mark"></span></span>
+                                    <p class="jv-empty-title">{% trans 'What are we looking for today?' %}</p>
+                                    <div class="jv-suggestions">
+                                        {% trans 'Find Data Engineer jobs in Da Nang' as jv_s1 %}
+                                        {% trans 'Compare Data Engineer salaries in Hanoi' as jv_s2 %}
+                                        {% trans 'Show the top skills for Data Analyst' as jv_s3 %}
+                                        <button type="button" class="jv-suggest" data-question="{{ jv_s1 }}">{{ jv_s1 }}</button>
+                                        <button type="button" class="jv-suggest" data-question="{{ jv_s2 }}">{{ jv_s2 }}</button>
+                                        <button type="button" class="jv-suggest" data-question="{{ jv_s3 }}">{{ jv_s3 }}</button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="jv-footer">
+                                <form id="jarvisBubbleForm" class="jv-form">
+                                    {% csrf_token %}
+                                    <label class="sr-only" for="jarvisBubbleQuestion">{% trans "Ask Faro a question" %}</label>
+                                    <textarea id="jarvisBubbleQuestion"
+                                              name="question"
+                                              rows="1"
+                                              maxlength="1500"
+                                              placeholder="{% trans 'Ask Faro a question' %}"
+                                              required></textarea>
+                                    <button type="submit"
+                                            class="jv-send"
+                                            aria-label="{% trans 'Send question' %}">
+                                        <svg viewBox="0 0 24 24"
+                                             fill="none"
+                                             stroke="currentColor"
+                                             stroke-width="2"
+                                             stroke-linecap="round"
+                                             stroke-linejoin="round"
+                                             aria-hidden="true">
+                                            <path d="m5 12 7-7 7 7" />
+                                            <path d="M12 19V5" />
+                                        </svg>
+                                    </button>
+                                </form>
+                                <p class="jv-note">{% trans "Faro can make mistakes." %}</p>
+                            </div>
+                        </section>
+                    </div>
+                    <script src="{% static 'js/jarvis-core.js' %}?v=20261005-jv-fix" defer></script>
+                    <script src="{% static 'js/jarvis-bubble.js' %}?v=20261005-jv-fix" defer></script>
+                {% endif %}
+            {% endif %}
         {% endwith %}
-        {% block scripts %}{% endblock %}
+        {% block scripts %}
+        {% endblock %}
     </body>
 </html>

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load static i18n %}
-{% block title %}J.A.R.V.I.S. | DataGuida{% endblock %}
+{% block title %}Faro | DataGuida{% endblock %}
 {% block body_class %}jarvis-page{% endblock %}
 {% block content %}
   {% translate "Find Data Engineer jobs in Da Nang" as prompt_find_jobs %}
@@ -18,7 +18,7 @@
           <p id="jarvisGreeting" class="jarvis-greeting"></p>
           <p class="jarvis-warning">
             <span aria-hidden="true">⚠</span>
-            {% trans "J.A.R.V.I.S. is in Beta and may provide inaccurate results." %}
+            {% trans "Faro is in Beta and may provide inaccurate results." %}
           </p>
           <div class="jarvis-suggestions"
                aria-label="{% trans 'Suggested questions' %}">
@@ -47,11 +47,11 @@
             </div>
           </div>
           <div id="jarvisGreetings" hidden>
-            <span data-greeting="Hey {name}, J.A.R.V.I.S. at your service."></span>
-            <span data-greeting="Ready when you are, {name}. J.A.R.V.I.S. is online."></span>
-            <span data-greeting="What are we looking for today? J.A.R.V.I.S. is ready."></span>
-            <span data-greeting="J.A.R.V.I.S. here. Let’s explore the Data job market."></span>
-            <span data-greeting="Jobs, salaries, or skills? J.A.R.V.I.S. can help."></span>
+            <span data-greeting="Hey {name}, Faro at your service."></span>
+            <span data-greeting="Ready when you are, {name}. Faro is online."></span>
+            <span data-greeting="What are we looking for today? Faro is ready."></span>
+            <span data-greeting="Faro here. Let’s explore the Data job market."></span>
+            <span data-greeting="Jobs, salaries, or skills? Faro can help."></span>
           </div>
           <span id="jarvisUserName" hidden>
             {% if request.user.is_authenticated %}
@@ -68,22 +68,22 @@
         <div id="jarvisMessages"
              class="jarvis-messages"
              aria-live="polite"
-             aria-label="{% trans 'Conversation with J.A.R.V.I.S.' %}"></div>
+             aria-label="{% trans 'Conversation with Faro' %}"></div>
         <div class="jarvis-composer">
           <p class="jarvis-warning jarvis-warning-chat">
             <span aria-hidden="true">⚠</span>
-            {% trans "J.A.R.V.I.S. is in Beta and may provide inaccurate results." %}
+            {% trans "Faro is in Beta and may provide inaccurate results." %}
           </p>
           <form id="jarvisForm"
                 class="jarvis-form"
                 data-chat-url="{% url 'jarvis_chat' %}"
                 data-loading-text="{% trans 'Thinking...' %}"
-                data-error-text="{% trans 'J.A.R.V.I.S. could not process that request.' %}"
+                data-error-text="{% trans 'Faro could not process that request.' %}"
                 data-sources-text="{% trans 'Related jobs' %}"
                 data-user-label="{% trans 'You' %}"
                 data-job-link-label="{% trans 'Open job details' %}">
             {% csrf_token %}
-            <label class="sr-only" for="jarvisQuestion">{% trans "Ask J.A.R.V.I.S. a question" %}</label>
+            <label class="sr-only" for="jarvisQuestion">{% trans "Ask Faro a question" %}</label>
             <textarea id="jarvisQuestion"
                       name="question"
                       rows="1"
