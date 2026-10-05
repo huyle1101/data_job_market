@@ -1,4 +1,4 @@
-"""Per-request JSONL log for the J.A.R.V.I.S. RAG flow.
+"""Per-request JSONL log for the Faro RAG flow.
 
 One JSON line per question goes to rag_logs/rag_YYYY-MM-DD.jsonl, plus a short
 summary line on stdout (visible with `docker logs`). The log never contains user

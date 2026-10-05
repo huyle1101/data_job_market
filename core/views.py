@@ -436,12 +436,12 @@ def jarvis_chat(request):
             status=400,
         )
     except Exception as exc:
-        logger.exception("J.A.R.V.I.S. request failed.")
+        logger.exception("Faro request failed.")
         rag_log.finish("error", error=rag_log.describe(exc))
         return JsonResponse(
             {
                 "ok": False,
-                "error": "J.A.R.V.I.S. could not process that request.",
+                "error": "Faro could not process that request.",
             },
             status=503,
         )
@@ -460,13 +460,13 @@ def jarvis_chat(request):
                 request.user, chat_session, question, result
             )
         except Exception:
-            logger.exception("Could not save J.A.R.V.I.S. conversation history.")
+            logger.exception("Could not save Faro conversation history.")
 
     return JsonResponse(response_data)
 
 
 # ---------------------------------------------------------------------------
-# J.A.R.V.I.S. conversation history (signed-in users only)
+# Faro conversation history (signed-in users only)
 # ---------------------------------------------------------------------------
 SESSION_TITLE_LENGTH = 60
 SESSION_LIST_LIMIT = 200  # display cap for the sidebar only; nothing is deleted
@@ -504,7 +504,7 @@ def _load_chat_history(chat_session):
             .values("role", "content")[:HISTORY_MESSAGES_TO_LOAD]
         )
     except Exception:
-        logger.exception("Could not load J.A.R.V.I.S. conversation history.")
+        logger.exception("Could not load Faro conversation history.")
         return []
     rows.reverse()
     return rows

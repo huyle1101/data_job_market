@@ -354,7 +354,7 @@ class JarvisEndpointTests(TestCase):
         self.assertEqual(response.status_code, 503)
         self.assertEqual(
             response.json()["error"],
-            "J.A.R.V.I.S. could not process that request.",
+            "Faro could not process that request.",
         )
         mock_logger.assert_called_once()
 
@@ -455,7 +455,7 @@ class GeminiClientTests(SimpleTestCase):
 
 
 # ---------------------------------------------------------------------------
-# J.A.R.V.I.S. conversation history
+# Faro conversation history
 # ---------------------------------------------------------------------------
 import json
 
