@@ -64,6 +64,7 @@ def begin(question: str, language: str, logged_in: bool) -> None:
         "question": question,
         "form": None,
         "sources_found": None,
+        "history": None,
         "llm_calls": [],
         "ms": {},
         "open": {},
@@ -110,6 +111,17 @@ def set_sources_found(result) -> None:
     box = _box.get()
     if box is not None:
         box["sources_found"] = len(getattr(result, "sources", None) or [])
+
+
+@_safe
+def set_history(form_questions: int, answer_messages: int) -> None:
+    """How many earlier messages the two Gemini steps were given (0 = none)."""
+    box = _box.get()
+    if box is not None:
+        box["history"] = {
+            "form_questions": int(form_questions),
+            "answer_messages": int(answer_messages),
+        }
 
 
 @_safe
@@ -174,6 +186,7 @@ def finish(status: str | None = None, answer: str | None = None,
         "question": box["question"][:MAX_TEXT_CHARS],
         "form": box["form"],
         "tools": tools,
+        "history": box.get("history"),
         "llm_calls": box["llm_calls"],
         "sources_shown": sources_shown or 0,
         "ms": ms,
