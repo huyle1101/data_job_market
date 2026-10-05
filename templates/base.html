@@ -179,7 +179,7 @@
                 }
             }
         </style>
-        <link rel="stylesheet" href="{% static 'css/main.css' %}?v=20260727-mobile-nav-2">
+        <link rel="stylesheet" href="{% static 'css/main.css' %}?v=20261005-jv-fix">
         {% block extra_css %}{% endblock %}
     </head>
     <body class="{% block body_class %}{% endblock %}">
@@ -497,8 +497,8 @@
             </div>
           </section>
         </div>
-        <script src="{% static 'js/jarvis-core.js' %}" defer></script>
-        <script src="{% static 'js/jarvis-bubble.js' %}" defer></script>
+        <script src="{% static 'js/jarvis-core.js' %}?v=20261005-jv-fix" defer></script>
+        <script src="{% static 'js/jarvis-bubble.js' %}?v=20261005-jv-fix" defer></script>
         {% endif %}
         {% endif %}
         {% endwith %}
