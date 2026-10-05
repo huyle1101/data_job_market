@@ -420,11 +420,14 @@ def jarvis_chat(request):
                 status=404,
             )
 
+    history = _load_chat_history(chat_session)
+
     rag_log.begin(question, request.LANGUAGE_CODE, request.user.is_authenticated)
     try:
         result = answer_question(
             question,
             language=request.LANGUAGE_CODE,
+            history=history,
         ).to_dict()
     except ValueError as exc:
         rag_log.finish("rejected", error=rag_log.describe(exc))
@@ -481,6 +484,30 @@ def _history_not_found():
         {"ok": False, "error": "Conversation not found."},
         status=404,
     )
+
+
+def _load_chat_history(chat_session):
+    """The last messages of an open conversation, oldest first, for follow-up questions.
+
+    Called BEFORE the current turn is saved, so it never contains the current question.
+    Returns [] for a new conversation, for guests, or if the database read fails
+    (the question is then answered on its own, as before).
+    """
+    if chat_session is None:
+        return []
+    from jarvis.router import HISTORY_MESSAGES_TO_LOAD
+
+    try:
+        rows = list(
+            ChatMessage.objects.filter(session=chat_session)
+            .order_by("-created_at", "-id")
+            .values("role", "content")[:HISTORY_MESSAGES_TO_LOAD]
+        )
+    except Exception:
+        logger.exception("Could not load J.A.R.V.I.S. conversation history.")
+        return []
+    rows.reverse()
+    return rows
 
 
 def _save_chat_turn(user, chat_session, question, result):
