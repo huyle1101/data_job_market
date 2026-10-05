@@ -4539,7 +4539,7 @@ html[lang="vi"] .tracker-status-dropdown.status-rejected .tracker-status-trigger
 /* Phones/tablets: the hero row may not be squeezed below its content. */
 @media (max-width: 900px) {
     .jarvis-shell:not(.has-conversation) {
-        grid-template-rows: minmax(auto, 1fr) auto;
+        grid-template-rows: minmax(min-content, 1fr) auto;
     }
 
     .jarvis-shell:not(.has-conversation) .jarvis-hero > * {
