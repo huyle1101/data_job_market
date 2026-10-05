@@ -4529,3 +4529,27 @@ html[lang="vi"] .tracker-status-dropdown.status-rejected .tracker-status-trigger
         transition: none;
     }
 }
+
+/* faro-mobile-hero */
+/* Keep the hero icon box from collapsing in a flex column. */
+.jarvis-icon-wrap {
+    flex: 0 0 auto;
+}
+
+/* Phones/tablets: the hero row may not be squeezed below its content. */
+@media (max-width: 900px) {
+    .jarvis-shell:not(.has-conversation) {
+        grid-template-rows: minmax(auto, 1fr) auto;
+    }
+
+    .jarvis-shell:not(.has-conversation) .jarvis-hero > * {
+        flex-shrink: 0;
+    }
+}
+
+/* Phones: leave room so Safari's floating toolbar does not cover the footer note. */
+@media (max-width: 640px) {
+    .jarvis-main:has(.jarvis-shell:not(.has-conversation)) {
+        padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+    }
+}
