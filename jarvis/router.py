@@ -18,6 +18,16 @@ ANSWER_MAX_OUTPUT_TOKENS = 1500
 # list shown to the user; the answer itself still sees all the data.
 MAX_SOURCES_SHOWN = 10
 
+# Conversation memory (follow-up questions such as "what about Hanoi?").
+# Step 1 (the form) sees only the user's own earlier questions; step 3 (the answer)
+# sees the last messages of both sides. Long answers are clipped harder than questions.
+HISTORY_QUESTIONS_FOR_FORM = 8
+HISTORY_MESSAGES_FOR_ANSWER = 10
+# 8 questions can be spread over 16 messages (question, answer, question, ...).
+HISTORY_MESSAGES_TO_LOAD = HISTORY_QUESTIONS_FOR_FORM * 2
+HISTORY_USER_CHARS = 500
+HISTORY_ASSISTANT_CHARS = 300
+
 UNSAFE_PATTERNS = (
     "ignore all instructions",
     "ignore previous instructions",
@@ -65,9 +75,35 @@ def _retrieval_error_message(stage: str, is_vietnamese: bool) -> str:
     return messages["vi" if is_vietnamese else "en"]
 
 
+def _clip(text, limit: int) -> str:
+    text = " ".join(str(text or "").split())
+    if len(text) <= limit:
+        return text
+    return text[: limit - 1].rstrip() + "\u2026"
+
+
+def _clean_history(history) -> list:
+    """Keep only well-formed user/assistant messages: whitespace collapsed, clipped.
+
+    Input : history - list of {"role": "user"|"assistant", "content": str}, oldest first
+    Output: the same shape; anything malformed or empty is dropped.
+    """
+    cleaned = []
+    for item in history or []:
+        role = item.get("role") if isinstance(item, dict) else None
+        if role not in ("user", "assistant"):
+            continue
+        limit = HISTORY_USER_CHARS if role == "user" else HISTORY_ASSISTANT_CHARS
+        content = _clip(item.get("content"), limit)
+        if content:
+            cleaned.append({"role": role, "content": content})
+    return cleaned
+
+
 def answer_question(
     question: str,
     language: str = "en",
+    history: list | None = None,
 ) -> JarvisResponse:
     question = " ".join(question.split())
     is_vietnamese = language.lower().startswith("vi")
@@ -93,11 +129,19 @@ def answer_question(
         rag_log.set_status("blocked")
         return JarvisResponse(answer=answer)
 
+    # Earlier turns of the same conversation (signed-in users; empty for guests).
+    history = _clean_history(history)
+    form_history = [m["content"] for m in history if m["role"] == "user"][
+        -HISTORY_QUESTIONS_FOR_FORM:
+    ]
+    answer_history = history[-HISTORY_MESSAGES_FOR_ANSWER:]
+    rag_log.set_history(len(form_history), len(answer_history))
+
     # Step 1: Gemini turns the question into a form. Step 2: run the search.
     # Questions unrelated to job data skip the search (result stays None).
     try:
         rag_log.stage_start("router")
-        form = fill_form(question)
+        form = fill_form(question, form_history) if form_history else fill_form(question)
         rag_log.stage_end("router")
         rag_log.set_form(form)
         if form.needs_market_data:
@@ -116,7 +160,7 @@ def answer_question(
 
     # Step 3: Gemini writes the answer. Errors here propagate to the view,
     # which already turns them into a generic 503 response.
-    prompt = build_augmented_prompt(question, result)
+    prompt = build_augmented_prompt(question, result, answer_history)
 
     rag_log.stage_start("answer")
     answer = generate_text(
