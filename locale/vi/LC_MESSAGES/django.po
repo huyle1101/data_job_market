@@ -927,12 +927,8 @@ msgid "13. Contact"
 msgstr "Contract"
 
 #: .\templates\core\privacy.html:196
-msgid ""
-"For privacy questions or requests, contact the DataGuida creator. Replace the placeholder email "
-"below with the official DataGuida contact address before deployment."
-msgstr ""
-"Đối với câu hỏi hoặc yêu cầu về quyền riêng tư, hãy liên hệ với người tạo DataGuida. Hãy thay địa"
-" chỉ email mẫu bên dưới bằng địa chỉ liên hệ chính thức của DataGuida trước khi triển khai."
+msgid "For privacy questions or requests, contact the DataGuida creator."
+msgstr "Đối với câu hỏi hoặc yêu cầu về quyền riêng tư, hãy liên hệ với người tạo DataGuida."
 
 #: .\templates\core\terms.html:5
 msgid "Read the terms that apply when using DataGuida and its job market tools."
@@ -1269,12 +1265,8 @@ msgid "16. Contact"
 msgstr "Contract"
 
 #: .\templates\core\terms.html:220
-msgid ""
-"For questions about these terms, contact the DataGuida creator. Replace the placeholder email "
-"below with the official DataGuida contact address before deployment."
-msgstr ""
-"Nếu có câu hỏi về các điều khoản này, hãy liên hệ với người tạo DataGuida. Hãy thay địa chỉ email"
-" mẫu bên dưới bằng địa chỉ liên hệ chính thức của DataGuida trước khi triển khai."
+msgid "For questions about these terms, contact the DataGuida creator."
+msgstr "Nếu có câu hỏi về các điều khoản này, hãy liên hệ với người tạo DataGuida."
 
 #: templates/core/home.html:48 templates/core/home.html:71
 msgid "Log in"
@@ -1436,3 +1428,6 @@ msgstr "Hôm nay bạn muốn tìm gì?"
 
 msgid "Jobs, salaries and skills"
 msgstr "Việc làm, mức lương và kỹ năng"
+
+msgid "October 5, 2026"
+msgstr "5 tháng 10, 2026"
