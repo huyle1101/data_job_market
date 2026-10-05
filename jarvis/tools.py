@@ -1,7 +1,7 @@
 import logging
 
 from jarvis.client import embed_texts, generate_text
-from jarvis.prompts import build_retrieval_prompt
+from jarvis.prompts import build_retrieval_input, build_retrieval_prompt
 from jarvis.schema_context import load_enum_values, load_skill_lookup
 from jarvis.schemas import (
     QueryMetadata,
@@ -36,8 +36,11 @@ class RetrievalError(Exception):
         self.stage = stage
 
 
-def fill_form(question: str) -> QueryMetadata:
+def fill_form(question: str, history: list[str] | None = None) -> QueryMetadata:
     """Step 1: let Gemini fill in the form (QueryMetadata) for one question.
+
+    history: the user's earlier questions in this conversation, oldest first (or None).
+    Only used to understand follow-ups such as "what about Hanoi?".
 
     Input : question - the user's question, e.g.
                        "Luong Data Analyst o Ha Noi co nhieu khong?"
@@ -50,7 +53,7 @@ def fill_form(question: str) -> QueryMetadata:
         skill_lookup = load_skill_lookup()
 
         raw = generate_text(
-            prompt=question,
+            prompt=build_retrieval_input(question, history),
             system_instruction=build_retrieval_prompt(enums),
             response_schema=build_response_schema(enums),
             max_output_tokens=FORM_MAX_OUTPUT_TOKENS,
