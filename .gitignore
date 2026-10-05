@@ -41,7 +41,7 @@ shared/manual_login.py
 backup/
 logs_old/
 staticfiles/
-# jarvis/*.md
+jarvis/*.md
 rag_logs/
 
 
