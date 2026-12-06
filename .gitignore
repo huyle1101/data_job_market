@@ -43,6 +43,7 @@ logs_old/
 staticfiles/
 jarvis/*.md
 rag_logs/
+**.zip
 
 
 # Added by ggshield
