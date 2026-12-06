@@ -44,6 +44,8 @@ staticfiles/
 jarvis/*.md
 rag_logs/
 **.zip
+ops/
+.claude/
 
 
 # Added by ggshield
