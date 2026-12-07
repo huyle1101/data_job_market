@@ -1,93 +1,145 @@
-version: '3.8'
+# Cấu hình đã gia cố (12/2026).
+# - Tên project mới (`dataguida`), container và volume mới: KHÔNG đụng tới container/volume cũ
+#   của project `data_job_market` (giữ làm bằng chứng). Không khai báo volume cũ ở đây để
+#   `docker compose down -v` không thể xoá nhầm chúng.
+# - Bí mật DB/Metabase nằm NGOÀI thư mục repo (../dataguida-secrets/, quyền 700/600), vì
+#   container Django mount cả thư mục repo vào /app.
+name: dataguida
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   db:
-    image: pgvector/pgvector:pg15
-    container_name: postgres
-    ports:
-      - "SERVER_IP:5432:5432"
+    image: pgvector/pgvector:0.8.7-pg15-trixie
+    container_name: dg_postgres
+    env_file:
+      - ../dataguida-secrets/postgres.env   # POSTGRES_USER, POSTGRES_PASSWORD (superuser, chỉ dùng khi bảo trì)
     environment:
-      POSTGRES_DB: ${DB_NAME}
-      POSTGRES_USER: ${DB_USER}
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: postgres
       TZ: Asia/Ho_Chi_Minh
+    command:
+      - postgres
+      - -c
+      - log_connections=on
+      - -c
+      - log_disconnections=on
+      - -c
+      - log_statement=ddl
+      - -c
+      - "log_line_prefix=%m [%p] %q%u@%d %h "
     volumes:
-      - postgres_data:/var/lib/postgresql/data
-      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+      - pgdata_v2:/var/lib/postgresql/data
+    tmpfs:
+      - /tmp:noexec,nosuid,nodev,size=64m
+    shm_size: 256m
+    mem_limit: 1g
+    security_opt:
+      - no-new-privileges:true
     healthcheck:
-      test: [ "CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}" ]
-      interval: 5s
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d postgres"]
+      interval: 10s
       timeout: 5s
       retries: 5
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
+    logging: *default-logging
     networks:
-      - app_network
-    restart: unless-stopped
-
-  metabase:
-    image: metabase/metabase:v0.62.4
-    container_name: metabase_dashboard
-    ports:
-      - "127.0.0.1:3000:3000"
-    environment:
-      MB_DB_TYPE: postgres
-      MB_DB_DBNAME: ${METABASE_DB_NAME}
-      MB_DB_PORT: 5432
-      MB_DB_USER: ${DB_USER}
-      MB_DB_PASS: ${DB_PASSWORD}
-      MB_DB_HOST: db
-      TZ: Asia/Ho_Chi_Minh
-    volumes:
-      - metabase_data:/metabase.db
-    depends_on:
       db:
-        condition: service_healthy
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
-    networks:
-      - app_network
+        ipv4_address: 172.30.0.10
     restart: unless-stopped
 
   django_web:
     build: .
-    container_name: django_app
+    container_name: dg_django
     command: >
       gunicorn django_core.wsgi:application --bind 0.0.0.0:8000 --workers 3 --threads 2 --timeout 120 --access-logfile - --error-logfile -
     ports:
       - "127.0.0.1:8000:8000"
     env_file:
-      - .env
+      - .env   # DJANGO_SECRET_KEY, DB_PASSWORD (role django_app), GEMINI_*...
     environment:
-      - DB_HOST=db
-      - DB_NAME=${DB_NAME}
-      - DB_USER=${DB_USER}
-      - DB_PASSWORD=${DB_PASSWORD}
-      - DB_PORT=5432
-      - TZ=Asia/Ho_Chi_Minh
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: data_job_market
+      DB_USER: django_app
+      TZ: Asia/Ho_Chi_Minh
     volumes:
       - ./:/app
     depends_on:
       db:
         condition: service_healthy
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
+    mem_limit: 512m
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen(u.Request('http://127.0.0.1:8000/about/', headers={'Host': 'localhost'}), timeout=10)"]
+      interval: 30s
+      timeout: 15s
+      retries: 3
+      start_period: 30s
+    logging: *default-logging
     networks:
-      - app_network
+      - db
+      - web   # Django cần ra internet (Gemini API)
+    restart: unless-stopped
+
+  metabase:
+    image: metabase/metabase:v0.65.8
+    container_name: dg_metabase
+    ports:
+      - "127.0.0.1:3000:3000"
+    env_file:
+      - ../dataguida-secrets/metabase.env   # MB_DB_PASS, MB_ENCRYPTION_SECRET_KEY
+    environment:
+      MB_DB_TYPE: postgres
+      MB_DB_HOST: db
+      MB_DB_PORT: "5432"
+      MB_DB_DBNAME: metabase_db
+      MB_DB_USER: metabase_app          # chủ sở hữu metabase_db, KHÔNG phải superuser
+      JAVA_OPTS: "-Xmx768m -XX:-UseBASE64Intrinsics"   # giảm thiểu Java4Shell, giữ cả khi JRE đã vá
+      MB_SITE_URL: https://dashboard.dataguida.vn
+      MB_PASSWORD_COMPLEXITY: strong
+      MAX_SESSION_AGE: "720"            # phút; biến này không có tiền tố MB_
+      MB_SESSION_TIMEOUT: '{"amount":2,"unit":"hours"}'
+      MB_ENABLE_PUBLIC_SHARING: "true"  # cần cho dashboard nhúng trên website
+      MB_ENABLE_EMBEDDING_MODULAR: "false"
+      MB_ENABLE_EMBEDDING_SDK: "false"
+      MB_ENABLE_EMBEDDING_INTERACTIVE: "false"
+      MB_ENABLE_XRAYS: "false"
+      MB_CHECK_FOR_UPDATES: "false"
+      MB_ANON_TRACKING_ENABLED: "false"
+      TZ: Asia/Ho_Chi_Minh
+    depends_on:
+      db:
+        condition: service_healthy
+    mem_limit: 1280m
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "curl --fail -sI http://localhost:3000/api/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 180s
+    logging: *default-logging
+    networks:
+      - db
+      - mb_front
     restart: unless-stopped
 
 networks:
-  app_network:
-    driver: bridge
+  db:
+    internal: true          # không ra được internet
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+  web: {}
+  mb_front:
+    # Chỉ để publish 127.0.0.1:3000; tắt NAT nên Metabase không ra được internet.
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "false"
 
 volumes:
-  postgres_data:
-  metabase_data:
+  pgdata_v2:
