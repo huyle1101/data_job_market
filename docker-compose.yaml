@@ -114,7 +114,7 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    mem_limit: 1280m
+    mem_limit: 1536m   # 1280m chạm trần liên tục với Metabase 0.65 (Xmx768m + metaspace/code cache)
     security_opt:
       - no-new-privileges:true
     healthcheck:
