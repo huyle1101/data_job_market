@@ -1,0 +1,179 @@
+{% load i18n %}
+{% comment %}
+Key terms pop-up.
+  mode="gate" (default; login and sign-up pages): opens before signing up or entering as a guest,
+      and on its own after a first login (terms_pending), where agreeing finishes the login.
+  mode="view" (every other page): only opened by the "Key terms" button.
+Agreement is stored per account on the server (TermsAcceptance), never in the browser.
+{% endcomment %}
+<div id="termsModal"
+     class="terms-modal"
+     role="dialog"
+     aria-modal="true"
+     aria-labelledby="termsModalTitle"
+     aria-describedby="termsModalLead"
+     data-mode="{{ mode|default:'gate' }}"
+     {% if terms_pending %}data-auto-open{% endif %}
+     hidden>
+    <div class="terms-modal-backdrop"></div>
+    <div class="terms-modal-dialog">
+        <div class="terms-modal-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <path d="M14 2v6h6"></path>
+                <path d="M9 13h6"></path>
+                <path d="M9 17h4"></path>
+            </svg>
+        </div>
+        <h2 id="termsModalTitle">{% if mode == "view" %}{% trans "Key terms of use" %}{% else %}{% trans "Before you continue" %}{% endif %}</h2>
+        <p id="termsModalLead" class="terms-modal-lead">{% trans "The most important points of the DataGuida Terms of Use:" %}</p>
+        <ul class="terms-modal-list">
+            <li>
+                <span class="terms-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></span>
+                <span><strong>{% trans "We do not collect personal information" %}</strong>{% trans "You only need a username and a password." %}</span>
+            </li>
+            <li>
+                <span class="terms-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></span>
+                <span><strong>{% trans "We do not share personal information" %}</strong>{% trans "Your data is never sold or shared with third parties." %}</span>
+            </li>
+            <li>
+                <span class="terms-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></span>
+                <span><strong>{% trans "Job listings come from third parties" %}</strong>{% trans "Always check salary, requirements and the employer on the original source before applying." %}</span>
+            </li>
+            <li>
+                <span class="terms-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></span>
+                <span><strong>{% trans "Faro is an AI assistant and can make mistakes" %}</strong>{% trans "Its answers are not professional advice. Do not share personal information with it." %}</span>
+            </li>
+            <li>
+                <span class="terms-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></span>
+                <span><strong>{% trans "We store your Faro chat history" %}</strong>{% trans "when you are signed in, to improve answer quality. You can view it, delete it or turn saving off at any time." %}</span>
+            </li>
+            <li>
+                <span class="terms-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></span>
+                <span><strong>{% trans "No scraping or abuse" %}</strong>{% trans "Do not use automated tools to copy data or try to bypass security." %}</span>
+            </li>
+        </ul>
+        <p class="terms-modal-links">
+            {% trans "Read the full" %}
+            <a href="{% url 'terms' %}" target="_blank" rel="noopener">{% trans "Terms of Use" %}</a>
+            {% trans "and" %}
+            <a href="{% url 'privacy' %}" target="_blank" rel="noopener">{% trans "Privacy Policy" %}</a>.
+        </p>
+        {% if terms_pending %}
+            <p class="terms-modal-note">{% trans "This is your first login with this account. Please agree to the key terms to continue." %}</p>
+            <div class="terms-modal-actions">
+                <form method="post" action="{% url 'decline_terms' %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-outline" data-terms-cancel>{% trans "Cancel" %}</button>
+                </form>
+                <form method="post" action="{% url 'accept_terms' %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-primary" data-terms-accept>{% trans "I agree and continue" %}</button>
+                </form>
+            </div>
+        {% elif mode == "view" %}
+            <div class="terms-modal-actions">
+                <button type="button" class="btn btn-primary" data-terms-accept>{% trans "Got it" %}</button>
+            </div>
+        {% else %}
+            <div class="terms-modal-actions">
+                <button type="button" class="btn btn-primary" data-terms-accept>{% trans "I agree and continue" %}</button>
+            </div>
+        {% endif %}
+    </div>
+</div>
+<script>
+    (() => {
+        const modal = document.getElementById("termsModal");
+        if (!modal) return;
+
+        const acceptButton = modal.querySelector("[data-terms-accept]");
+        const isPendingLogin = modal.hasAttribute("data-auto-open");
+        const isGate = modal.dataset.mode !== "view";
+        let lastFocus = null;
+        let pending = null;
+        let acceptedHere = false;
+
+        function open() {
+            lastFocus = document.activeElement;
+            modal.hidden = false;
+            modal.classList.remove("is-closing");
+            document.body.classList.add("has-modal");
+            setTimeout(() => acceptButton.focus({ preventScroll: true }), 50);
+        }
+
+        function close() {
+            modal.classList.add("is-closing");
+            document.body.classList.remove("has-modal");
+            setTimeout(() => {
+                modal.hidden = true;
+                modal.classList.remove("is-closing");
+                if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
+            }, 220);
+        }
+
+        // Escape / backdrop: after a first login this cancels the login too.
+        function dismiss() {
+            pending = null;
+            if (isPendingLogin) {
+                modal.querySelector("[data-terms-cancel]").closest("form").submit();
+                return;
+            }
+            close();
+        }
+
+        // Keep keyboard focus inside the dialog while it is open.
+        modal.addEventListener("keydown", event => {
+            if (event.key === "Escape") {
+                dismiss();
+                return;
+            }
+            if (event.key !== "Tab") return;
+            const focusable = [...modal.querySelectorAll("a[href], button")];
+            const first = focusable[0];
+            const last = focusable[focusable.length - 1];
+            if (event.shiftKey && document.activeElement === first) {
+                event.preventDefault();
+                last.focus();
+            } else if (!event.shiftKey && document.activeElement === last) {
+                event.preventDefault();
+                first.focus();
+            }
+        });
+
+        modal.querySelector(".terms-modal-backdrop").addEventListener("click", dismiss);
+
+        if (!isPendingLogin) {
+            acceptButton.addEventListener("click", () => {
+                if (isGate) acceptedHere = true;
+                const next = pending;
+                pending = null;
+                close();
+                if (next) setTimeout(next, 240);
+            });
+        }
+
+        // Signing up and entering as a guest always ask first; the action continues once agreed.
+        // (Logging in is checked on the server: only an account's first login asks.)
+        if (isGate) {
+            document.addEventListener("submit", event => {
+                const form = event.target;
+                if (!form.matches("[data-requires-terms]") || acceptedHere) return;
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                const submitter = event.submitter;
+                pending = () => (form.requestSubmit ? form.requestSubmit(submitter || undefined) : form.submit());
+                open();
+            }, true);
+        }
+
+        document.addEventListener("click", event => {
+            if (!event.target.closest("[data-show-terms]")) return;
+            event.preventDefault();
+            pending = null;
+            open();
+        });
+
+        if (isPendingLogin) open();
+    })();
+</script>

@@ -8,6 +8,37 @@
 {% block content %}
     <main class="jobs-main">
         <div class="jobs-container">
+            <section class="jobs-hero">
+                <div>
+                    <p class="jobs-hero-greeting">
+                        {% if request.user.is_authenticated %}
+                            {% blocktrans with name=request.user.username %}Hi {{ name }},{% endblocktrans %}
+                        {% else %}
+                            {% trans "Hi there," %}
+                        {% endif %}
+                    </p>
+                    <h1>{% trans "Find your next Data job" %}</h1>
+                    {% if jobs_last_updated %}
+                        <p class="jobs-hero-updated">{% blocktrans with updated_date=jobs_last_updated|date:"d/m/Y" updated_time=jobs_last_updated|date:"H:i" %}Last updated on {{ updated_date }} at {{ updated_time }}{% endblocktrans %}</p>
+                    {% endif %}
+                </div>
+                <div class="jobs-hero-stats">
+                    <div class="hero-stat">
+                        <strong>{% if total_jobs < 100 %}{{ total_jobs }}{% else %}100+{% endif %}</strong>
+                        <span>{% trans "matching jobs" %}</span>
+                    </div>
+                    <div class="hero-stat">
+                        <strong>{{ platforms|length }}</strong>
+                        <span>{% trans "job sites" %}</span>
+                    </div>
+                    {% if tracked_count is not None %}
+                        <a class="hero-stat is-accent" href="{% url 'job_tracker' %}" style="text-decoration: none">
+                            <strong>{{ tracked_count }}</strong>
+                            <span>{% trans "jobs you track" %}</span>
+                        </a>
+                    {% endif %}
+                </div>
+            </section>
             <form method="get" action="{% url 'jobs' %}" class="jobs-filter">
                 <input type="hidden" name="platform" value="{{ selected_platform }}">
                 <input type="hidden" name="sort" value="{{ selected_sort }}">
@@ -136,11 +167,8 @@
             <section class="jobs-content">
                 <div class="jobs-heading">
                     <div>
-                        <h1>{% trans "Find your next Data job" %}</h1>
-                        <p>{% blocktrans count job_count=total_jobs %}{{ job_count }} job found{% plural %}{{ job_count }} jobs found{% endblocktrans %}</p>
-                        {% if jobs_last_updated %}
-                            <p class="jobs-last-updated">{% blocktrans with updated_date=jobs_last_updated|date:"d/m/Y" updated_time=jobs_last_updated|date:"H:i" %}Last updated on {{ updated_date }} at {{ updated_time }}{% endblocktrans %}</p>
-                        {% endif %}
+                        <h2>{% trans "Latest jobs" %}</h2>
+                        <p>{% if total_jobs < 100 %}{% blocktrans count job_count=total_jobs %}{{ job_count }} job found{% plural %}{{ job_count }} jobs found{% endblocktrans %}{% else %}{% trans "Many jobs found" %}{% endif %}</p>
                     </div>
                     <form method="get" action="{% url 'jobs' %}" class="jobs-sort-controls">
                         <input type="hidden" name="keyword" value="{{ selected_keyword }}">

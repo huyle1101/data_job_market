@@ -1431,3 +1431,400 @@ msgstr "Việc làm, mức lương và kỹ năng"
 
 msgid "October 5, 2026"
 msgstr "5 tháng 10, 2026"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "Usage statistics"
+msgstr "Thống kê truy cập"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "Admin only"
+msgstr "Chỉ dành cho admin"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "Page views"
+msgstr "Lượt xem trang"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "vs previous period"
+msgstr "so với kỳ trước"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "No data for the previous period"
+msgstr "Chưa có dữ liệu kỳ trước"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "Unique visitors"
+msgstr "Người truy cập"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "Registered users"
+msgstr "Tài khoản đã đăng ký"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "new"
+msgstr "mới"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "active"
+msgstr "hoạt động"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "Questions to Faro"
+msgstr "Câu hỏi gửi Faro"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "Signed-in users and guests"
+msgstr "Người dùng đăng nhập và khách"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "Daily traffic"
+msgstr "Lưu lượng theo ngày"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "Hover a column to see the exact numbers."
+msgstr "Di chuột vào cột để xem số liệu chi tiết."
+
+#: templates (DataGuida redesign 2026-12)
+msgid "views"
+msgstr "lượt xem"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "visitors"
+msgstr "người truy cập"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "Most visited pages"
+msgstr "Trang được xem nhiều nhất"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "Page views in the selected period."
+msgstr "Lượt xem trong khoảng thời gian đã chọn."
+
+#: templates (DataGuida redesign 2026-12)
+msgid "No visits recorded yet."
+msgstr "Chưa ghi nhận lượt truy cập nào."
+
+#: templates (DataGuida redesign 2026-12)
+msgid "Who visits"
+msgstr "Ai đang truy cập"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "Unique visitors by type."
+msgstr "Người truy cập theo loại."
+
+#: templates (DataGuida redesign 2026-12)
+msgid "Engagement"
+msgstr "Mức độ sử dụng"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "Saved Faro conversations"
+msgstr "Cuộc trò chuyện Faro đã lưu"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "Questions in saved conversations"
+msgstr "Câu hỏi trong các cuộc trò chuyện đã lưu"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "Jobs in Job Tracker"
+msgstr "Việc làm trong Job Tracker"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "Jobs tracked in this period"
+msgstr "Việc làm được lưu trong kỳ này"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "Page views, all time"
+msgstr "Tổng lượt xem từ trước đến nay"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "Newest accounts"
+msgstr "Tài khoản mới nhất"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "The 8 most recent sign-ups."
+msgstr "8 tài khoản đăng ký gần đây nhất."
+
+#: templates (DataGuida redesign 2026-12)
+msgid "Joined"
+msgstr "Ngày tham gia"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "Last login"
+msgstr "Đăng nhập gần nhất"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "No accounts yet."
+msgstr "Chưa có tài khoản nào."
+
+#: templates (DataGuida redesign 2026-12)
+msgid "Counted only from this release onward. Bots are excluded. No IP addresses, cookies or session ids are stored: visitors are counted with one-way hashes, and anonymous visitors get a new hash every day."
+msgstr "Số liệu chỉ được tính từ phiên bản này trở đi và không tính bot. Không lưu địa chỉ IP, cookie hay mã phiên: người truy cập được đếm bằng mã băm một chiều, và khách ẩn danh nhận mã băm mới mỗi ngày."
+
+#: templates (DataGuida redesign 2026-12)
+msgid "Time range"
+msgstr "Khoảng thời gian"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "Key figures"
+msgstr "Chỉ số chính"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "Daily page views and unique visitors"
+msgstr "Lượt xem và người truy cập theo ngày"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "Please do not share personal information"
+msgstr "Vui lòng không chia sẻ thông tin cá nhân"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "(full name, phone number, email, ID number, address, passwords) with Faro."
+msgstr "(họ tên, số điện thoại, email, số CCCD, địa chỉ, mật khẩu) với Faro."
+
+#: templates (DataGuida redesign 2026-12)
+msgid "We store your conversation history to improve answer quality."
+msgstr "Chúng tôi lưu trữ lịch sử cuộc trò chuyện để nâng cao chất lượng câu trả lời."
+
+#: templates (DataGuida redesign 2026-12)
+msgid "View stored history"
+msgstr "Xem lịch sử được lưu trữ"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "As a guest, your conversations are not saved to an account; questions are kept anonymously for up to 30 days to improve answer quality."
+msgstr "Với chế độ khách, cuộc trò chuyện không được lưu vào tài khoản; câu hỏi được lưu ẩn danh tối đa 30 ngày để nâng cao chất lượng câu trả lời."
+
+#: templates (DataGuida redesign 2026-12)
+msgid "Learn more"
+msgstr "Tìm hiểu thêm"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "Before you continue"
+msgstr "Trước khi tiếp tục"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "The most important points of the DataGuida Terms of Use:"
+msgstr "Những điểm quan trọng nhất trong Điều khoản sử dụng DataGuida:"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "You must be 18 or older"
+msgstr "Bạn phải từ 18 tuổi trở lên"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "and you are responsible for keeping your password safe."
+msgstr "và tự chịu trách nhiệm giữ bí mật mật khẩu của mình."
+
+#: templates (DataGuida redesign 2026-12)
+msgid "Job listings come from third parties"
+msgstr "Tin tuyển dụng được tổng hợp từ bên thứ ba"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "Always check salary, requirements and the employer on the original source before applying."
+msgstr "Hãy luôn kiểm tra mức lương, yêu cầu và nhà tuyển dụng trên nguồn gốc trước khi ứng tuyển."
+
+#: templates (DataGuida redesign 2026-12)
+msgid "Faro is an AI assistant and can make mistakes"
+msgstr "Faro là trợ lý AI và có thể mắc lỗi"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "Its answers are not professional advice. Do not share personal information with it."
+msgstr "Câu trả lời không phải là tư vấn chuyên môn. Không chia sẻ thông tin cá nhân với Faro."
+
+#: templates (DataGuida redesign 2026-12)
+msgid "We store your Faro chat history"
+msgstr "Chúng tôi lưu lịch sử trò chuyện với Faro"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "when you are signed in, to improve answer quality. You can view it, delete it or turn saving off at any time."
+msgstr "khi bạn đăng nhập, để nâng cao chất lượng câu trả lời. Bạn có thể xem, xóa hoặc tắt việc lưu bất cứ lúc nào."
+
+#: templates (DataGuida redesign 2026-12)
+msgid "No scraping or abuse"
+msgstr "Không thu thập dữ liệu trái phép hay phá hoại"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "Do not use automated tools to copy data or try to bypass security."
+msgstr "Không dùng công cụ tự động để sao chép dữ liệu hoặc tìm cách vượt qua cơ chế bảo mật."
+
+#: templates (DataGuida redesign 2026-12)
+msgid "Read the full"
+msgstr "Đọc đầy đủ"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "and"
+msgstr "và"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "I agree and continue"
+msgstr "Tôi đồng ý và tiếp tục"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "Create account"
+msgstr "Tạo tài khoản"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "Confirm password"
+msgstr "Xác nhận mật khẩu"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "Back to login"
+msgstr "Quay lại đăng nhập"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "Key terms of use"
+msgstr "Điều khoản sử dụng chính"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "Statistics"
+msgstr "Thống kê"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "DataGuida also records basic usage statistics, such as which pages are viewed and how many questions are asked to Faro, so the site owner can understand how the service is used. These statistics are visible only to the site administrator. No extra cookie is set, and no IP address, browser details or session identifier is stored: visitors are counted with one-way hashes, and anonymous visitors receive a new hash every day."
+msgstr "DataGuida cũng ghi nhận số liệu sử dụng cơ bản, như các trang được xem và số câu hỏi gửi tới Faro, để chủ sở hữu hiểu cách dịch vụ được sử dụng. Chỉ quản trị viên mới xem được các số liệu này. DataGuida không đặt thêm cookie và không lưu địa chỉ IP, thông tin trình duyệt hay mã phiên: người truy cập được đếm bằng mã băm một chiều, và khách ẩn danh nhận mã băm mới mỗi ngày."
+
+#: templates (DataGuida redesign 2026-12)
+msgid "Job detail"
+msgstr "Chi tiết việc làm"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "Login"
+msgstr "Đăng nhập"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "Other"
+msgstr "Khác"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "Signed-in users"
+msgstr "Người dùng đã đăng nhập"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "Guests"
+msgstr "Khách"
+
+#: templates (DataGuida redesign 2026-12)
+msgid "Not signed in"
+msgstr "Chưa đăng nhập"
+
+#: templates/core/stats.html
+#, python-format
+msgid "Traffic and activity over the last %(days)s day."
+msgid_plural "Traffic and activity over the last %(days)s days."
+msgstr[0] "Lưu lượng và hoạt động trong %(days)s ngày qua."
+
+#: templates/core/stats.html
+#, python-format
+msgid "%(days)s day"
+msgid_plural "%(days)s days"
+msgstr[0] "%(days)s ngày"
+
+#: templates (DataGuida redesign v2)
+msgid "Main navigation"
+msgstr "Điều hướng chính"
+
+#: templates (DataGuida redesign v2)
+msgid "Welcome back. Pick up your Data job search where you left off."
+msgstr "Chào mừng bạn quay lại. Tiếp tục hành trình tìm việc Data của bạn."
+
+#: templates (DataGuida redesign v2)
+msgid "Every Data job in Vietnam,"
+msgstr "Mọi việc làm Data tại Việt Nam,"
+
+#: templates (DataGuida redesign v2)
+msgid "in one place."
+msgstr "gom về một nơi."
+
+#: templates (DataGuida redesign v2)
+#, python-format
+msgid "Hi %(name)s,"
+msgstr "Chào %(name)s,"
+
+#: templates (DataGuida redesign v2)
+msgid "Hi there,"
+msgstr "Xin chào,"
+
+#: templates (DataGuida redesign v2)
+msgid "matching jobs"
+msgstr "việc làm phù hợp"
+
+#: templates (DataGuida redesign v2)
+msgid "job sites"
+msgstr "trang tuyển dụng"
+
+#: templates (DataGuida redesign v2)
+msgid "jobs you track"
+msgstr "việc bạn đang theo dõi"
+
+#: templates (DataGuida redesign v2)
+msgid "Latest jobs"
+msgstr "Việc làm mới nhất"
+
+#: templates/core/partials/terms_modal.html
+msgid "We do not collect personal information"
+msgstr "Trang web không thu thập bất kỳ thông tin cá nhân nào"
+
+#: templates/core/partials/terms_modal.html
+msgid "You only need a username and a password."
+msgstr "Bạn chỉ cần tên đăng nhập và mật khẩu."
+
+#: templates/core/partials/terms_modal.html
+msgid "We do not share personal information"
+msgstr "Trang web không chia sẻ bất kỳ thông tin cá nhân nào"
+
+#: templates/core/partials/terms_modal.html
+msgid "Your data is never sold or shared with third parties."
+msgstr "Dữ liệu của bạn không bao giờ được bán hay chia sẻ cho bên thứ ba."
+
+#: templates/core
+msgid "Deadline"
+msgstr "Hạn nộp"
+
+#: templates/core
+msgid "Education"
+msgstr "Học vấn"
+
+#: templates/core
+msgid "Source"
+msgstr "Nguồn"
+
+#: templates/core
+msgid "Save"
+msgstr "Lưu"
+
+#: templates/core
+msgid "Many jobs found"
+msgstr "Tìm thấy rất nhiều job"
+
+#: templates/core
+msgid "Save chat history"
+msgstr "Lưu lịch sử trò chuyện"
+
+#: templates/core
+msgid "History saving is off: new conversations are not stored and disappear when you leave the page."
+msgstr "Đã tắt lưu lịch sử: các cuộc trò chuyện mới không được lưu lại và sẽ mất khi bạn rời trang."
+
+#: templates/core
+msgid "Could not update the setting. Please try again."
+msgstr "Không thể cập nhật cài đặt. Vui lòng thử lại."
+
+#: templates/core
+msgid "You can turn off \"Save chat history\" in Faro at any time. While it is off, new conversations are not saved to your account and are not included in the technical logs described below. Conversations saved earlier stay in your list until you delete them."
+msgstr "Bạn có thể tắt \"Lưu lịch sử trò chuyện\" trong Faro bất cứ lúc nào. Khi tắt, các cuộc trò chuyện mới không được lưu vào tài khoản của bạn và không được đưa vào nhật ký kỹ thuật nêu bên dưới. Các cuộc trò chuyện đã lưu trước đó vẫn nằm trong danh sách cho đến khi bạn xóa."
+
+#: templates/core
+msgid "Terms"
+msgstr "Điều khoản"
+
+#: templates/core
+msgid "Got it"
+msgstr "Đã hiểu"
+
+#: templates/core
+msgid "Cancel"
+msgstr "Hủy"
+
+#: templates/core
+msgid "This is your first login with this account. Please agree to the key terms to continue."
+msgstr "Đây là lần đăng nhập đầu tiên của tài khoản này. Vui lòng đồng ý với các điều khoản chính để tiếp tục."
+
+#: templates/base.html
+msgid "Exit"
+msgstr "Thoát"

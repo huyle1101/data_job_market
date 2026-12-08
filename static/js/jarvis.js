@@ -40,6 +40,8 @@
     };
     let hasConversation = false;
     let sessionId = null;
+    // The open conversation as plain turns; sent to the server only while history saving is off.
+    let transcript = [];
 
     function appendMessage(role, text, extraClass = "") {
         return core.appendMessage(messages, role, text, { ...messageOptions, extraClass });
@@ -256,6 +258,7 @@
 
     function resetConversation() {
         messages.replaceChildren();
+        transcript = [];
         hasConversation = false;
         shell.classList.remove("has-conversation");
         hero.removeAttribute("aria-hidden");
@@ -286,7 +289,9 @@
                 appendMessage(item.role, item.content);
                 if (item.role === "assistant") appendSources(item.sources);
             });
-            setSession(id);
+            transcript = (data.messages || []).map(({ role, content }) => ({ role, content }));
+            // With saving off, a reopened conversation is read-only history: new turns are not added to it.
+            setSession(core.historyPref.isOff() ? null : id);
             closeDrawer();
             input.focus();
         } catch (error) {
@@ -354,6 +359,28 @@
 
         mobileQuery.addEventListener("change", applyLayout);
         applyLayout();
+
+        // "View stored history" in the privacy notice: reveal and highlight the sidebar.
+        function showStoredHistory() {
+            if (mobileQuery.matches) {
+                openDrawer();
+            } else if (historyPanel.classList.contains("is-collapsed")) {
+                historyPanel.classList.remove("is-collapsed");
+                storeCollapsed(false);
+                syncToggle();
+            }
+            historyPanel.classList.remove("is-highlighted");
+            void historyPanel.offsetWidth;
+            historyPanel.classList.add("is-highlighted");
+        }
+
+        document.querySelectorAll("[data-open-history]").forEach((button) => {
+            button.addEventListener("click", showStoredHistory);
+        });
+
+        if (new URLSearchParams(window.location.search).get("history") === "open") {
+            showStoredHistory();
+        }
     }
 
     // ---- Composer -----------------------------------------------------
@@ -394,6 +421,7 @@
                 csrfToken,
                 question,
                 sessionId,
+                history: core.historyPref.isOff() ? transcript : null,
             });
             loadingMessage.remove();
 
@@ -405,6 +433,10 @@
 
             appendMessage("assistant", data.answer);
             appendSources(data.sources);
+            transcript.push(
+                { role: "user", content: question },
+                { role: "assistant", content: data.answer || "" }
+            );
 
             if (data.session_id) {
                 setSession(data.session_id);
@@ -431,6 +463,9 @@
             form.requestSubmit();
         }
     });
+
+    // Switching history saving on or off starts storing (or stops storing) from the next question.
+    document.addEventListener("faro:historypref", () => setSession(null));
 
     setGreeting();
     resizeInput();
