@@ -113,6 +113,10 @@
                     </nav>
                 {% endwith %}
                 <div class="app-actions">
+                    <button type="button" class="app-terms-button" data-show-terms title="{% trans 'Key terms of use' %}" aria-label="{% trans 'Key terms of use' %}" aria-haspopup="dialog">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 13h6"/><path d="M9 17h4"/></svg>
+                        <span>{% trans "Terms" %}</span>
+                    </button>
                     <form action="{% url 'set_language' %}" method="post" class="language-switch">
                         {% csrf_token %}
                         <input type="hidden" name="next" value="{{ request.get_full_path }}">
@@ -133,7 +137,7 @@
                             <span class="app-user-name">{% trans "Guest" %}</span>
                             <form method="post" action="{% url 'exit_guest' %}">
                                 {% csrf_token %}
-                                <button type="submit" class="app-logout">{% trans "Exit guest" %}</button>
+                                <button type="submit" class="app-logout" aria-label="{% trans 'Exit guest' %}"><span class="label-full">{% trans "Exit guest" %}</span><span class="label-short" aria-hidden="true">{% trans "Exit" %}</span></button>
                             </form>
                         </div>
                     {% else %}
@@ -430,6 +434,7 @@
                 window.addEventListener("pageshow", () => bar.classList.remove("is-active"));
             })();
         </script>
+        {% block terms_modal %}{% include "core/partials/terms_modal.html" with mode="view" %}{% endblock %}
         {% block scripts %}
         {% endblock %}
     </body>

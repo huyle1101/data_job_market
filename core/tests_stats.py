@@ -91,3 +91,59 @@ class TermsModalTests(TestCase):
             response = self.client.get(reverse(name))
             self.assertContains(response, 'id="termsModal"')
             self.assertContains(response, "data-requires-terms")
+
+
+class FirstLoginTermsTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("member", password="pw-12345-long")
+
+    def _login(self):
+        return self.client.post(reverse("home"), {"username": "member", "password": "pw-12345-long"})
+
+    def test_first_login_asks_for_terms_before_signing_in(self):
+        response = self._login()
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "terms-modal-note")
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_accepting_finishes_login_and_is_remembered(self):
+        from core.models import TermsAcceptance
+        self._login()
+        response = self.client.post(reverse("accept_terms"))
+        self.assertRedirects(response, reverse("jobs"), fetch_redirect_response=False)
+        self.assertEqual(int(self.client.session["_auth_user_id"]), self.user.pk)
+        self.assertTrue(TermsAcceptance.has_accepted(self.user))
+
+        self.client.logout()
+        response = self._login()
+        self.assertRedirects(response, reverse("jobs"), fetch_redirect_response=False)
+
+    def test_decline_keeps_signed_out(self):
+        self._login()
+        self.client.post(reverse("decline_terms"))
+        response = self.client.post(reverse("accept_terms"))
+        self.assertRedirects(response, reverse("home"), fetch_redirect_response=False)
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_accept_without_pending_login_does_nothing(self):
+        response = self.client.post(reverse("accept_terms"))
+        self.assertRedirects(response, reverse("home"), fetch_redirect_response=False)
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_wrong_password_never_reaches_terms(self):
+        response = self.client.post(reverse("home"), {"username": "member", "password": "nope"})
+        self.assertNotContains(response, "terms-modal-note")
+
+    def test_signup_records_acceptance(self):
+        from core.models import TermsAcceptance
+        self.client.post(reverse("signup"), {
+            "username": "newbie", "password1": "Very-long-pass-123", "password2": "Very-long-pass-123",
+        })
+        user = get_user_model().objects.get(username="newbie")
+        self.assertTrue(TermsAcceptance.has_accepted(user))
+
+    def test_terms_button_on_app_pages(self):
+        self.client.force_login(self.user)
+        response = self.client.get(reverse("about"))
+        self.assertContains(response, "app-terms-button")
+        self.assertContains(response, 'data-mode="view"')

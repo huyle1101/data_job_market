@@ -2244,3 +2244,117 @@ body.has-modal {
         padding: 4px 20px;
     }
 }
+
+/* ==========================================================================
+   "Key terms" button (header, every page)
+   ========================================================================== */
+
+.app-terms-button {
+    display: inline-flex;
+    height: 36px;
+    padding: 0 12px;
+    gap: 6px;
+    align-items: center;
+    color: var(--text-muted);
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: color 0.2s var(--ease-out), border-color 0.2s var(--ease-out), background-color 0.2s var(--ease-out);
+}
+
+.app-terms-button svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.app-terms-button:hover,
+.app-terms-button:focus-visible {
+    color: var(--primary);
+    background: var(--primary-soft);
+    border-color: rgba(var(--primary-rgb), 0.25);
+}
+
+@media (max-width: 1180px) {
+    .app-terms-button {
+        width: 36px;
+        padding: 0;
+        justify-content: center;
+    }
+
+    .app-terms-button span {
+        display: none;
+    }
+}
+
+.terms-modal-note {
+    margin: 0 0 12px;
+    padding: 8px 12px;
+    color: var(--navy);
+    background: var(--accent-soft);
+    border-radius: 10px;
+    font-size: 13px;
+}
+
+.terms-modal-actions form {
+    display: contents;
+}
+
+.app-logout {
+    white-space: nowrap;
+}
+
+.app-logout .label-short {
+    display: none;
+}
+
+@media (max-width: 480px) {
+    .app-header .app-brand-logo {
+        width: 132px;
+    }
+
+    .app-actions {
+        gap: 6px;
+    }
+
+    .app-terms-button {
+        width: 32px;
+        height: 32px;
+    }
+
+    .app-logout {
+        padding-inline: 10px;
+        font-size: 12px;
+    }
+
+    .app-logout .label-full {
+        display: none;
+    }
+
+    .app-logout .label-short {
+        display: inline;
+    }
+}
+
+@media (max-width: 360px) {
+    .app-header .app-brand-logo {
+        width: 108px;
+    }
+
+    .app-header-inner {
+        width: calc(100% - 24px);
+        gap: 8px;
+    }
+
+    .language-switch button {
+        padding-inline: 8px;
+    }
+}

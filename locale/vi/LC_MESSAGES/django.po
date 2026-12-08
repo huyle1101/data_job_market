@@ -1808,3 +1808,23 @@ msgstr "Không thể cập nhật cài đặt. Vui lòng thử lại."
 #: templates/core
 msgid "You can turn off \"Save chat history\" in Faro at any time. While it is off, new conversations are not saved to your account and are not included in the technical logs described below. Conversations saved earlier stay in your list until you delete them."
 msgstr "Bạn có thể tắt \"Lưu lịch sử trò chuyện\" trong Faro bất cứ lúc nào. Khi tắt, các cuộc trò chuyện mới không được lưu vào tài khoản của bạn và không được đưa vào nhật ký kỹ thuật nêu bên dưới. Các cuộc trò chuyện đã lưu trước đó vẫn nằm trong danh sách cho đến khi bạn xóa."
+
+#: templates/core
+msgid "Terms"
+msgstr "Điều khoản"
+
+#: templates/core
+msgid "Got it"
+msgstr "Đã hiểu"
+
+#: templates/core
+msgid "Cancel"
+msgstr "Hủy"
+
+#: templates/core
+msgid "This is your first login with this account. Please agree to the key terms to continue."
+msgstr "Đây là lần đăng nhập đầu tiên của tài khoản này. Vui lòng đồng ý với các điều khoản chính để tiếp tục."
+
+#: templates/base.html
+msgid "Exit"
+msgstr "Thoát"

@@ -24,6 +24,33 @@ class JobTracker(models.Model):
         ordering = ["-updated_at"]
 
 
+# Bump when the key terms change: every account is asked again on its next login.
+TERMS_VERSION = "2026-12"
+
+
+class TermsAcceptance(models.Model):
+    """The key-terms version a user agreed to. No row: never agreed (first login)."""
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="terms_acceptance",
+    )
+    version = models.CharField(max_length=20)
+    accepted_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "core_terms_acceptance"
+
+    @classmethod
+    def has_accepted(cls, user):
+        return cls.objects.filter(user=user, version=TERMS_VERSION).exists()
+
+    @classmethod
+    def record(cls, user):
+        cls.objects.update_or_create(user=user, defaults={"version": TERMS_VERSION})
+
+
 class FaroPreference(models.Model):
     """Per-user Faro settings. A missing row means the defaults (history saved)."""
 
