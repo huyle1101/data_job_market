@@ -2398,3 +2398,33 @@ body.has-modal {
         padding-inline: 8px;
     }
 }
+
+/* ==========================================================================
+   Company logos (job list, job detail, "Other Jobs", Job Tracker)
+   A real logo sits on white with a hairline border and a little breathing
+   room, so wide, square and round logos look alike in the fixed-size box.
+   The tinted box is only for the initial letter: no logo, or it failed to load.
+   ========================================================================== */
+
+.job-company-logo:has(img),
+.jd-logo:has(img),
+.jd-other-logo:has(img),
+.tracker-job-logo:has(img) {
+    background: #FFFFFF;
+    border: 1px solid var(--border);
+}
+
+.job-company-logo img,
+.jd-logo img,
+.jd-other-logo img,
+.tracker-job-logo img {
+    box-sizing: border-box;
+    display: block;
+    width: 100%;
+    height: 100%;
+    padding: 6%;
+    object-fit: contain;
+    background: transparent;
+    /* Alt text of a failed image stays hidden until the initial replaces it. */
+    color: transparent;
+}
