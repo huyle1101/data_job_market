@@ -64,7 +64,7 @@
 
         </style>
         <link rel="stylesheet" href="{% static 'css/main.css' %}?v=20261208-theme7">
-        <link rel="stylesheet" href="{% static 'css/theme.css' %}?v=20261208-theme7">
+        <link rel="stylesheet" href="{% static 'css/theme.css' %}?v=20261208-theme8">
         {% block extra_css %}{% endblock %}
     </head>
     <body class="{% block body_class %}{% endblock %}" data-layout="{% block layout %}app{% endblock %}">
@@ -125,8 +125,10 @@
                     </form>
                     {% if request.user.is_authenticated %}
                         <div class="app-user">
-                            <span class="app-avatar" aria-hidden="true">{{ request.user.username|first|upper }}</span>
-                            <span class="app-user-name">{{ request.user.username }}</span>
+                            <a href="{% url 'recovery_code' %}" class="app-user-link" title="{% trans 'Recovery code' %}">
+                                <span class="app-avatar" aria-hidden="true">{{ request.user.username|first|upper }}</span>
+                                <span class="app-user-name">{{ request.user.username }}</span>
+                            </a>
                             <form method="post" action="{% url 'logout' %}">
                                 {% csrf_token %}
                                 <button type="submit" class="app-logout">{% trans "Log out" %}</button>
