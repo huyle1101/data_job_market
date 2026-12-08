@@ -11,6 +11,12 @@ from jarvis.prompts import build_augmented_prompt, build_retrieval_input
 from jarvis.router import answer_question
 from jarvis.schemas import JarvisResponse
 
+from core.test_prompts import use_test_prompts
+
+
+def setUpModule():
+    use_test_prompts()
+
 
 def _turns(count):
     """count question/answer pairs, oldest first: Q1, A1, Q2, A2, ..."""
