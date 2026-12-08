@@ -1275,6 +1275,90 @@ body.has-modal {
     font-size: 11.5px;
 }
 
+.faro-privacy-body {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.faro-history-off-text,
+.faro-privacy.is-history-off .faro-history-on-text {
+    display: none;
+}
+
+.faro-privacy.is-history-off .faro-history-off-text {
+    display: inline;
+}
+
+.faro-privacy.is-history-off {
+    background: var(--surface-muted);
+    border-color: var(--border-strong);
+}
+
+.faro-switch {
+    display: inline-flex;
+    align-self: flex-start;
+    align-items: center;
+    gap: 8px;
+    color: var(--navy);
+    font-weight: 600;
+    cursor: pointer;
+    user-select: none;
+}
+
+.faro-switch input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+}
+
+.faro-switch-track {
+    position: relative;
+    flex-shrink: 0;
+    width: 30px;
+    height: 17px;
+    background: var(--border-strong);
+    border-radius: 999px;
+    transition: background-color 0.2s var(--ease-out);
+}
+
+.faro-switch-track::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 13px;
+    height: 13px;
+    background: #fff;
+    border-radius: 50%;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.25);
+    transition: transform 0.2s var(--ease-out);
+}
+
+.faro-switch input:checked + .faro-switch-track {
+    background: var(--primary);
+}
+
+.faro-switch input:checked + .faro-switch-track::after {
+    transform: translateX(13px);
+}
+
+.faro-switch input:focus-visible + .faro-switch-track {
+    outline: 2px solid var(--secondary);
+    outline-offset: 2px;
+}
+
+.faro-switch input:disabled + .faro-switch-track {
+    opacity: 0.6;
+}
+
+.jv-panel .faro-privacy-body {
+    gap: 6px;
+}
+
 .jarvis-history.is-highlighted {
     animation: dg-highlight 1.4s var(--ease-out);
 }
@@ -1776,4 +1860,387 @@ body.has-modal {
     color: var(--primary);
     background: var(--accent-soft);
     border-radius: 14px;
+}
+
+/* ==========================================================================
+   Job detail
+   ========================================================================== */
+
+.jd-main {
+    padding: 24px 0 64px;
+}
+
+.jd-back {
+    display: inline-flex;
+    margin-bottom: 16px;
+    gap: 8px;
+    align-items: center;
+    color: var(--text-muted);
+    font-size: 14px;
+    font-weight: 500;
+    text-decoration: none;
+}
+
+.jd-back:hover {
+    color: var(--primary);
+}
+
+.jd-back span {
+    transition: transform 0.25s var(--ease-out);
+}
+
+.jd-back:hover span {
+    transform: translateX(-3px);
+}
+
+.jd-hero {
+    display: grid;
+    margin-bottom: 20px;
+    padding: 28px;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 22px;
+    align-items: center;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 22px;
+}
+
+.jd-logo {
+    display: grid;
+    overflow: hidden;
+    width: 76px;
+    height: 76px;
+    place-items: center;
+    color: var(--primary);
+    background: var(--accent-soft);
+    border-radius: 18px;
+    font-family: var(--font-display);
+    font-size: 30px;
+    font-weight: 800;
+}
+
+.jd-logo img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: #FFFFFF;
+}
+
+.jd-company {
+    margin: 0 0 4px;
+    color: var(--secondary);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.jd-title h1 {
+    margin: 0;
+    font-size: clamp(24px, 2.6vw, 32px);
+    font-weight: 800;
+    line-height: 1.15;
+}
+
+.jd-facts-inline {
+    display: flex;
+    margin: 12px 0 0;
+    padding: 0;
+    gap: 8px 18px;
+    flex-wrap: wrap;
+    color: var(--text-muted);
+    font-size: 14px;
+    list-style: none;
+}
+
+.jd-facts-inline li {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+}
+
+.jd-facts-inline svg,
+.jd-apply svg,
+.jd-save svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.jd-actions {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+
+.jd-actions form {
+    margin: 0;
+}
+
+.jd-apply {
+    display: inline-flex;
+    padding: 0 20px;
+    gap: 8px;
+    align-items: center;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.jd-save {
+    white-space: nowrap;
+    display: inline-flex;
+    min-height: 46px;
+    padding: 0 16px;
+    gap: 8px;
+    align-items: center;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.jd-save:hover {
+    color: var(--primary);
+    border-color: var(--secondary);
+}
+
+.jd-save.is-tracked {
+    color: var(--primary);
+    background: var(--primary-light);
+    border-color: transparent;
+}
+
+.jd-save.is-tracked svg {
+    fill: currentColor;
+}
+
+.jd-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: 20px;
+    align-items: start;
+}
+
+.jd-content {
+    padding: 8px 32px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 22px;
+}
+
+.jd-section {
+    padding: 24px 0;
+}
+
+.jd-section + .jd-section {
+    border-top: 1px solid var(--border);
+}
+
+.jd-section h2 {
+    margin: 0 0 14px;
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.jd-skills {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.jd-skills span {
+    padding: 6px 12px;
+    color: var(--primary);
+    background: var(--primary-soft);
+    border: 1px solid var(--primary-light);
+    border-radius: 999px;
+    font-size: 13.5px;
+    font-weight: 500;
+}
+
+.jd-text {
+    max-width: 72ch;
+    color: var(--text);
+    font-size: 15.5px;
+    line-height: 1.75;
+}
+
+.jd-text p {
+    margin: 0 0 12px;
+}
+
+.jd-side {
+    position: sticky;
+    top: calc(var(--header-height) + 20px);
+    display: grid;
+    gap: 16px;
+}
+
+.jd-card {
+    padding: 22px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 22px;
+}
+
+.jd-salary-label {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 13px;
+}
+
+.jd-salary {
+    margin: 2px 0 16px;
+    color: var(--primary);
+    font-family: var(--font-display);
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+}
+
+.jd-list {
+    display: grid;
+    margin: 0;
+}
+
+.jd-list div {
+    display: flex;
+    padding: 11px 0;
+    gap: 12px;
+    justify-content: space-between;
+    border-top: 1px solid var(--border);
+    font-size: 14px;
+}
+
+.jd-list dt {
+    color: var(--text-muted);
+}
+
+.jd-list dd {
+    margin: 0;
+    color: var(--text);
+    font-weight: 600;
+    text-align: right;
+}
+
+.jd-side-title {
+    margin: 0 0 10px;
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.jd-others {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    gap: 4px;
+    list-style: none;
+}
+
+.jd-other {
+    display: flex;
+    margin: 0 -10px;
+    padding: 10px;
+    gap: 12px;
+    align-items: center;
+    color: inherit;
+    border-radius: 12px;
+    text-decoration: none;
+}
+
+.jd-other:hover {
+    background: var(--primary-soft);
+}
+
+.jd-other-logo {
+    display: grid;
+    flex: none;
+    overflow: hidden;
+    width: 40px;
+    height: 40px;
+    place-items: center;
+    color: var(--primary);
+    background: var(--accent-soft);
+    border-radius: 11px;
+    font-weight: 800;
+}
+
+.jd-other-logo img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: #FFFFFF;
+}
+
+.jd-other-text {
+    min-width: 0;
+}
+
+.jd-other-text strong {
+    display: block;
+    overflow: hidden;
+    color: var(--navy);
+    font-size: 14px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.jd-other:hover .jd-other-text strong {
+    color: var(--primary);
+}
+
+.jd-other-text span {
+    display: block;
+    overflow: hidden;
+    color: var(--text-muted);
+    font-size: 12.5px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.jd-empty {
+    color: var(--text-muted);
+    font-size: 14px;
+}
+
+@media (max-width: 1024px) {
+    .jd-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .jd-side {
+        position: static;
+    }
+}
+
+@media (max-width: 720px) {
+    .jd-hero {
+        padding: 20px;
+        grid-template-columns: auto minmax(0, 1fr);
+    }
+
+    .jd-logo {
+        width: 56px;
+        height: 56px;
+        font-size: 22px;
+    }
+
+    .jd-actions {
+        grid-column: 1 / -1;
+    }
+
+    .jd-apply {
+        flex: 1;
+        justify-content: center;
+    }
+
+    .jd-content {
+        padding: 4px 20px;
+    }
 }

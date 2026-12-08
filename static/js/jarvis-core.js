@@ -4,6 +4,7 @@
     if (window.JarvisCore) return;
 
     const STORAGE_KEY = "jarvis.currentSession";
+    const HISTORY_TURNS_SENT = 16;
 
     // Render the limited Markdown subset the model is allowed to use:
     // **bold**, "- " bullet lines, blank lines between blocks.
@@ -148,11 +149,63 @@
         };
     }
 
-    function sendQuestion({ url, csrfToken, question, sessionId }) {
+    // When history saving is off the server stores nothing, so the browser
+    // sends the recent turns itself (history) to keep follow-up questions working.
+    function sendQuestion({ url, csrfToken, question, sessionId, history }) {
         const body = { question };
         if (sessionId) body.session_id = sessionId;
+        if (history && history.length) body.history = history.slice(-HISTORY_TURNS_SENT);
         return requestJson(url, { method: "POST", csrfToken, body });
     }
+
+    // ---- "Save chat history" switch (signed-in users) ------------------
+    // Every switch on the page (Faro page + bubble) mirrors the same setting.
+    const historyPref = {
+        isOff() {
+            const toggle = document.querySelector("[data-faro-history-toggle]");
+            return Boolean(toggle) && !toggle.checked;
+        },
+    };
+
+    function applyHistoryPref(saveHistory) {
+        document.querySelectorAll("[data-faro-history-toggle]").forEach((toggle) => {
+            toggle.checked = saveHistory;
+        });
+        document.querySelectorAll("[data-faro-privacy]").forEach((notice) => {
+            notice.classList.toggle("is-history-off", !saveHistory);
+        });
+        document.dispatchEvent(
+            new CustomEvent("faro:historypref", { detail: { saveHistory } })
+        );
+    }
+
+    function csrfFromPage() {
+        const field = document.querySelector('[name="csrfmiddlewaretoken"]');
+        return field ? field.value : "";
+    }
+
+    document.addEventListener("change", async (event) => {
+        const toggle = event.target.closest && event.target.closest("[data-faro-history-toggle]");
+        if (!toggle) return;
+
+        const saveHistory = toggle.checked;
+        applyHistoryPref(saveHistory);
+        toggle.disabled = true;
+
+        try {
+            const { ok } = await requestJson(toggle.dataset.url, {
+                method: "POST",
+                csrfToken: csrfFromPage(),
+                body: { save_history: saveHistory },
+            });
+            if (!ok) throw new Error("failed");
+        } catch (error) {
+            applyHistoryPref(!saveHistory);
+            window.alert(toggle.dataset.errorText || "Could not update the setting.");
+        } finally {
+            toggle.disabled = false;
+        }
+    });
 
     // Template URLs end in ".../0/..."; swap the 0 for a real id.
     function urlFor(template, id) {
@@ -188,6 +241,7 @@
         appendSources,
         requestJson,
         sendQuestion,
+        historyPref,
         urlFor,
         storedSession,
     };
