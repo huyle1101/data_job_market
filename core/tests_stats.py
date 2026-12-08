@@ -165,8 +165,8 @@ class PruneSiteVisitsTests(TestCase):
 
     def test_deletes_only_visits_older_than_the_limit(self):
         self._visit(10)
-        self._visit(179)
-        self._visit(181)
+        self._visit(29)
+        self._visit(31)
         self._visit(400)
         call_command("prune_site_visits", stdout=StringIO())
         self.assertEqual(SiteVisit.objects.count(), 2)
@@ -178,6 +178,12 @@ class PruneSiteVisitsTests(TestCase):
         self.assertEqual(SiteVisit.objects.count(), 1)
         self.assertIn("1 visits", out.getvalue())
 
-    def test_refuses_a_limit_shorter_than_the_stats_page_reads(self):
+    def test_days_option_overrides_the_default(self):
+        self._visit(31)
+        self._visit(400)
+        call_command("prune_site_visits", "--days", "90", stdout=StringIO())
+        self.assertEqual(SiteVisit.objects.count(), 1)
+
+    def test_refuses_zero_days(self):
         with self.assertRaises(CommandError):
-            call_command("prune_site_visits", "--days", "90", stdout=StringIO())
+            call_command("prune_site_visits", "--days", "0", stdout=StringIO())
