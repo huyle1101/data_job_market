@@ -1633,8 +1633,8 @@ msgid "We store your Faro chat history"
 msgstr "Chúng tôi lưu lịch sử trò chuyện với Faro"
 
 #: templates (DataGuida redesign 2026-12)
-msgid "when you are signed in, to improve answer quality. You can view or delete it at any time."
-msgstr "khi bạn đăng nhập, để nâng cao chất lượng câu trả lời. Bạn có thể xem hoặc xóa bất cứ lúc nào."
+msgid "when you are signed in, to improve answer quality. You can view it, delete it or turn saving off at any time."
+msgstr "khi bạn đăng nhập, để nâng cao chất lượng câu trả lời. Bạn có thể xem, xóa hoặc tắt việc lưu bất cứ lúc nào."
 
 #: templates (DataGuida redesign 2026-12)
 msgid "No scraping or abuse"
@@ -1772,3 +1772,39 @@ msgstr "Trang web không chia sẻ bất kỳ thông tin cá nhân nào"
 #: templates/core/partials/terms_modal.html
 msgid "Your data is never sold or shared with third parties."
 msgstr "Dữ liệu của bạn không bao giờ được bán hay chia sẻ cho bên thứ ba."
+
+#: templates/core
+msgid "Deadline"
+msgstr "Hạn nộp"
+
+#: templates/core
+msgid "Education"
+msgstr "Học vấn"
+
+#: templates/core
+msgid "Source"
+msgstr "Nguồn"
+
+#: templates/core
+msgid "Save"
+msgstr "Lưu"
+
+#: templates/core
+msgid "Many jobs found"
+msgstr "Tìm thấy rất nhiều job"
+
+#: templates/core
+msgid "Save chat history"
+msgstr "Lưu lịch sử trò chuyện"
+
+#: templates/core
+msgid "History saving is off: new conversations are not stored and disappear when you leave the page."
+msgstr "Đã tắt lưu lịch sử: các cuộc trò chuyện mới không được lưu lại và sẽ mất khi bạn rời trang."
+
+#: templates/core
+msgid "Could not update the setting. Please try again."
+msgstr "Không thể cập nhật cài đặt. Vui lòng thử lại."
+
+#: templates/core
+msgid "You can turn off \"Save chat history\" in Faro at any time. While it is off, new conversations are not saved to your account and are not included in the technical logs described below. Conversations saved earlier stay in your list until you delete them."
+msgstr "Bạn có thể tắt \"Lưu lịch sử trò chuyện\" trong Faro bất cứ lúc nào. Khi tắt, các cuộc trò chuyện mới không được lưu vào tài khoản của bạn và không được đưa vào nhật ký kỹ thuật nêu bên dưới. Các cuộc trò chuyện đã lưu trước đó vẫn nằm trong danh sách cho đến khi bạn xóa."

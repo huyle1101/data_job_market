@@ -24,7 +24,7 @@
                 </div>
                 <div class="jobs-hero-stats">
                     <div class="hero-stat">
-                        <strong>{{ total_jobs }}</strong>
+                        <strong>{% if total_jobs < 100 %}{{ total_jobs }}{% else %}100+{% endif %}</strong>
                         <span>{% trans "matching jobs" %}</span>
                     </div>
                     <div class="hero-stat">
@@ -168,7 +168,7 @@
                 <div class="jobs-heading">
                     <div>
                         <h2>{% trans "Latest jobs" %}</h2>
-                        <p>{% blocktrans count job_count=total_jobs %}{{ job_count }} job found{% plural %}{{ job_count }} jobs found{% endblocktrans %}</p>
+                        <p>{% if total_jobs < 100 %}{% blocktrans count job_count=total_jobs %}{{ job_count }} job found{% plural %}{{ job_count }} jobs found{% endblocktrans %}{% else %}{% trans "Many jobs found" %}{% endif %}</p>
                     </div>
                     <form method="get" action="{% url 'jobs' %}" class="jobs-sort-controls">
                         <input type="hidden" name="keyword" value="{{ selected_keyword }}">

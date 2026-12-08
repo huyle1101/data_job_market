@@ -25,6 +25,7 @@
     };
 
     let sessionId = null;
+    let transcript = [];
     let restored = false;
     let busy = false;
 
@@ -68,6 +69,7 @@
         if (busy) return;
 
         messages.replaceChildren();
+        transcript = [];
         hint.hidden = false;
         setSession(null);
         input.focus();
@@ -75,7 +77,7 @@
 
     // Reopen the conversation that is currently open on the Faro page (if any).
     async function restore() {
-        if (restored || !isSignedIn) return;
+        if (restored || !isSignedIn || core.historyPref.isOff()) return;
         restored = true;
 
         const storedId = core.storedSession.get();
@@ -96,6 +98,7 @@
                 appendMessage(item.role, item.content);
                 if (item.role === "assistant") appendSources(item.sources);
             });
+            transcript = (data.messages || []).map(({ role, content }) => ({ role, content }));
             sessionId = storedId;
         } catch (error) {
             restored = false;
@@ -174,6 +177,7 @@
                 csrfToken,
                 question,
                 sessionId,
+                history: core.historyPref.isOff() ? transcript : null,
             });
             loadingMessage.remove();
 
@@ -184,6 +188,10 @@
 
             appendMessage("assistant", data.answer);
             appendSources(data.sources);
+            transcript.push(
+                { role: "user", content: question },
+                { role: "assistant", content: data.answer || "" }
+            );
 
             if (data.session_id) setSession(data.session_id);
         } catch (error) {
@@ -203,6 +211,8 @@
             form.requestSubmit();
         }
     });
+
+    document.addEventListener("faro:historypref", () => setSession(null));
 
     resizeInput();
 })();

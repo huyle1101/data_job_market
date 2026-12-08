@@ -24,6 +24,32 @@ class JobTracker(models.Model):
         ordering = ["-updated_at"]
 
 
+class FaroPreference(models.Model):
+    """Per-user Faro settings. A missing row means the defaults (history saved)."""
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="faro_preference",
+    )
+    save_history = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "jarvis_preference"
+
+    @classmethod
+    def saves_history(cls, user):
+        if not getattr(user, "is_authenticated", False):
+            return False
+        value = (
+            cls.objects.filter(user=user)
+            .values_list("save_history", flat=True)
+            .first()
+        )
+        return True if value is None else value
+
+
 class ChatSession(models.Model):
     """One Faro conversation owned by a signed-in user."""
 
