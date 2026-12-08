@@ -63,8 +63,8 @@
             }
 
         </style>
-        <link rel="stylesheet" href="{% static 'css/main.css' %}?v=20261208-theme4">
-        <link rel="stylesheet" href="{% static 'css/theme.css' %}?v=20261208-theme4">
+        <link rel="stylesheet" href="{% static 'css/main.css' %}?v=20261208-theme5">
+        <link rel="stylesheet" href="{% static 'css/theme.css' %}?v=20261208-theme5">
         {% block extra_css %}{% endblock %}
     </head>
     <body class="{% block body_class %}{% endblock %}" data-layout="{% block layout %}app{% endblock %}">
@@ -394,8 +394,8 @@
                             </div>
                         </section>
                     </div>
-                    <script src="{% static 'js/jarvis-core.js' %}?v=20261208-theme4" defer></script>
-                    <script src="{% static 'js/jarvis-bubble.js' %}?v=20261208-theme4" defer></script>
+                    <script src="{% static 'js/jarvis-core.js' %}?v=20261208-theme5" defer></script>
+                    <script src="{% static 'js/jarvis-bubble.js' %}?v=20261208-theme5" defer></script>
                 {% endif %}
             {% endif %}
         {% endwith %}
@@ -432,6 +432,22 @@
 
                 /* Coming back with the back button restores the page from cache. */
                 window.addEventListener("pageshow", () => bar.classList.remove("is-active"));
+            })();
+
+            /* A company logo that fails to load shows the company's initial instead
+               of the browser's broken-image icon and alt text. */
+            (() => {
+                function useInitial(img) {
+                    img.replaceWith(document.createTextNode(img.dataset.logoFallback));
+                }
+                document.addEventListener("error", event => {
+                    const img = event.target;
+                    if (img instanceof HTMLImageElement && "logoFallback" in img.dataset) useInitial(img);
+                }, true);
+                /* Images that failed before this script ran. */
+                document.querySelectorAll("img[data-logo-fallback]").forEach(img => {
+                    if (img.complete && img.naturalWidth === 0) useInitial(img);
+                });
             })();
         </script>
         {% block terms_modal %}{% include "core/partials/terms_modal.html" with mode="view" %}{% endblock %}
