@@ -1828,3 +1828,140 @@ msgstr "Đây là lần đăng nhập đầu tiên của tài khoản này. Vui 
 #: templates/base.html
 msgid "Exit"
 msgstr "Thoát"
+
+#: templates/core/home.html
+msgid "Forgot password?"
+msgstr "Quên mật khẩu?"
+
+#: templates/core/forgot_password.html
+msgid "Forgot password"
+msgstr "Quên mật khẩu"
+
+#: templates/core/forgot_password.html
+msgid "DataGuida does not collect your email, so there is no reset link. Use the recovery code you saved when you created your account."
+msgstr "DataGuida không thu thập email của bạn, nên không có đường dẫn đặt lại mật khẩu qua email. Hãy dùng mã khôi phục bạn đã lưu khi tạo tài khoản."
+
+#: templates/core/forgot_password.html
+msgid "Recovery code"
+msgstr "Mã khôi phục"
+
+#: templates/core/forgot_password.html
+msgid "New password"
+msgstr "Mật khẩu mới"
+
+#: templates/core/forgot_password.html
+msgid "Confirm new password"
+msgstr "Nhập lại mật khẩu mới"
+
+#: templates/core/forgot_password.html
+msgid "Reset password"
+msgstr "Đặt lại mật khẩu"
+
+#: templates/core/forgot_password.html
+msgid "Lost your recovery code too? Contact the DataGuida administrator, who can reset the password after confirming the account is yours."
+msgstr "Mất cả mã khôi phục? Hãy liên hệ quản trị viên DataGuida. Quản trị viên có thể đặt lại mật khẩu sau khi xác nhận tài khoản là của bạn."
+
+#: core/views.py
+msgid "The username or recovery code is not correct. After 5 wrong tries, recovery is paused for 15 minutes."
+msgstr "Tên đăng nhập hoặc mã khôi phục không đúng. Sau 5 lần nhập sai, chức năng khôi phục sẽ tạm dừng 15 phút."
+
+#: templates/core/recovery_code.html
+msgid "Your password has been changed. Your old recovery code no longer works."
+msgstr "Mật khẩu của bạn đã được đổi. Mã khôi phục cũ không còn dùng được."
+
+#: templates/core/recovery_code.html
+msgid "Your new recovery code"
+msgstr "Mã khôi phục mới của bạn"
+
+#: templates/core/recovery_code.html
+msgid "Save your recovery code"
+msgstr "Lưu mã khôi phục của bạn"
+
+#: templates/core/recovery_code.html
+msgid "DataGuida does not collect your email. If you forget your password, this code is the only way to reset it yourself."
+msgstr "DataGuida không thu thập email của bạn. Nếu quên mật khẩu, mã này là cách duy nhất để bạn tự đặt lại mật khẩu."
+
+#: templates/core/recovery_code.html
+msgid "Recovery code for"
+msgstr "Mã khôi phục của"
+
+#: templates/core/recovery_code.html
+msgid "Copied"
+msgstr "Đã sao chép"
+
+#: templates/core/recovery_code.html
+msgid "Copy"
+msgstr "Sao chép"
+
+#: templates/core/recovery_code.html
+msgid "Download .txt"
+msgstr "Tải file .txt"
+
+#: templates/core/recovery_code.html
+msgid "It is shown only this once. DataGuida stores only a scrambled version and cannot show it again."
+msgstr "Mã chỉ hiện duy nhất lần này. DataGuida chỉ lưu bản đã mã hoá một chiều nên không thể hiện lại mã."
+
+#: templates/core/recovery_code.html
+msgid "Keep it somewhere safe, such as a password manager or on paper. Anyone with your username and this code can reset your password."
+msgstr "Hãy cất mã ở nơi an toàn, như trình quản lý mật khẩu hoặc ghi ra giấy. Ai có tên đăng nhập và mã này đều có thể đặt lại mật khẩu của bạn."
+
+#: templates/core/recovery_code.html
+msgid "Each code works once: after a reset you get a new one."
+msgstr "Mỗi mã chỉ dùng được một lần: sau khi đặt lại mật khẩu, bạn sẽ nhận mã mới."
+
+#: templates/core/recovery_code.html
+msgid "I have saved my recovery code"
+msgstr "Tôi đã lưu mã khôi phục"
+
+#: templates/core/recovery_code.html
+msgid "Go to login"
+msgstr "Đến trang đăng nhập"
+
+#: templates/core/recovery_code.html
+msgid "Continue"
+msgstr "Tiếp tục"
+
+#: templates/core/recovery_code.html
+#, python-format
+msgid "Your account has a recovery code, created on %(created)s."
+msgstr "Tài khoản của bạn đã có mã khôi phục, tạo ngày %(created)s."
+
+#: templates/core/recovery_code.html
+msgid "Lost it? Create a new one. The current code stops working right away."
+msgstr "Làm mất mã? Hãy tạo mã mới. Mã hiện tại sẽ hết hiệu lực ngay lập tức."
+
+#: templates/core/recovery_code.html
+msgid "Add a recovery code"
+msgstr "Thêm mã khôi phục"
+
+#: templates/core/recovery_code.html
+msgid "DataGuida does not collect your email, so it cannot send you a reset link. A recovery code lets you reset a forgotten password yourself."
+msgstr "DataGuida không thu thập email của bạn nên không thể gửi đường dẫn đặt lại mật khẩu. Mã khôi phục giúp bạn tự đặt lại mật khẩu khi quên."
+
+#: templates/core/recovery_code.html
+msgid "It takes a few seconds: we show you a code once, and you keep it somewhere safe."
+msgstr "Chỉ mất vài giây: chúng tôi hiện mã cho bạn một lần, bạn cất mã ở nơi an toàn."
+
+#: templates/core/recovery_code.html
+msgid "Create a new recovery code"
+msgstr "Tạo mã khôi phục mới"
+
+#: templates/core/recovery_code.html
+msgid "Create my recovery code"
+msgstr "Tạo mã khôi phục"
+
+#: templates/core/recovery_code.html
+msgid "Later"
+msgstr "Để sau"
+
+#: templates/core/partials/terms_modal.html
+msgid "You only need a username and a password. There is no email: a recovery code lets you reset a forgotten password."
+msgstr "Bạn chỉ cần tên đăng nhập và mật khẩu. Không cần email: mã khôi phục giúp bạn đặt lại mật khẩu khi quên."
+
+#: templates/core/privacy.html
+msgid "DataGuida does not ask for your email address. To reset a forgotten password, each account can have a recovery code; only a one-way hash of that code is stored, the same way as your password, and the code itself cannot be read back."
+msgstr "DataGuida không yêu cầu địa chỉ email của bạn. Để đặt lại mật khẩu khi quên, mỗi tài khoản có thể có một mã khôi phục; hệ thống chỉ lưu bản băm một chiều của mã, giống cách lưu mật khẩu, nên không thể đọc lại mã gốc."
+
+#: templates/core/terms.html
+msgid "Keep your recovery code safe: together with your username it can reset your password. DataGuida has no email to reach you, so without the code a forgotten password can only be reset by the administrator."
+msgstr "Hãy giữ mã khôi phục an toàn: cùng với tên đăng nhập, mã này có thể đặt lại mật khẩu của bạn. DataGuida không có email để liên hệ bạn, nên nếu không có mã, chỉ quản trị viên mới đặt lại được mật khẩu đã quên."
