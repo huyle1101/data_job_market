@@ -4,11 +4,11 @@
 {% block extra_css %}
     <style>
         .feature-job .feature-bar {
-            background: #2563EB;
+            background: var(--primary);
         }
 
         .feature-job .feature-icon {
-            color: #2563EB;
+            color: var(--primary);
             background: #DBEAFE;
         }
 
@@ -49,7 +49,7 @@
                     {% if login_error %}
                         <p class="login-error">{{ login_error }}</p>
                     {% endif %}
-                    <form class="login-form" method="post">
+                    <form class="login-form" method="post" data-requires-terms>
                         {% csrf_token %}
                         <div class="form-group">
                             <label for="username">{% trans "Username" %}</label>
@@ -75,10 +75,17 @@
                     <div class="divider">
                         <span>{% trans "OR" %}</span>
                     </div>
-                    <form method="post" action="{% url 'guest_access' %}">
+                    <form method="post" action="{% url 'guest_access' %}" data-requires-terms>
                         {% csrf_token %}
                         <button type="submit" class="guest-button">{% trans "Quick start without login" %}</button>
                     </form>
+                    <button type="button" class="terms-reopen" data-show-terms>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                            <path d="M14 2v6h6"></path>
+                        </svg>
+                        {% trans "Key terms of use" %}
+                    </button>
                 </div>
                 <footer class="login-footer">
                     <span class="footer-author">{% trans "Made by Huy Le" %}</span>
@@ -203,4 +210,5 @@
             </div>
         </section>
     </main>
+    {% include "core/partials/terms_modal.html" %}
 {% endblock %}

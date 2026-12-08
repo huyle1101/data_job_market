@@ -6,7 +6,7 @@
         .legal-main {
             padding: 68px 0 88px;
             background:
-                radial-gradient(circle at 10% 6%, rgba(37, 99, 235, 0.07), transparent 25%),
+                radial-gradient(circle at 10% 6%, rgba(var(--primary-rgb), 0.07), transparent 25%),
                 var(--background);
         }
 
@@ -38,7 +38,7 @@
         .legal-header h1 {
             margin: 0;
             color: var(--text);
-            font-family: "Manrope", sans-serif;
+            font-family: var(--font-display);
             font-size: clamp(34px, 5vw, 48px);
             font-weight: 700;
             line-height: 1.16;
@@ -78,7 +78,7 @@
         .legal-section h2 {
             margin: 0 0 13px;
             color: var(--text);
-            font-family: "Manrope", sans-serif;
+            font-family: var(--font-display);
             font-size: 21px;
             font-weight: 700;
             letter-spacing: -0.02em;

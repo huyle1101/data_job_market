@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Usage statistics" %} | DataGuida{% endblock %}
+{% block meta_description %}{% endblock %}
+{% block body_class %}stats-page{% endblock %}
+{% block content %}
+    <main class="stats-main">
+        <div class="jobs-container">
+            <header class="stats-header">
+                <div>
+                    <p class="stats-eyebrow">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="5" y="11" width="14" height="10" rx="2"></rect>
+                            <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+                        </svg>
+                        {% trans "Admin only" %}
+                    </p>
+                    <h1>{% trans "Usage statistics" %}</h1>
+                    <p>{% blocktrans count days=days %}Traffic and activity over the last {{ days }} day.{% plural %}Traffic and activity over the last {{ days }} days.{% endblocktrans %}</p>
+                </div>
+                <nav class="stats-range" aria-label="{% trans 'Time range' %}">
+                    {% for choice in range_choices %}
+                        <a href="?days={{ choice }}"
+                           {% if choice == days %}aria-current="page"{% endif %}>
+                            {% blocktrans count days=choice %}{{ days }} day{% plural %}{{ days }} days{% endblocktrans %}
+                        </a>
+                    {% endfor %}
+                </nav>
+            </header>
+
+            <section class="stats-grid" aria-label="{% trans 'Key figures' %}">
+                <article class="stat-card">
+                    <p class="stat-card-label"><span class="stat-card-dot"></span>{% trans "Page views" %}</p>
+                    <p class="stat-card-value">{{ cards.page_views }}</p>
+                    <p class="stat-card-sub">
+                        {% if cards.page_views_change is not None %}
+                            <span class="{% if cards.page_views_change >= 0 %}is-up{% else %}is-down{% endif %}">{% if cards.page_views_change >= 0 %}+{% endif %}{{ cards.page_views_change }}%</span>
+                            {% trans "vs previous period" %}
+                        {% else %}
+                            {% trans "No data for the previous period" %}
+                        {% endif %}
+                    </p>
+                </article>
+                <article class="stat-card">
+                    <p class="stat-card-label"><span class="stat-card-dot" style="background: var(--accent)"></span>{% trans "Unique visitors" %}</p>
+                    <p class="stat-card-value">{{ cards.visitors }}</p>
+                    <p class="stat-card-sub">
+                        {% if cards.visitors_change is not None %}
+                            <span class="{% if cards.visitors_change >= 0 %}is-up{% else %}is-down{% endif %}">{% if cards.visitors_change >= 0 %}+{% endif %}{{ cards.visitors_change }}%</span>
+                            {% trans "vs previous period" %}
+                        {% else %}
+                            {% trans "No data for the previous period" %}
+                        {% endif %}
+                    </p>
+                </article>
+                <article class="stat-card">
+                    <p class="stat-card-label"><span class="stat-card-dot" style="background: #12A150"></span>{% trans "Registered users" %}</p>
+                    <p class="stat-card-value">{{ cards.total_users }}</p>
+                    <p class="stat-card-sub">
+                        <span class="is-up">+{{ cards.new_users }}</span> {% trans "new" %} · {{ cards.active_users }} {% trans "active" %}
+                    </p>
+                </article>
+                <article class="stat-card">
+                    <p class="stat-card-label"><span class="stat-card-dot" style="background: #7C5CFA"></span>{% trans "Questions to Faro" %}</p>
+                    <p class="stat-card-value">{{ cards.faro_questions }}</p>
+                    <p class="stat-card-sub">
+                        {% if cards.faro_change is not None %}
+                            <span class="{% if cards.faro_change >= 0 %}is-up{% else %}is-down{% endif %}">{% if cards.faro_change >= 0 %}+{% endif %}{{ cards.faro_change }}%</span>
+                            {% trans "vs previous period" %}
+                        {% else %}
+                            {% trans "Signed-in users and guests" %}
+                        {% endif %}
+                    </p>
+                </article>
+            </section>
+
+            <div class="stats-panels">
+                <section class="stats-panel stats-panel--wide">
+                    <h2>{% trans "Daily traffic" %}</h2>
+                    <p class="stats-panel-sub">{% trans "Hover a column to see the exact numbers." %}</p>
+                    <div class="stats-legend">
+                        <span><i style="background: var(--primary)"></i>{% trans "Page views" %}</span>
+                        <span><i style="background: var(--accent)"></i>{% trans "Unique visitors" %}</span>
+                    </div>
+                    <div class="stats-chart" role="img" aria-label="{% trans 'Daily page views and unique visitors' %}">
+                        {% for item in series %}
+                            <div class="stats-bar" tabindex="0">
+                                <div class="stats-bar-track">
+                                    <span class="stats-bar-fill" style="height: {{ item.views_pct|stringformat:'s' }}%; animation-delay: {{ forloop.counter0 }}0ms"></span>
+                                    <span class="stats-bar-fill is-visitors" style="height: {{ item.visitors_pct|stringformat:'s' }}%; animation-delay: {{ forloop.counter0 }}0ms"></span>
+                                </div>
+                                <span class="stats-bar-tip">
+                                    <strong>{{ item.day|date:"d/m/Y" }}</strong><br>
+                                    {{ item.views }} {% trans "views" %} · {{ item.visitors }} {% trans "visitors" %}
+                                </span>
+                            </div>
+                        {% endfor %}
+                    </div>
+                    <div class="stats-axis" aria-hidden="true">
+                        {% for item in series %}
+                            <span>{% if item.show_label %}{{ item.day|date:"d/m" }}{% endif %}</span>
+                        {% endfor %}
+                    </div>
+                </section>
+
+                <section class="stats-panel">
+                    <h2>{% trans "Most visited pages" %}</h2>
+                    <p class="stats-panel-sub">{% trans "Page views in the selected period." %}</p>
+                    {% if top_routes %}
+                        <ul class="stats-list">
+                            {% for row in top_routes %}
+                                <li>
+                                    <div class="stats-list-row">
+                                        <span>{% trans row.label %}</span>
+                                        <span>{{ row.views }}</span>
+                                    </div>
+                                    <div class="stats-meter"><i style="width: {{ row.pct|stringformat:'s' }}%"></i></div>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    {% else %}
+                        <p class="stats-empty">{% trans "No visits recorded yet." %}</p>
+                    {% endif %}
+                </section>
+
+                <section class="stats-panel">
+                    <h2>{% trans "Who visits" %}</h2>
+                    <p class="stats-panel-sub">{% trans "Unique visitors by type." %}</p>
+                    <div class="stats-split">
+                        <div class="stats-split-bar">
+                            {% for row in audience %}
+                                <i style="width: {{ row.pct|stringformat:'s' }}%; background: {{ row.color }}"></i>
+                            {% endfor %}
+                        </div>
+                        <ul class="stats-split-legend">
+                            {% for row in audience %}
+                                <li><i style="background: {{ row.color }}"></i>{% trans row.label %}<b>{{ row.count }}</b></li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                    <h2 style="margin-top: 24px">{% trans "Engagement" %}</h2>
+                    <ul class="stats-split-legend" style="margin-top: 12px">
+                        <li>{% trans "Saved Faro conversations" %}<b>{{ totals.saved_conversations }}</b></li>
+                        <li>{% trans "Questions in saved conversations" %}<b>{{ totals.saved_messages }}</b></li>
+                        <li>{% trans "Jobs in Job Tracker" %}<b>{{ totals.tracked_jobs }}</b></li>
+                        <li>{% trans "Jobs tracked in this period" %}<b>{{ totals.tracked_jobs_new }}</b></li>
+                        <li>{% trans "Page views, all time" %}<b>{{ totals.all_time_views }}</b></li>
+                    </ul>
+                </section>
+
+                <section class="stats-panel">
+                    <h2>{% trans "Newest accounts" %}</h2>
+                    <p class="stats-panel-sub">{% trans "The 8 most recent sign-ups." %}</p>
+                    {% if recent_users %}
+                        <table class="stats-table">
+                            <thead>
+                                <tr>
+                                    <th>{% trans "Username" %}</th>
+                                    <th>{% trans "Joined" %}</th>
+                                    <th>{% trans "Last login" %}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for row in recent_users %}
+                                    <tr>
+                                        <td>{{ row.username }}</td>
+                                        <td>{{ row.date_joined|date:"d/m/Y" }}</td>
+                                        <td>{% if row.last_login %}{{ row.last_login|date:"d/m/Y H:i" }}{% else %}—{% endif %}</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    {% else %}
+                        <p class="stats-empty">{% trans "No accounts yet." %}</p>
+                    {% endif %}
+                </section>
+            </div>
+            <p class="stats-note">
+                {% trans "Counted only from this release onward. Bots are excluded. No IP addresses, cookies or session ids are stored: visitors are counted with one-way hashes, and anonymous visitors get a new hash every day." %}
+            </p>
+        </div>
+    </main>
+{% endblock %}

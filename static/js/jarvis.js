@@ -354,6 +354,28 @@
 
         mobileQuery.addEventListener("change", applyLayout);
         applyLayout();
+
+        // "View stored history" in the privacy notice: reveal and highlight the sidebar.
+        function showStoredHistory() {
+            if (mobileQuery.matches) {
+                openDrawer();
+            } else if (historyPanel.classList.contains("is-collapsed")) {
+                historyPanel.classList.remove("is-collapsed");
+                storeCollapsed(false);
+                syncToggle();
+            }
+            historyPanel.classList.remove("is-highlighted");
+            void historyPanel.offsetWidth;
+            historyPanel.classList.add("is-highlighted");
+        }
+
+        document.querySelectorAll("[data-open-history]").forEach((button) => {
+            button.addEventListener("click", showStoredHistory);
+        });
+
+        if (new URLSearchParams(window.location.search).get("history") === "open") {
+            showStoredHistory();
+        }
     }
 
     // ---- Composer -----------------------------------------------------
