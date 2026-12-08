@@ -73,10 +73,16 @@ textarea,
     view-transition-name: app-header;
 }
 
+/* --header-height is the whole header, its 1px bottom border included.
+   The logo sets the height, so each breakpoint below matches its logo size. */
+:root {
+    --header-height: 92px;
+}
+
 .app-header-inner {
     display: flex;
     width: min(1280px, calc(100% - 48px));
-    min-height: var(--header-height);
+    min-height: calc(var(--header-height) - 1px);
     margin: 0 auto;
     gap: 36px;
     align-items: center;
@@ -261,7 +267,11 @@ textarea,
     width: min(1280px, calc(100% - 48px));
 }
 
-.dashboard-main {
+/* flex: none, or .app-main > main { flex: 1 } makes the height indefinite
+   and the iframe falls back to its default 150px. */
+.app-main > .dashboard-main {
+    flex: none;
+    height: calc(100vh - var(--header-height));
     height: calc(100dvh - var(--header-height));
 }
 
@@ -279,6 +289,10 @@ textarea,
 }
 
 @media (max-width: 1180px) {
+    :root {
+        --header-height: 77px;
+    }
+
     .app-brand-logo {
         width: 190px;
     }
@@ -299,7 +313,8 @@ textarea,
 /* Tablets and phones: logo stays on top, navigation becomes a bottom tab bar. */
 @media (max-width: 960px) {
     :root {
-        --header-height: 64px;
+        --header-height: 66px;
+        --tabbar-height: 68px;
     }
 
     /* A backdrop-filter on the header would trap the fixed tab bar inside it. */
@@ -372,15 +387,16 @@ textarea,
     }
 
     .app-main {
-        padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+        padding-bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom, 0px));
     }
 
     .jobs-container {
         width: calc(100% - 32px);
     }
 
-    .dashboard-main {
-        height: calc(100dvh - var(--header-height) - 68px);
+    .app-main > .dashboard-main {
+        height: calc(100vh - var(--header-height) - var(--tabbar-height) - env(safe-area-inset-bottom, 0px));
+        height: calc(100dvh - var(--header-height) - var(--tabbar-height) - env(safe-area-inset-bottom, 0px));
     }
 
     .jv-widget {
@@ -2066,6 +2082,7 @@ body.has-modal {
 
 .jd-text {
     max-width: 72ch;
+    overflow-wrap: anywhere;
     color: var(--text);
     font-size: 15.5px;
     line-height: 1.75;
@@ -2075,10 +2092,17 @@ body.has-modal {
     margin: 0 0 12px;
 }
 
+.jd-content,
+.jd-side {
+    min-width: 0;
+}
+
+/* minmax(0, 1fr): long "Other Jobs" titles (nowrap) must not widen the column. */
 .jd-side {
     position: sticky;
     top: calc(var(--header-height) + 20px);
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 16px;
 }
 
@@ -2123,7 +2147,9 @@ body.has-modal {
 }
 
 .jd-list dd {
+    min-width: 0;
     margin: 0;
+    overflow-wrap: anywhere;
     color: var(--text);
     font-weight: 600;
     text-align: right;
@@ -2137,6 +2163,7 @@ body.has-modal {
 
 .jd-others {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     margin: 0;
     padding: 0;
     gap: 4px;
@@ -2211,7 +2238,7 @@ body.has-modal {
 
 @media (max-width: 1024px) {
     .jd-layout {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
     }
 
     .jd-side {
@@ -2242,6 +2269,19 @@ body.has-modal {
 
     .jd-content {
         padding: 4px 20px;
+    }
+}
+
+/* Phones: "Apply on <platform>" and "Save" do not fit side by side. */
+@media (max-width: 480px) {
+    .jd-actions {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .jd-save {
+        width: 100%;
+        justify-content: center;
     }
 }
 
