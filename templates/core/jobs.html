@@ -321,7 +321,7 @@
                         <p>{% trans "No jobs found." %}</p>
                     {% endfor %}
                 </div>
-                {% if total_pages > 1 %}
+                {% if has_previous or has_next %}
                     <nav class="jobs-pagination" aria-label="{% trans 'Job results pages' %}">
                         {% if has_previous %}
                             <a href="?{% if query_string %}{{ query_string }}&{% endif %}page={{ previous_page }}"
@@ -329,7 +329,7 @@
                         {% else %}
                             <span class="pagination-button disabled">{% trans "Previous" %}</span>
                         {% endif %}
-                        <span class="pagination-status">{% blocktrans with current=current_page total=total_pages %}Page {{ current }} of {{ total }}{% endblocktrans %}</span>
+                        <span class="pagination-status">{% blocktrans with current=current_page %}Page {{ current }}{% endblocktrans %}</span>
                         {% if has_next %}
                             <a href="?{% if query_string %}{{ query_string }}&{% endif %}page={{ next_page }}"
                                class="pagination-button">{% trans "Next" %}</a>
