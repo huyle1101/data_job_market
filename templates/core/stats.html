@@ -42,7 +42,7 @@
                     </p>
                 </article>
                 <article class="stat-card">
-                    <p class="stat-card-label"><span class="stat-card-dot" style="background: var(--accent)"></span>{% trans "Unique visitors" %}</p>
+                    <p class="stat-card-label"><span class="stat-card-dot" style="background: var(--secondary)"></span>{% trans "Unique visitors" %}</p>
                     <p class="stat-card-value">{{ cards.visitors }}</p>
                     <p class="stat-card-sub">
                         {% if cards.visitors_change is not None %}
@@ -54,14 +54,14 @@
                     </p>
                 </article>
                 <article class="stat-card">
-                    <p class="stat-card-label"><span class="stat-card-dot" style="background: #12A150"></span>{% trans "Registered users" %}</p>
+                    <p class="stat-card-label"><span class="stat-card-dot" style="background: #83D7EA"></span>{% trans "Registered users" %}</p>
                     <p class="stat-card-value">{{ cards.total_users }}</p>
                     <p class="stat-card-sub">
                         <span class="is-up">+{{ cards.new_users }}</span> {% trans "new" %} · {{ cards.active_users }} {% trans "active" %}
                     </p>
                 </article>
                 <article class="stat-card">
-                    <p class="stat-card-label"><span class="stat-card-dot" style="background: #C4532F"></span>{% trans "Questions to Faro" %}</p>
+                    <p class="stat-card-label"><span class="stat-card-dot" style="background: #83D7EA"></span>{% trans "Questions to Faro" %}</p>
                     <p class="stat-card-value">{{ cards.faro_questions }}</p>
                     <p class="stat-card-sub">
                         {% if cards.faro_change is not None %}
@@ -80,7 +80,7 @@
                     <p class="stats-panel-sub">{% trans "Hover a column to see the exact numbers." %}</p>
                     <div class="stats-legend">
                         <span><i style="background: var(--primary)"></i>{% trans "Page views" %}</span>
-                        <span><i style="background: var(--accent)"></i>{% trans "Unique visitors" %}</span>
+                        <span><i style="background: var(--secondary)"></i>{% trans "Unique visitors" %}</span>
                     </div>
                     <div class="stats-chart" role="img" aria-label="{% trans 'Daily page views and unique visitors' %}">
                         {% for item in series %}

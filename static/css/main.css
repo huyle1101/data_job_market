@@ -1,45 +1,39 @@
 :root {
-    /* DataGuida palette "Hai dang" (lighthouse): deep teal, warm paper, coral accent.
-       Every colour in main.css and theme.css reads from these tokens. */
-    --primary: #0E7C7B;
-    --primary-dark: #0A5F5E;
-    --primary-light: #D7EFEC;
-    --primary-soft: #EEF7F5;
-    --primary-rgb: 14, 124, 123;
-    --accent: #FF7A59;
-    --accent-dark: #E0603F;
-    --accent-soft: #FFEDE7;
-    --navy: #0F3534;
-    --gradient-brand: linear-gradient(135deg, #0E7C7B 0%, #14998F 100%);
-    --gradient-hero: linear-gradient(150deg, #0F3534 0%, #0E6A69 55%, #1C9A92 100%);
-    --sidebar-bg: #0F3534;
-    --sidebar-ink: #C9E2DF;
-    --sidebar-muted: #86AAA6;
-    --sidebar-hover: rgba(255, 255, 255, 0.07);
-    --sidebar-active-bg: #FFFFFF;
-    --sidebar-active-ink: #0F3534;
-    --background: #F6F3EE;
+    /* DataGuida palette, from the logo: navy #304B8E, blue #4688BD,
+       sky #83D7EA, paper #F0EFE0. Every colour reads from these tokens. */
+    --primary: #304B8E;
+    --primary-dark: #233A73;
+    --primary-light: #DDE6F3;
+    --primary-soft: #EFF3F9;
+    --primary-rgb: 48, 75, 142;
+    --secondary: #4688BD;
+    --accent: #83D7EA;
+    --accent-soft: #E4F6FA;
+    --paper: #F0EFE0;
+    --navy: #1F2F5C;
+    --gradient-brand: linear-gradient(135deg, #304B8E 0%, #4688BD 100%);
+    --background: #F7F6EF;
     --surface: #FFFFFF;
-    --surface-muted: #FBF8F4;
-    --text: #1C2B2A;
-    --text-muted: #66706F;
-    --border: #E9E3DA;
-    --border-strong: #D8D0C4;
+    --surface-muted: #FAFAF6;
+    --text: #1D2840;
+    --text-muted: #5F6878;
+    --border: #E7E5D8;
+    --border-strong: #D6D3C2;
     --success: #12A150;
     --danger: #DC2626;
-    --salary: #C4532F;
+    --salary: #304B8E;
     --radius-sm: 10px;
     --radius: 14px;
     --radius-lg: 20px;
-    --shadow-xs: 0 1px 2px rgba(28, 43, 42, 0.05);
-    --shadow-sm: 0 1px 3px rgba(28, 43, 42, 0.06), 0 1px 2px rgba(28, 43, 42, 0.04);
-    --shadow-md: 0 10px 28px -8px rgba(28, 43, 42, 0.14), 0 2px 6px rgba(28, 43, 42, 0.04);
-    --shadow-lg: 0 28px 56px -14px rgba(15, 53, 52, 0.28);
+    --shadow-xs: 0 1px 2px rgba(29, 40, 64, 0.05);
+    --shadow-sm: 0 1px 3px rgba(29, 40, 64, 0.06), 0 1px 2px rgba(29, 40, 64, 0.04);
+    --shadow-md: 0 10px 28px -10px rgba(29, 40, 64, 0.16), 0 2px 6px rgba(29, 40, 64, 0.04);
+    --shadow-lg: 0 24px 48px -16px rgba(29, 40, 64, 0.24);
     --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
     --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
     --font-sans: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", sans-serif;
     --font-display: "Plus Jakarta Sans", "Be Vietnam Pro", system-ui, sans-serif;
-    --sidebar-width: 248px;
+    --header-height: 76px;
 }
 
 * {
@@ -2798,7 +2792,7 @@ html[lang="vi"] .tracker-status-dropdown.status-rejected .tracker-status-trigger
 
 .jarvis-icon {
     z-index: 2;
-    background: linear-gradient(145deg, #0F3534 0%, #0E7C7B 60%, #22A89F 100%);
+    background: linear-gradient(145deg, #304B8E 0%, #4688BD 60%, #83D7EA 100%);
     filter: drop-shadow(0 3px 7px rgba(14, 42, 92, 0.16));
     opacity: 0.92;
 }
@@ -2820,7 +2814,7 @@ html[lang="vi"] .tracker-status-dropdown.status-rejected .tracker-status-trigger
     inset: 20px;
     z-index: 1;
     background: radial-gradient(circle,
-            rgba(255, 122, 89, 0.10),
+            rgba(131, 215, 234, 0.18),
             rgba(31, 86, 224, 0.06) 45%,
             transparent 72%);
     border-radius: 50%;
@@ -3017,7 +3011,7 @@ html[lang="vi"] .tracker-status-dropdown.status-rejected .tracker-status-trigger
     position: absolute;
     inset: 2px;
     content: "";
-    background: linear-gradient(145deg, #0E7C7B 0%, #22A89F 100%);
+    background: linear-gradient(145deg, #304B8E 0%, #4688BD 100%);
     opacity: 0.95;
     -webkit-mask-image: url("../images/jarvis-icon-transparent.png?v=faro1");
     mask-image: url("../images/jarvis-icon-transparent.png?v=faro1");
@@ -4015,7 +4009,7 @@ html[lang="vi"] .tracker-status-dropdown.status-rejected .tracker-status-trigger
     display: block;
     width: 100%;
     height: 100%;
-    background: linear-gradient(145deg, #0F3534 0%, #0E7C7B 60%, #22A89F 100%);
+    background: linear-gradient(145deg, #304B8E 0%, #4688BD 60%, #83D7EA 100%);
     opacity: 0.92;
     -webkit-mask-image: url("../images/jarvis-icon-transparent.png?v=faro1");
     mask-image: url("../images/jarvis-icon-transparent.png?v=faro1");
@@ -4322,7 +4316,7 @@ html[lang="vi"] .tracker-status-dropdown.status-rejected .tracker-status-trigger
     content: "";
     position: absolute;
     inset: 4px;
-    background: linear-gradient(145deg, #0E7C7B 0%, #22A89F 100%);
+    background: linear-gradient(145deg, #304B8E 0%, #4688BD 100%);
     opacity: 0.95;
     -webkit-mask-image: url("../images/jarvis-icon-transparent.png?v=faro1");
     mask-image: url("../images/jarvis-icon-transparent.png?v=faro1");
