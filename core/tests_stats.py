@@ -1,6 +1,11 @@
+from datetime import timedelta
+from io import StringIO
+
 from django.contrib.auth import get_user_model
+from django.core.management import CommandError, call_command
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from .models import SiteVisit
 
@@ -147,3 +152,38 @@ class FirstLoginTermsTests(TestCase):
         response = self.client.get(reverse("about"))
         self.assertContains(response, "app-terms-button")
         self.assertContains(response, 'data-mode="view"')
+
+
+class PruneSiteVisitsTests(TestCase):
+    def _visit(self, days_ago):
+        visit = SiteVisit.objects.create(
+            kind=SiteVisit.Kind.PAGE, audience=SiteVisit.Audience.ANONYMOUS,
+            path="/", visitor_key="k",
+        )
+        # auto_now_add ignores a value passed to create(), so set the date afterwards.
+        SiteVisit.objects.filter(pk=visit.pk).update(created_at=timezone.now() - timedelta(days=days_ago))
+
+    def test_deletes_only_visits_older_than_the_limit(self):
+        self._visit(10)
+        self._visit(29)
+        self._visit(31)
+        self._visit(400)
+        call_command("prune_site_visits", stdout=StringIO())
+        self.assertEqual(SiteVisit.objects.count(), 2)
+
+    def test_dry_run_deletes_nothing(self):
+        self._visit(400)
+        out = StringIO()
+        call_command("prune_site_visits", "--dry-run", stdout=out)
+        self.assertEqual(SiteVisit.objects.count(), 1)
+        self.assertIn("1 visits", out.getvalue())
+
+    def test_days_option_overrides_the_default(self):
+        self._visit(31)
+        self._visit(400)
+        call_command("prune_site_visits", "--days", "90", stdout=StringIO())
+        self.assertEqual(SiteVisit.objects.count(), 1)
+
+    def test_refuses_zero_days(self):
+        with self.assertRaises(CommandError):
+            call_command("prune_site_visits", "--days", "0", stdout=StringIO())
