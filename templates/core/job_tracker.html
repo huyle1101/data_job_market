@@ -76,7 +76,8 @@
                     <div class="tracker-job-logo">
                       {% if item.job.company_logo_url %}
                         <img src="{{ item.job.company_logo_url }}"
-                             alt="{{ item.job.company_name }}">
+                             alt="{{ item.job.company_name }}"
+                             data-logo-fallback="{{ item.job.company_name|first|upper }}">
                       {% else %}
                         {{ item.job.company_name|first|upper }}
                       {% endif %}
