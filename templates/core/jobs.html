@@ -278,7 +278,7 @@
                                 </div>
                                 <div class="job-company-logo">
                                     {% if job.company_logo_url %}
-                                        <img src="{{ job.company_logo_url }}" alt="{{ job.company_name }} logo">
+                                        <img src="{{ job.company_logo_url }}" alt="{{ job.company_name }} logo" data-logo-fallback="{{ job.company_name|first|upper }}">
                                     {% else %}
                                         {{ job.company_name|first|upper }}
                                     {% endif %}
