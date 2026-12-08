@@ -1,43 +1,50 @@
-{% load static %}
+{% load static i18n %}
+{% get_current_language as LANGUAGE_CODE %}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ LANGUAGE_CODE }}">
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Sign up | DataGuida</title>
+        <title>{% trans "Sign up" %} | DataGuida</title>
         <link rel="preconnect" href="https://fonts.googleapis.com">
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap"
+        <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
               rel="stylesheet">
-        <link rel="stylesheet" href="{% static 'css/main.css' %}?v=20261005-faro5">
+        <link rel="icon"
+              type="image/png"
+              href="{% static 'images/DataGuida-favicon-v2.png' %}">
+        <link rel="stylesheet" href="{% static 'css/main.css' %}?v=20261208-theme4">
+        <link rel="stylesheet" href="{% static 'css/theme.css' %}?v=20261208-theme4">
     </head>
     <body>
         <main class="login-page signup-page">
             <div class="login-layout">
                 <section class="login-panel">
-                    <h1>Create account</h1>
-                    <form method="post" class="login-form">
+                    <h1>{% trans "Create account" %}</h1>
+                    <form method="post" class="login-form" data-requires-terms>
                         {% csrf_token %}
                         <div class="form-group">
-                            <label for="{{ form.username.id_for_label }}">Username</label>
+                            <label for="{{ form.username.id_for_label }}">{% trans "Username" %}</label>
                             {{ form.username }}
                             {{ form.username.errors }}
                         </div>
                         <div class="form-group">
-                            <label for="{{ form.password1.id_for_label }}">Password</label>
+                            <label for="{{ form.password1.id_for_label }}">{% trans "Password" %}</label>
                             {{ form.password1 }}
                             {{ form.password1.errors }}
                         </div>
                         <div class="form-group">
-                            <label for="{{ form.password2.id_for_label }}">Confirm password</label>
+                            <label for="{{ form.password2.id_for_label }}">{% trans "Confirm password" %}</label>
                             {{ form.password2 }}
                             {{ form.password2.errors }}
                         </div>
-                        <button type="submit" class="btn btn-primary signup-button">Sign up</button>
+                        <button type="submit" class="btn btn-primary signup-button">{% trans "Sign up" %}</button>
                     </form>
-                    <a href="{% url 'home' %}" class="back-to-login">Back to login</a>
+                    <a href="{% url 'home' %}" class="back-to-login">{% trans "Back to login" %}</a>
+                    <button type="button" class="terms-reopen" data-show-terms>{% trans "Key terms of use" %}</button>
                 </section>
             </div>
         </main>
+        {% include "core/partials/terms_modal.html" %}
     </body>
 </html>

@@ -17,7 +17,9 @@ from .queries import (
 )
 from django.http import Http404, JsonResponse
 from django.db import transaction
-from .models import ChatMessage, ChatSession, JobTracker
+from .models import ChatMessage, ChatSession, FaroPreference, JobTracker, TermsAcceptance
+from django.contrib.auth import get_user_model
+import time
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.shortcuts import get_object_or_404, redirect, render
 import json
@@ -55,8 +57,18 @@ def home(request):
         user = authenticate(request, username=username, password=password)
 
         if user is not None:
-            login(request, user)
-            return redirect("jobs")
+            if TermsAcceptance.has_accepted(user):
+                login(request, user)
+                return redirect("jobs")
+
+            # First login (or the key terms changed): the password was right,
+            # but the session only signs in once the person agrees to the terms.
+            request.session[PENDING_TERMS_KEY] = {
+                "user_id": user.pk,
+                "backend": user.backend,
+                "expires": time.time() + PENDING_TERMS_SECONDS,
+            }
+            return render(request, "core/home.html", {"terms_pending": True})
 
         return render(
             request,
@@ -65,6 +77,32 @@ def home(request):
         )
 
     return render(request, "core/home.html")
+
+
+PENDING_TERMS_KEY = "pending_terms_login"
+PENDING_TERMS_SECONDS = 10 * 60
+
+
+@require_POST
+def accept_terms(request):
+    """Finish a first login after the person agreed to the key terms."""
+    pending = request.session.pop(PENDING_TERMS_KEY, None)
+    if not isinstance(pending, dict) or pending.get("expires", 0) < time.time():
+        return redirect("home")
+
+    user = get_user_model().objects.filter(pk=pending.get("user_id"), is_active=True).first()
+    if user is None:
+        return redirect("home")
+
+    TermsAcceptance.record(user)
+    login(request, user, backend=pending.get("backend"))
+    return redirect("jobs")
+
+
+@require_POST
+def decline_terms(request):
+    request.session.pop(PENDING_TERMS_KEY, None)
+    return redirect("home")
 
 
 def about(request):
@@ -87,6 +125,8 @@ def signup(request):
 
     if request.method == "POST" and form.is_valid():
         user = form.save()
+        # The sign-up form can only be sent after agreeing to the key terms.
+        TermsAcceptance.record(user)
         login(request, user)
         return redirect("jobs")
 
@@ -217,8 +257,31 @@ def jobs(request):
             "next_page": current_page + 1,
             "query_string": query_params.urlencode(),
             "jobs_last_updated": jobs_last_updated,
+            "tracked_count": (
+                JobTracker.objects.filter(user=request.user).count()
+                if request.user.is_authenticated
+                else None
+            ),
         },
     )
+
+@require_GET
+def site_stats(request):
+    """Usage statistics. Only superusers can see this page; everyone else gets a 404."""
+    if not (request.user.is_authenticated and request.user.is_superuser):
+        raise Http404("Page not found.")
+
+    from .analytics import DEFAULT_RANGE, RANGE_CHOICES, build_stats
+
+    try:
+        days = int(request.GET.get("days", DEFAULT_RANGE))
+    except (TypeError, ValueError):
+        days = DEFAULT_RANGE
+    if days not in RANGE_CHOICES:
+        days = DEFAULT_RANGE
+
+    return render(request, "core/stats.html", build_stats(days))
+
 
 def dashboard(request):
     return render(request, "core/dashboard.html")
@@ -403,9 +466,14 @@ def jarvis_chat(request):
             status=400,
         )
 
+    # Signed-in users can switch history saving off. Then nothing is stored
+    # (no conversation, no question log) and the browser sends the recent
+    # turns itself so follow-up questions still have context.
+    save_history = FaroPreference.saves_history(request.user)
+
     chat_session = None
     session_id = payload.get("session_id")
-    if request.user.is_authenticated and session_id is not None:
+    if save_history and session_id is not None:
         if isinstance(session_id, bool) or not isinstance(session_id, int):
             return JsonResponse(
                 {"ok": False, "error": "Invalid conversation."},
@@ -420,9 +488,13 @@ def jarvis_chat(request):
                 status=404,
             )
 
-    history = _load_chat_history(chat_session)
+    if request.user.is_authenticated and not save_history:
+        history = _clean_client_history(payload.get("history"))
+    else:
+        history = _load_chat_history(chat_session)
 
-    rag_log.begin(question, request.LANGUAGE_CODE, request.user.is_authenticated)
+    if save_history or not request.user.is_authenticated:
+        rag_log.begin(question, request.LANGUAGE_CODE, request.user.is_authenticated)
     try:
         result = answer_question(
             question,
@@ -453,6 +525,8 @@ def jarvis_chat(request):
 
     response_data = {"ok": True, **result}
     if request.user.is_authenticated:
+        response_data["history_saved"] = save_history
+    if save_history:
         # Only reached when answer_question returned normally, so requests that
         # raised (503) are never stored. Guests are never stored.
         try:
@@ -508,6 +582,57 @@ def _load_chat_history(chat_session):
         return []
     rows.reverse()
     return rows
+
+
+CLIENT_HISTORY_MESSAGE_CHARS = 4000
+
+
+def _clean_client_history(raw):
+    """Recent turns sent by the browser when history saving is off.
+
+    Only {"role": "user"|"assistant", "content": str} items are kept, capped
+    to the same number of messages the server would load itself.
+    """
+    if not isinstance(raw, list):
+        return []
+    from jarvis.router import HISTORY_MESSAGES_TO_LOAD
+
+    cleaned = []
+    for item in raw[-HISTORY_MESSAGES_TO_LOAD:]:
+        if not isinstance(item, dict):
+            continue
+        role = item.get("role")
+        content = item.get("content")
+        if role not in ("user", "assistant") or not isinstance(content, str):
+            continue
+        content = content.strip()[:CLIENT_HISTORY_MESSAGE_CHARS]
+        if content:
+            cleaned.append({"role": role, "content": content})
+    return cleaned
+
+
+@require_POST
+def jarvis_preferences(request):
+    """Turn Faro history saving on or off for the signed-in user."""
+    if not request.user.is_authenticated:
+        return _history_auth_error()
+
+    try:
+        payload = json.loads(request.body or "{}")
+    except json.JSONDecodeError:
+        payload = None
+
+    value = payload.get("save_history") if isinstance(payload, dict) else None
+    if not isinstance(value, bool):
+        return JsonResponse(
+            {"ok": False, "error": "save_history must be true or false."},
+            status=400,
+        )
+
+    FaroPreference.objects.update_or_create(
+        user=request.user, defaults={"save_history": value}
+    )
+    return JsonResponse({"ok": True, "save_history": value})
 
 
 def _save_chat_turn(user, chat_session, question, result):

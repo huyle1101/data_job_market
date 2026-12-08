@@ -130,6 +130,7 @@
                aria-live="polite"
                aria-label="{% trans 'Conversation with Faro' %}"></div>
           <div class="jarvis-composer">
+            {% include "core/partials/faro_privacy.html" with place="page" %}
             <p class="jarvis-warning jarvis-warning-chat">
               <span aria-hidden="true">⚠</span>
               {% trans "Faro can make mistakes." %}
@@ -164,6 +165,6 @@
   </main>
 {% endblock %}
 {% block scripts %}
-  <script src="{% static 'js/jarvis-core.js' %}?v=20261005-faro2" defer></script>
-  <script src="{% static 'js/jarvis.js' %}?v=20261005-faro2" defer></script>
+  <script src="{% static 'js/jarvis-core.js' %}?v=20261208-theme4" defer></script>
+  <script src="{% static 'js/jarvis.js' %}?v=20261208-theme4" defer></script>
 {% endblock %}

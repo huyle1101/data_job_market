@@ -12,11 +12,15 @@ from .views import (
     logout_view,
     privacy_policy,
     signup,
+    site_stats,
     terms_of_use,
     toggle_job_tracker,
     update_job_tracker,
     jarvis,
     jarvis_chat,
+    accept_terms,
+    decline_terms,
+    jarvis_preferences,
     jarvis_session_delete,
     jarvis_session_detail,
     jarvis_sessions,
@@ -24,6 +28,8 @@ from .views import (
 
 
 urlpatterns = [
+    path("terms/accept/", accept_terms, name="accept_terms"),
+    path("terms/decline/", decline_terms, name="decline_terms"),
     path("", home, name="home"),
     path("about/", about, name="about"),
     path("privacy/", privacy_policy, name="privacy"),
@@ -36,11 +42,13 @@ urlpatterns = [
     path("guest/", guest_access, name="guest_access"),
     path("guest/exit/", exit_guest, name="exit_guest"),
     path("dashboard/", dashboard, name="dashboard"),
+    path("stats/", site_stats, name="site_stats"),
     path("job-tracker/", job_tracker, name="job_tracker"),
     path("job-tracker/<str:job_id>/update/", update_job_tracker, name="update_job_tracker"),
     path("jarvis/", jarvis, name="jarvis"),
     path("api/jarvis/chat/", jarvis_chat, name="jarvis_chat"),
     path("api/jarvis/sessions/", jarvis_sessions, name="jarvis_sessions"),
+    path("api/jarvis/preferences/", jarvis_preferences, name="jarvis_preferences"),
     path(
         "api/jarvis/sessions/<int:session_id>/",
         jarvis_session_detail,

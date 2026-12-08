@@ -10,7 +10,7 @@
         <title>{% block title %}DataGuida{% endblock %}</title>
         <link rel="preconnect" href="https://fonts.googleapis.com">
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700&family=Poppins:wght@400;500;600;700&display=swap"
+        <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
               rel="stylesheet">
         <link rel="icon"
               type="image/png"
@@ -48,7 +48,7 @@
                 height: 22px;
                 place-items: center;
                 color: #FFFFFF;
-                background: #2563EB;
+                background: var(--primary);
                 border-radius: 50%;
                 font-size: 13px;
                 font-weight: 700;
@@ -62,127 +62,13 @@
                 }
             }
 
-            .mobile-nav-toggle {
-                display: none;
-                width: 42px;
-                height: 42px;
-                padding: 9px;
-                align-items: center;
-                justify-content: center;
-                color: #0F172A;
-                background: #FFFFFF;
-                border: 1px solid #E2E8F0;
-                border-radius: 10px;
-                cursor: pointer;
-            }
-
-            .mobile-nav-toggle svg {
-                width: 22px;
-                height: 22px;
-                fill: none;
-                stroke: currentColor;
-                stroke-width: 2;
-                stroke-linecap: round;
-            }
-
-            .mobile-nav-panel {
-                display: contents;
-            }
-
-            @media (max-width: 1024px) {
-                .jobs-navbar {
-                    position: relative;
-                }
-
-                .jobs-brand {
-                    margin-right: auto;
-                }
-
-                .mobile-nav-toggle {
-                    display: flex;
-                    flex-shrink: 0;
-                }
-
-                .mobile-nav-panel {
-                    position: absolute;
-                    top: calc(100% + 1px);
-                    right: 0;
-                    left: 0;
-                    display: none;
-                    padding: 10px;
-                    flex-direction: column;
-                    gap: 10px;
-                    background: #FFFFFF;
-                    border: 1px solid #E2E8F0;
-                    border-top: 0;
-                    border-radius: 0 0 14px 14px;
-                    box-shadow: 0 16px 32px rgba(15, 23, 42, 0.12);
-                }
-
-                .mobile-nav-panel.is-open {
-                    display: flex;
-                }
-
-                .mobile-nav-panel .jobs-nav {
-                    display: flex;
-                    align-self: auto;
-                    flex-direction: column;
-                    gap: 2px;
-                }
-
-                .mobile-nav-panel .jobs-nav a {
-                    min-height: 46px;
-                    padding: 0 14px;
-                    border-radius: 9px;
-                }
-
-                .mobile-nav-panel .jobs-nav a.active::after {
-                    display: none;
-                }
-
-                .mobile-nav-panel .jobs-user {
-                    width: 100%;
-                    margin-left: 0;
-                    padding: 12px 4px 4px;
-                    justify-content: space-between;
-                    flex-wrap: wrap;
-                    gap: 12px;
-                    border-top: 1px solid #E2E8F0;
-                }
-
-                .mobile-nav-panel .jobs-user span {
-                    display: inline;
-                }
-            }
-
-            @media (max-width: 640px) {
-                .mobile-nav-panel {
-                    right: -16px;
-                    left: -16px;
-                    padding: 10px 16px 14px;
-                    border-right: 0;
-                    border-left: 0;
-                    border-radius: 0;
-                }
-
-                .mobile-nav-panel .jobs-user {
-                    align-items: stretch;
-                    flex-direction: column;
-                }
-
-                .mobile-nav-panel .jobs-account {
-                    justify-content: space-between;
-                }
-
-                .mobile-nav-panel .language-switch {
-                    width: max-content;
-                }
-            }
         </style>
-        <link rel="stylesheet" href="{% static 'css/main.css' %}?v=20261005-faro5">
+        <link rel="stylesheet" href="{% static 'css/main.css' %}?v=20261208-theme4">
+        <link rel="stylesheet" href="{% static 'css/theme.css' %}?v=20261208-theme4">
         {% block extra_css %}{% endblock %}
     </head>
-    <body class="{% block body_class %}{% endblock %}">
+    <body class="{% block body_class %}{% endblock %}" data-layout="{% block layout %}app{% endblock %}">
+        <div class="page-progress" aria-hidden="true"></div>
         {% if not request.user.is_authenticated %}
             <div id="login-required-toast"
                  class="login-required-toast"
@@ -199,72 +85,68 @@
                 </span>
             </div>
         {% endif %}
-        <header class="jobs-header">
-            <div class="jobs-container jobs-navbar">
-                <a href="{% url 'jobs' %}" class="jobs-brand">
-                    <img src="{% static 'images/DataGuida.png' %}"
-                         alt="DataGuida"
-                         class="jobs-brand-logo">
+        <header class="app-header">
+            <div class="app-header-inner">
+                <a href="{% url 'jobs' %}" class="app-brand" aria-label="DataGuida">
+                    <img src="{% static 'images/DataGuida.png' %}" alt="DataGuida" class="app-brand-logo">
                 </a>
-                <button type="button"
-                        class="mobile-nav-toggle"
-                        aria-label="Toggle navigation menu"
-                        aria-controls="mobile-navigation"
-                        aria-expanded="false">
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M4 7h16M4 12h16M4 17h16"></path>
-                    </svg>
-                </button>
-                <div id="mobile-navigation" class="mobile-nav-panel">
-                    <nav class="jobs-nav">
-                        <a href="{% url 'jobs' %}"
-                           class="{% if request.resolver_match.url_name == 'jobs' %}active{% endif %}">
-                            {% trans "Find Jobs" %}
+                {% with page=request.resolver_match.url_name %}
+                    <nav class="app-nav" aria-label="{% trans 'Main navigation' %}">
+                        <a href="{% url 'jobs' %}" class="app-nav-link{% if page == 'jobs' or page == 'job_detail' %} active{% endif %}"{% if page == 'jobs' or page == 'job_detail' %} aria-current="page"{% endif %}>
+                            <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m21 21-4.3-4.3"/><circle cx="11" cy="11" r="7"/></svg><span>{% trans "Find Jobs" %}</span>
                         </a>
-                        <a href="{% url 'dashboard' %}"
-                           class="{% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">Dashboard</a>
-                        <a href="{% url 'job_tracker' %}"
-                           class="{% if request.resolver_match.url_name == 'job_tracker' %}active{% endif %}"
-                           {% if not request.user.is_authenticated %}data-login-required{% endif %}>
-                            {% trans "Job Tracker" %}
+                        <a href="{% url 'dashboard' %}" class="app-nav-link{% if page == 'dashboard' %} active{% endif %}"{% if page == 'dashboard' %} aria-current="page"{% endif %}>
+                            <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Dashboard</span>
                         </a>
-                        <a href="{% url 'jarvis' %}"
-                           class="{% if request.resolver_match.url_name == 'jarvis' %}active{% endif %}">Faro</a>
+                        <a href="{% url 'job_tracker' %}" class="app-nav-link{% if page == 'job_tracker' %} active{% endif %}"{% if page == 'job_tracker' %} aria-current="page"{% endif %}{% if not request.user.is_authenticated %} data-login-required{% endif %}>
+                            <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 11 3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span>{% trans "Job Tracker" %}</span>
+                        </a>
+                        <a href="{% url 'jarvis' %}" class="app-nav-link{% if page == 'jarvis' %} active{% endif %}"{% if page == 'jarvis' %} aria-current="page"{% endif %}>
+                            <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 15 6H9z"/><path d="M9 6h6l1.5 14h-9z"/><path d="M4 22h16"/><path d="M10.5 11h3"/></svg><span>Faro</span>
+                        </a>
+                        {% if request.user.is_superuser %}
+                            <a href="{% url 'site_stats' %}" class="app-nav-link{% if page == 'site_stats' %} active{% endif %}"{% if page == 'site_stats' %} aria-current="page"{% endif %}>
+                                <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/></svg><span>{% trans "Statistics" %}</span>
+                                <span class="nav-admin-badge">Admin</span>
+                            </a>
+                        {% endif %}
                     </nav>
-                    <div class="jobs-user">
-                        <div class="jobs-account">
-                            {% if request.user.is_authenticated %}
-                                <span>{{ request.user.username }}</span>
-                                <form method="post" action="{% url 'logout' %}">
-                                    {% csrf_token %}
-                                    <button type="submit">{% trans "Log out" %}</button>
-                                </form>
-                            {% elif request.session.is_guest %}
-                                <span>{% trans "Guest" %}</span>
-                                <form method="post" action="{% url 'exit_guest' %}">
-                                    {% csrf_token %}
-                                    <button type="submit">{% trans "Exit guest" %}</button>
-                                </form>
-                            {% endif %}
+                {% endwith %}
+                <div class="app-actions">
+                    <button type="button" class="app-terms-button" data-show-terms title="{% trans 'Key terms of use' %}" aria-label="{% trans 'Key terms of use' %}" aria-haspopup="dialog">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 13h6"/><path d="M9 17h4"/></svg>
+                        <span>{% trans "Terms" %}</span>
+                    </button>
+                    <form action="{% url 'set_language' %}" method="post" class="language-switch">
+                        {% csrf_token %}
+                        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                        <button type="submit" name="language" value="vi" {% if LANGUAGE_CODE == "vi" %}aria-current="true"{% endif %}>VI</button>
+                        <button type="submit" name="language" value="en" {% if LANGUAGE_CODE == "en" %}aria-current="true"{% endif %}>EN</button>
+                    </form>
+                    {% if request.user.is_authenticated %}
+                        <div class="app-user">
+                            <span class="app-avatar" aria-hidden="true">{{ request.user.username|first|upper }}</span>
+                            <span class="app-user-name">{{ request.user.username }}</span>
+                            <form method="post" action="{% url 'logout' %}">
+                                {% csrf_token %}
+                                <button type="submit" class="app-logout">{% trans "Log out" %}</button>
+                            </form>
                         </div>
-                        <form action="{% url 'set_language' %}"
-                              method="post"
-                              class="language-switch">
-                            {% csrf_token %}
-                            <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                            <button type="submit"
-                                    name="language"
-                                    value="en"
-                                    {% if LANGUAGE_CODE == "en" %}aria-current="true"{% endif %}>EN</button>
-                            <button type="submit"
-                                    name="language"
-                                    value="vi"
-                                    {% if LANGUAGE_CODE == "vi" %}aria-current="true"{% endif %}>VI</button>
-                        </form>
-                    </div>
+                    {% elif request.session.is_guest %}
+                        <div class="app-user">
+                            <span class="app-user-name">{% trans "Guest" %}</span>
+                            <form method="post" action="{% url 'exit_guest' %}">
+                                {% csrf_token %}
+                                <button type="submit" class="app-logout" aria-label="{% trans 'Exit guest' %}"><span class="label-full">{% trans "Exit guest" %}</span><span class="label-short" aria-hidden="true">{% trans "Exit" %}</span></button>
+                            </form>
+                        </div>
+                    {% else %}
+                        <a href="{% url 'home' %}" class="app-login-link">{% trans "Log in" %}</a>
+                    {% endif %}
                 </div>
             </div>
         </header>
+        <div class="app-main">
         {% block content %}{% endblock %}
         {% block footer %}
             <footer class="site-footer">
@@ -341,43 +223,8 @@
                 </div>
             </footer>
         {% endblock %}
-        <script>
-            const mobileNavToggle = document.querySelector(".mobile-nav-toggle");
-            const mobileNavPanel = document.getElementById("mobile-navigation");
+        </div>
 
-            function closeMobileNav() {
-                if (!mobileNavToggle || !mobileNavPanel) return;
-
-                mobileNavPanel.classList.remove("is-open");
-                mobileNavToggle.classList.remove("is-open");
-                mobileNavToggle.setAttribute("aria-expanded", "false");
-            }
-
-            if (mobileNavToggle && mobileNavPanel) {
-                mobileNavToggle.addEventListener("click", () => {
-                    const isOpen = mobileNavPanel.classList.toggle("is-open");
-
-                    mobileNavToggle.classList.toggle("is-open", isOpen);
-                    mobileNavToggle.setAttribute("aria-expanded", String(isOpen));
-                });
-
-                mobileNavPanel.querySelectorAll("a").forEach(link => {
-                    link.addEventListener("click", closeMobileNav);
-                });
-
-                document.addEventListener("click", event => {
-                    if (!event.target.closest(".jobs-navbar")) closeMobileNav();
-                });
-
-                document.addEventListener("keydown", event => {
-                    if (event.key === "Escape") closeMobileNav();
-                });
-
-                window.addEventListener("resize", () => {
-                    if (window.innerWidth > 1024) closeMobileNav();
-                });
-            }
-        </script>
         {% if not request.user.is_authenticated %}
             <script>
                 const loginRequiredToast = document.getElementById("login-required-toast");
@@ -518,6 +365,7 @@
                                 </div>
                             </div>
                             <div class="jv-footer">
+                                {% include "core/partials/faro_privacy.html" with place="bubble" %}
                                 <form id="jarvisBubbleForm" class="jv-form">
                                     {% csrf_token %}
                                     <label class="sr-only" for="jarvisBubbleQuestion">{% trans "Ask Faro a question" %}</label>
@@ -546,11 +394,47 @@
                             </div>
                         </section>
                     </div>
-                    <script src="{% static 'js/jarvis-core.js' %}?v=20261005-faro2" defer></script>
-                    <script src="{% static 'js/jarvis-bubble.js' %}?v=20261005-faro2" defer></script>
+                    <script src="{% static 'js/jarvis-core.js' %}?v=20261208-theme4" defer></script>
+                    <script src="{% static 'js/jarvis-bubble.js' %}?v=20261208-theme4" defer></script>
                 {% endif %}
             {% endif %}
         {% endwith %}
+        <script>
+            /* Page-transition helper: shows a thin progress bar as soon as an
+               internal link is followed or a form is submitted. */
+            (() => {
+                const bar = document.querySelector(".page-progress");
+                if (!bar) return;
+
+                function start() {
+                    bar.classList.remove("is-active");
+                    void bar.offsetWidth;
+                    bar.classList.add("is-active");
+                }
+
+                document.addEventListener("click", event => {
+                    if (event.defaultPrevented || event.button !== 0) return;
+                    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                    const link = event.target.closest("a[href]");
+                    if (!link || link.target === "_blank" || link.hasAttribute("download")) return;
+                    const url = new URL(link.href, location.href);
+                    if (url.origin !== location.origin) return;
+                    if (url.pathname === location.pathname && url.search === location.search && url.hash) return;
+                    start();
+                });
+
+                document.addEventListener("submit", event => {
+                    if (event.defaultPrevented) return;
+                    const form = event.target;
+                    if (form.closest(".jv-widget") || form.id === "jarvisForm") return;
+                    setTimeout(() => { if (!event.defaultPrevented) start(); }, 0);
+                });
+
+                /* Coming back with the back button restores the page from cache. */
+                window.addEventListener("pageshow", () => bar.classList.remove("is-active"));
+            })();
+        </script>
+        {% block terms_modal %}{% include "core/partials/terms_modal.html" with mode="view" %}{% endblock %}
         {% block scripts %}
         {% endblock %}
     </body>

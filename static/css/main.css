@@ -1,13 +1,39 @@
 :root {
-    --primary: #2563EB;
-    --primary-dark: #1D4ED8;
-    --primary-light: #DBEAFE;
-    --accent: #06B6D4;
-    --background: #F8FAFC;
+    /* DataGuida palette, from the logo: navy #304B8E, blue #4688BD,
+       sky #83D7EA, paper #F0EFE0. Every colour reads from these tokens. */
+    --primary: #304B8E;
+    --primary-dark: #233A73;
+    --primary-light: #DDE6F3;
+    --primary-soft: #EFF3F9;
+    --primary-rgb: 48, 75, 142;
+    --secondary: #4688BD;
+    --accent: #83D7EA;
+    --accent-soft: #E4F6FA;
+    --paper: #F0EFE0;
+    --navy: #1F2F5C;
+    --gradient-brand: linear-gradient(135deg, #304B8E 0%, #4688BD 100%);
+    --background: #F7F6EF;
     --surface: #FFFFFF;
-    --text: #0F172A;
-    --text-muted: #64748B;
-    --border: #E2E8F0;
+    --surface-muted: #FAFAF6;
+    --text: #1D2840;
+    --text-muted: #5F6878;
+    --border: #E7E5D8;
+    --border-strong: #D6D3C2;
+    --success: #12A150;
+    --danger: #DC2626;
+    --salary: #304B8E;
+    --radius-sm: 10px;
+    --radius: 14px;
+    --radius-lg: 20px;
+    --shadow-xs: 0 1px 2px rgba(29, 40, 64, 0.05);
+    --shadow-sm: 0 1px 3px rgba(29, 40, 64, 0.06), 0 1px 2px rgba(29, 40, 64, 0.04);
+    --shadow-md: 0 10px 28px -10px rgba(29, 40, 64, 0.16), 0 2px 6px rgba(29, 40, 64, 0.04);
+    --shadow-lg: 0 24px 48px -16px rgba(29, 40, 64, 0.24);
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+    --font-sans: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-display: "Plus Jakarta Sans", "Be Vietnam Pro", system-ui, sans-serif;
+    --header-height: 76px;
 }
 
 * {
@@ -19,12 +45,12 @@ body {
     min-height: 100vh;
     color: var(--text);
     background: var(--background);
-    font-family: "Poppins", sans-serif;
+    font-family: var(--font-sans);
 }
 
 .tracker-header h1,
 .jobs-heading h1 {
-    font-family: "Manrope", sans-serif;
+    font-family: var(--font-display);
     font-weight: 600;
     letter-spacing: -0.025em;
 }
@@ -581,7 +607,7 @@ textarea {
 .tracker-header h1 {
     margin: 0;
     color: var(--text);
-    font-family: "Manrope", sans-serif;
+    font-family: var(--font-display);
     font-size: 28px;
     font-weight: 700;
     letter-spacing: -0.025em;
@@ -860,8 +886,8 @@ textarea {
 }
 
 .tracker-status-dropdown.status-saved .tracker-status-trigger {
-    color: #2563EB;
-    background: #EFF6FF;
+    color: var(--primary);
+    background: var(--primary-soft);
     border-color: #BFDBFE;
 }
 
@@ -960,14 +986,14 @@ textarea {
     background: var(--surface);
     border: 1px solid #BFDBFE;
     border-radius: 50%;
-    box-shadow: 0 5px 14px rgba(37, 99, 235, 0.14);
+    box-shadow: 0 5px 14px rgba(var(--primary-rgb), 0.14);
     cursor: pointer;
     transition: background 0.2s ease, box-shadow 0.2s ease;
 }
 
 .tracker-expand-button:hover {
     background: var(--primary-light);
-    box-shadow: 0 7px 18px rgba(37, 99, 235, 0.18);
+    box-shadow: 0 7px 18px rgba(var(--primary-rgb), 0.18);
 }
 
 .tracker-expand-button span,
@@ -1040,7 +1066,7 @@ textarea {
 .tracker-note-field textarea:focus {
     outline: none;
     border-color: var(--primary);
-    box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.1);
+    box-shadow: 0 0 0 4px rgba(var(--primary-rgb), 0.1);
 }
 
 .tracker-note-field textarea::placeholder {
@@ -1730,7 +1756,7 @@ textarea {
 
 .jobs-heading h1 {
     margin: 0;
-    font-family: "Manrope", sans-serif;
+    font-family: var(--font-display);
     font-size: 25px;
     font-weight: 700;
     line-height: 1.3;
@@ -2135,10 +2161,10 @@ textarea {
     min-width: 96px;
     min-height: 42px;
     padding: 0 18px;
-    border: 1px solid #2563eb;
+    border: 1px solid var(--primary);
     border-radius: 10px;
     background: #ffffff;
-    color: #2563eb;
+    color: var(--primary);
     font-size: 14px;
     font-weight: 600;
     text-decoration: none;
@@ -2150,7 +2176,7 @@ textarea {
 }
 
 .jobs-pagination .pagination-button:not(.disabled):hover {
-    background: #2563eb;
+    background: var(--primary);
     color: #ffffff;
     transform: translateY(-1px);
 }
@@ -2171,8 +2197,8 @@ textarea {
     min-height: 42px;
     padding: 0 16px;
     border-radius: 10px;
-    background: #eff6ff;
-    color: #1d4ed8;
+    background: var(--primary-soft);
+    color: var(--primary-dark);
     font-size: 14px;
     font-weight: 600;
 }
@@ -2211,7 +2237,7 @@ textarea {
     align-items: center;
     gap: 6px;
     margin-bottom: 20px;
-    color: #2563eb;
+    color: var(--primary);
     font-size: 14px;
     font-weight: 600;
     line-height: 1;
@@ -2264,7 +2290,7 @@ textarea {
     align-items: center;
     justify-content: center;
     overflow: hidden;
-    color: #2563eb;
+    color: var(--primary);
     background: #f8fafc;
     border: 1px solid #e2e8f0;
     font-weight: 700;
@@ -2331,9 +2357,9 @@ textarea {
 
 .job-detail-tags span {
     padding: 6px 11px;
-    color: #2563eb;
-    background: #eff6ff;
-    border: 1px solid #dbeafe;
+    color: var(--primary);
+    background: var(--primary-soft);
+    border: 1px solid var(--primary-light);
     border-radius: 999px;
     font-size: 12px;
     font-weight: 400;
@@ -2341,9 +2367,9 @@ textarea {
 
 .job-detail-skills span {
     padding: 6px 11px;
-    color: #1d4ed8;
-    background: #eff6ff;
-    border: 1px solid #dbeafe;
+    color: var(--primary-dark);
+    background: var(--primary-soft);
+    border: 1px solid var(--primary-light);
     border-radius: 999px;
     font-size: 12px;
     font-weight: 400;
@@ -2362,8 +2388,8 @@ textarea {
     min-height: 44px;
     padding: 0 18px;
     color: #ffffff;
-    background: #2563eb;
-    border: 1px solid #2563eb;
+    background: var(--primary);
+    border: 1px solid var(--primary);
     border-radius: 10px;
     font-size: 14px;
     font-weight: 600;
@@ -2376,8 +2402,8 @@ textarea {
 }
 
 .job-apply-button:hover {
-    background: #1d4ed8;
-    border-color: #1d4ed8;
+    background: var(--primary-dark);
+    border-color: var(--primary-dark);
     transform: translateY(-1px);
 }
 
@@ -2387,7 +2413,7 @@ textarea {
     justify-content: center;
     width: 44px;
     height: 44px;
-    color: #2563eb;
+    color: var(--primary);
     background: #ffffff;
     border: 1px solid #dbe3ee;
     border-radius: 10px;
@@ -2401,8 +2427,8 @@ textarea {
 }
 
 .job-bookmark-button:hover {
-    background: #eff6ff;
-    border-color: #2563eb;
+    background: var(--primary-soft);
+    border-color: var(--primary);
     transform: translateY(-1px);
 }
 
@@ -2457,7 +2483,7 @@ textarea {
 .job-detail-section h2,
 .job-detail-sidebar h2 {
     margin: 0 0 16px;
-    color: #1e293b;
+    color: var(--navy);
     font-size: 18px;
     font-weight: 650;
 }
@@ -2543,7 +2569,7 @@ textarea {
 .other-job-header h3 {
     margin: 0 0 5px;
     overflow-wrap: anywhere;
-    color: #1e293b;
+    color: var(--navy);
     font-size: 13px;
     font-weight: 600;
     line-height: 1.35;
@@ -2555,7 +2581,7 @@ textarea {
 }
 
 .other-job-header h3 a:hover {
-    color: #2563eb;
+    color: var(--primary);
 }
 
 .other-job-header p {
@@ -2575,9 +2601,9 @@ textarea {
 
 .other-job-tags span {
     padding: 4px 8px;
-    color: #2563eb;
-    background: #eff6ff;
-    border: 1px solid #dbeafe;
+    color: var(--primary);
+    background: var(--primary-soft);
+    border: 1px solid var(--primary-light);
     border-radius: 999px;
     font-size: 10px;
     font-weight: 400;
@@ -2766,11 +2792,8 @@ html[lang="vi"] .tracker-status-dropdown.status-rejected .tracker-status-trigger
 
 .jarvis-icon {
     z-index: 2;
-    background: linear-gradient(145deg,
-            #8F2D2D 0%,
-            #6F1D1B 48%,
-            #4C1717 100%);
-    filter: drop-shadow(0 3px 7px rgba(76, 23, 23, 0.14));
+    background: linear-gradient(145deg, #304B8E 0%, #4688BD 60%, #83D7EA 100%);
+    filter: drop-shadow(0 3px 7px rgba(14, 42, 92, 0.16));
     opacity: 0.92;
 }
 
@@ -2791,8 +2814,8 @@ html[lang="vi"] .tracker-status-dropdown.status-rejected .tracker-status-trigger
     inset: 20px;
     z-index: 1;
     background: radial-gradient(circle,
-            rgba(212, 166, 74, 0.08),
-            rgba(122, 31, 31, 0.04) 45%,
+            rgba(131, 215, 234, 0.18),
+            rgba(31, 86, 224, 0.06) 45%,
             transparent 72%);
     border-radius: 50%;
     filter: blur(16px);
@@ -2808,7 +2831,7 @@ html[lang="vi"] .tracker-status-dropdown.status-rejected .tracker-status-trigger
 
 .jarvis-icon-wrap::before {
     inset: 0;
-    border: 1px solid rgba(122, 31, 31, 0.08);
+    border: 1px solid rgba(var(--primary-rgb), 0.10);
     animation: jarvis-ring 16s linear infinite;
 }
 
@@ -2816,7 +2839,7 @@ html[lang="vi"] .tracker-status-dropdown.status-rejected .tracker-status-trigger
     inset: 7px;
     border-top: 2px solid rgba(245, 158, 11, 0.22);
     border-right: 2px solid transparent;
-    border-bottom: 2px solid rgba(122, 31, 31, 0.12);
+    border-bottom: 2px solid rgba(var(--primary-rgb), 0.35);
     border-left: 2px solid transparent;
     animation: jarvis-ring 12s linear infinite reverse;
 }
@@ -2824,8 +2847,8 @@ html[lang="vi"] .tracker-status-dropdown.status-rejected .tracker-status-trigger
 .jarvis-greeting {
     max-width: 640px;
     margin: 0;
-    color: #1E293B;
-    font-family: "Manrope", sans-serif;
+    color: var(--navy);
+    font-family: var(--font-display);
     font-size: clamp(20px, 2.6vw, 28px);
     font-weight: 500;
     line-height: 1.45;
@@ -2912,19 +2935,19 @@ html[lang="vi"] .tracker-status-dropdown.status-rejected .tracker-status-trigger
 
 .jarvis-suggestion:hover {
     color: var(--text);
-    background: #FFFCFA;
-    border-color: rgba(143, 45, 45, 0.28);
-    box-shadow: 0 6px 16px rgba(127, 29, 29, 0.06);
+    background: var(--primary-soft);
+    border-color: rgba(var(--primary-rgb), 0.28);
+    box-shadow: 0 6px 16px rgba(var(--primary-rgb), 0.08);
     transform: translateY(-1px);
 }
 
 .jarvis-suggestion:hover::after {
-    color: #8F2D2D;
+    color: var(--primary);
     transform: translateX(2px);
 }
 
 .jarvis-suggestion:focus-visible {
-    outline: 3px solid rgba(37, 99, 235, 0.14);
+    outline: 3px solid rgba(var(--primary-rgb), 0.14);
     outline-offset: 2px;
     border-color: var(--primary);
 }
@@ -2973,7 +2996,7 @@ html[lang="vi"] .tracker-status-dropdown.status-rejected .tracker-status-trigger
     border-radius: 11px;
     font-size: 12px;
     font-weight: 700;
-    box-shadow: 0 5px 14px rgba(37, 99, 235, 0.18);
+    box-shadow: 0 5px 14px rgba(var(--primary-rgb), 0.18);
 }
 
 .jarvis-message-assistant .jarvis-avatar {
@@ -2988,9 +3011,7 @@ html[lang="vi"] .tracker-status-dropdown.status-rejected .tracker-status-trigger
     position: absolute;
     inset: 2px;
     content: "";
-    background: linear-gradient(145deg,
-            #8F2D2D 0%,
-            #6F1D1B 100%);
+    background: linear-gradient(145deg, #304B8E 0%, #4688BD 100%);
     opacity: 0.95;
     -webkit-mask-image: url("../images/jarvis-icon-transparent.png?v=faro1");
     mask-image: url("../images/jarvis-icon-transparent.png?v=faro1");
@@ -3022,8 +3043,8 @@ html[lang="vi"] .tracker-status-dropdown.status-rejected .tracker-status-trigger
 
 .jarvis-message-user .jarvis-bubble {
     color: #FFF;
-    background: #1E293B;
-    border-color: #1E293B;
+    background: var(--navy);
+    border-color: var(--navy);
     border-radius: 15px 5px 15px 15px;
 }
 
@@ -3090,7 +3111,7 @@ html[lang="vi"] .tracker-status-dropdown.status-rejected .tracker-status-trigger
 
 .jarvis-source-card:hover {
     border-color: #BFDBFE;
-    box-shadow: 0 7px 18px rgba(37, 99, 235, 0.09);
+    box-shadow: 0 7px 18px rgba(var(--primary-rgb), 0.09);
     transform: translateY(-1px);
 }
 
@@ -3153,7 +3174,7 @@ html[lang="vi"] .tracker-status-dropdown.status-rejected .tracker-status-trigger
     min-height: 46px;
     padding: 0 18px;
     color: #FFF;
-    background: #1E293B;
+    background: var(--navy);
     ;
     border: 0;
     border-radius: 10px;
@@ -3183,7 +3204,7 @@ html[lang="vi"] .tracker-status-dropdown.status-rejected .tracker-status-trigger
 }
 
 .jarvis-shell.is-loading .jarvis-form button {
-    background: linear-gradient(110deg, #1E293B, #475569, #1E293B);
+    background: linear-gradient(110deg, var(--navy), #3B5B99, var(--navy));
     background-size: 220% 100%;
     animation: jarvis-button-loading 1.4s linear infinite;
 }
@@ -3380,7 +3401,7 @@ html[lang="vi"] .tracker-status-dropdown.status-rejected .tracker-status-trigger
 .site-footer-column h2 {
     margin: 5px 0 18px;
     color: var(--text);
-    font-family: "Manrope", sans-serif;
+    font-family: var(--font-display);
     font-size: 14px;
     font-weight: 700;
     letter-spacing: -0.01em;
@@ -3988,10 +4009,7 @@ html[lang="vi"] .tracker-status-dropdown.status-rejected .tracker-status-trigger
     display: block;
     width: 100%;
     height: 100%;
-    background: linear-gradient(145deg,
-            #8F2D2D 0%,
-            #6F1D1B 48%,
-            #4C1717 100%);
+    background: linear-gradient(145deg, #304B8E 0%, #4688BD 60%, #83D7EA 100%);
     opacity: 0.92;
     -webkit-mask-image: url("../images/jarvis-icon-transparent.png?v=faro1");
     mask-image: url("../images/jarvis-icon-transparent.png?v=faro1");
@@ -4052,7 +4070,7 @@ html[lang="vi"] .tracker-status-dropdown.status-rejected .tracker-status-trigger
 .jv-suggest:focus-visible,
 .jv-send:focus-visible,
 .jv-panel .jarvis-source-card:focus-visible {
-    outline: 2px solid var(--primary, #2563EB);
+    outline: 2px solid var(--primary, var(--primary));
     outline-offset: 2px;
 }
 
@@ -4298,7 +4316,7 @@ html[lang="vi"] .tracker-status-dropdown.status-rejected .tracker-status-trigger
     content: "";
     position: absolute;
     inset: 4px;
-    background: linear-gradient(145deg, #8F2D2D 0%, #6F1D1B 100%);
+    background: linear-gradient(145deg, #304B8E 0%, #4688BD 100%);
     opacity: 0.95;
     -webkit-mask-image: url("../images/jarvis-icon-transparent.png?v=faro1");
     mask-image: url("../images/jarvis-icon-transparent.png?v=faro1");
@@ -4429,8 +4447,8 @@ html[lang="vi"] .tracker-status-dropdown.status-rejected .tracker-status-trigger
 }
 
 .jv-form:focus-within {
-    border-color: var(--primary, #2563EB);
-    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+    border-color: var(--primary, var(--primary));
+    box-shadow: 0 0 0 3px rgba(var(--primary-rgb), 0.15);
 }
 
 .jv-form textarea {
