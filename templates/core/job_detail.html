@@ -14,7 +14,7 @@
       <header class="jd-hero">
         <div class="jd-logo">
           {% if job.company_logo_url %}
-            <img src="{{ job.company_logo_url }}" alt="{{ job.company_name }} logo">
+            <img src="{{ job.company_logo_url }}" alt="{{ job.company_name }} logo" data-logo-fallback="{{ job.company_name|first|upper }}">
           {% else %}
             {{ job.company_name|first|upper }}
           {% endif %}
@@ -159,7 +159,7 @@
                   <a href="{% url 'job_detail' other_job.job_id %}" class="jd-other">
                     <span class="jd-other-logo">
                       {% if other_job.company_logo_url %}
-                        <img src="{{ other_job.company_logo_url }}" alt="">
+                        <img src="{{ other_job.company_logo_url }}" alt="" data-logo-fallback="{{ other_job.company_name|first|upper }}">
                       {% else %}
                         {{ other_job.company_name|first|upper }}
                       {% endif %}
