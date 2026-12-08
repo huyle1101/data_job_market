@@ -3,28 +3,22 @@ from datetime import timedelta
 from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 
-from core.analytics import RANGE_CHOICES
 from core.models import SiteVisit
 
-# The stats page compares its longest range with the range before it,
-# so it reads back twice that far.
-MIN_DAYS = 2 * max(RANGE_CHOICES)
+DEFAULT_DAYS = 30
 BATCH_SIZE = 10_000
 
 
 class Command(BaseCommand):
-    help = "Delete SiteVisit rows older than --days (default and minimum: what the stats page reads)."
+    help = f"Delete SiteVisit rows older than --days (default {DEFAULT_DAYS})."
 
     def add_arguments(self, parser):
-        parser.add_argument("--days", type=int, default=MIN_DAYS)
+        parser.add_argument("--days", type=int, default=DEFAULT_DAYS)
         parser.add_argument("--dry-run", action="store_true", help="Count the rows, delete nothing.")
 
     def handle(self, *args, days, dry_run, **options):
-        if days < MIN_DAYS:
-            raise CommandError(
-                f"--days must be at least {MIN_DAYS}: the stats page compares the last "
-                f"{max(RANGE_CHOICES)} days with the {max(RANGE_CHOICES)} days before."
-            )
+        if days < 1:
+            raise CommandError("--days must be at least 1.")
 
         cutoff = timezone.now() - timedelta(days=days)
         old = SiteVisit.objects.filter(created_at__lt=cutoff)
