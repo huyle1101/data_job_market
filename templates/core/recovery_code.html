@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Recovery code" %} | DataGuida{% endblock %}
+{% block layout %}auth{% endblock %}
+{% block content %}
+    <main class="login-page signup-page">
+        <section class="login-layout">
+            <div class="login-column">
+                <div class="login-panel recovery-panel">
+                {% if code %}
+                    {# A just-issued code: shown once, never stored in plain text. #}
+                    {% if reason == "reset" %}
+                        <p class="recovery-success" role="status">{% trans "Your password has been changed. Your old recovery code no longer works." %}</p>
+                        <h1>{% trans "Your new recovery code" %}</h1>
+                    {% else %}
+                        <h1>{% trans "Save your recovery code" %}</h1>
+                    {% endif %}
+                    <p class="login-subtitle">{% trans "DataGuida does not collect your email. If you forget your password, this code is the only way to reset it yourself." %}</p>
+
+                    <div class="recovery-code-box">
+                        <span class="recovery-code-label">{% trans "Recovery code for" %} <strong>{{ code_username }}</strong></span>
+                        <code class="recovery-code" id="recoveryCode">{{ code }}</code>
+                        <div class="recovery-code-actions">
+                            <button type="button" class="btn btn-outline" id="copyRecoveryCode"
+                                    data-done="{% trans 'Copied' %}">{% trans "Copy" %}</button>
+                            <button type="button" class="btn btn-outline" id="downloadRecoveryCode">{% trans "Download .txt" %}</button>
+                        </div>
+                    </div>
+
+                    <ul class="recovery-notes">
+                        <li>{% trans "It is shown only this once. DataGuida stores only a scrambled version and cannot show it again." %}</li>
+                        <li>{% trans "Keep it somewhere safe, such as a password manager or on paper. Anyone with your username and this code can reset your password." %}</li>
+                        <li>{% trans "Each code works once: after a reset you get a new one." %}</li>
+                    </ul>
+
+                    <label class="recovery-confirm">
+                        <input type="checkbox" id="recoverySaved">
+                        <span>{% trans "I have saved my recovery code" %}</span>
+                    </label>
+                    <a href="{{ next_url }}" class="btn btn-primary recovery-submit is-disabled" id="recoveryContinue" aria-disabled="true">
+                        {% if reason == "reset" %}{% trans "Go to login" %}{% else %}{% trans "Continue" %}{% endif %}
+                    </a>
+                {% else %}
+                    {# Signed in, no code on screen: status, and a way to create a new one. #}
+                    {% if record %}
+                        <h1>{% trans "Recovery code" %}</h1>
+                        <p class="login-subtitle">{% blocktrans with created=record.created_at|date:"d/m/Y" %}Your account has a recovery code, created on {{ created }}.{% endblocktrans %}</p>
+                        <p class="recovery-help">{% trans "Lost it? Create a new one. The current code stops working right away." %}</p>
+                    {% else %}
+                        <h1>{% trans "Add a recovery code" %}</h1>
+                        <p class="login-subtitle">{% trans "DataGuida does not collect your email, so it cannot send you a reset link. A recovery code lets you reset a forgotten password yourself." %}</p>
+                        <p class="recovery-help">{% trans "It takes a few seconds: we show you a code once, and you keep it somewhere safe." %}</p>
+                    {% endif %}
+                    <form method="post" action="{% url 'recovery_code_create' %}" class="recovery-create">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-primary recovery-submit">
+                            {% if record %}{% trans "Create a new recovery code" %}{% else %}{% trans "Create my recovery code" %}{% endif %}
+                        </button>
+                    </form>
+                    <a href="{% url 'jobs' %}" class="back-to-login">{% if prompt %}{% trans "Later" %}{% else %}{% trans "Back to jobs" %}{% endif %}</a>
+                {% endif %}
+                </div>
+            </div>
+        </section>
+    </main>
+{% endblock %}
+{% block terms_modal %}{% endblock %}
+{% block scripts %}
+    {% if code %}
+    <script>
+        (() => {
+            const code = document.getElementById("recoveryCode").textContent.trim();
+            const copyButton = document.getElementById("copyRecoveryCode");
+            const saved = document.getElementById("recoverySaved");
+            const next = document.getElementById("recoveryContinue");
+
+            copyButton.addEventListener("click", async () => {
+                try {
+                    await navigator.clipboard.writeText(code);
+                    const label = copyButton.textContent;
+                    copyButton.textContent = copyButton.dataset.done;
+                    setTimeout(() => { copyButton.textContent = label; }, 2000);
+                } catch (error) {
+                    /* No clipboard access: select the code so it can be copied by hand. */
+                    const range = document.createRange();
+                    range.selectNodeContents(document.getElementById("recoveryCode"));
+                    getSelection().removeAllRanges();
+                    getSelection().addRange(range);
+                }
+            });
+
+            document.getElementById("downloadRecoveryCode").addEventListener("click", () => {
+                const text = "DataGuida recovery code\n"
+                    + "Username: {{ code_username|escapejs }}\n"
+                    + "Code: " + code + "\n";
+                const link = document.createElement("a");
+                link.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+                link.download = "dataguida-recovery-code.txt";
+                link.click();
+                URL.revokeObjectURL(link.href);
+            });
+
+            /* Continue only once the person confirms the code is saved. */
+            next.addEventListener("click", event => {
+                if (!saved.checked) event.preventDefault();
+            });
+            saved.addEventListener("change", () => {
+                next.classList.toggle("is-disabled", !saved.checked);
+                next.setAttribute("aria-disabled", String(!saved.checked));
+            });
+        })();
+    </script>
+    {% endif %}
+{% endblock %}
