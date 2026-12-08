@@ -1,5 +1,10 @@
+import secrets
+from datetime import timedelta
+
 from django.conf import settings
-from django.db import models
+from django.contrib.auth.hashers import check_password, make_password
+from django.db import models, transaction
+from django.utils import timezone
 
 
 class JobTracker(models.Model):
@@ -49,6 +54,83 @@ class TermsAcceptance(models.Model):
     @classmethod
     def record(cls, user):
         cls.objects.update_or_create(user=user, defaults={"version": TERMS_VERSION})
+
+
+class RecoveryCode(models.Model):
+    """The one secret that resets a forgotten password. DataGuida collects no email,
+    so this code (kept by the user) is the only self-service way back into an account.
+
+    Only a one-way hash is stored, like a password. Wrong guesses are counted per
+    account: after MAX_ATTEMPTS the code is refused for LOCK_MINUTES.
+    """
+
+    # No 0/O, 1/I/L: easy to read back from paper or a screenshot.
+    ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+    GROUPS = 4
+    GROUP_SIZE = 4  # 16 characters from 31: about 79 bits, far beyond guessing.
+    MAX_ATTEMPTS = 5
+    LOCK_MINUTES = 15
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="recovery_code",
+    )
+    code_hash = models.CharField(max_length=128)
+    created_at = models.DateTimeField()
+    failed_attempts = models.PositiveSmallIntegerField(default=0)
+    locked_until = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "core_recovery_code"
+
+    @classmethod
+    def normalize(cls, code):
+        """Accept lower case, spaces and dashes: 'abcd efgh-…' -> 'ABCDEFGH…'."""
+        return "".join(ch for ch in str(code or "").upper() if ch.isalnum())
+
+    @classmethod
+    def format(cls, code):
+        size = cls.GROUP_SIZE
+        return "-".join(code[i:i + size] for i in range(0, len(code), size))
+
+    @classmethod
+    def issue(cls, user):
+        """Create or replace the user's code. Returns the plain code: show it once, never store it."""
+        code = "".join(secrets.choice(cls.ALPHABET) for _ in range(cls.GROUPS * cls.GROUP_SIZE))
+        cls.objects.update_or_create(
+            user=user,
+            defaults={
+                "code_hash": make_password(code),
+                "created_at": timezone.now(),
+                "failed_attempts": 0,
+                "locked_until": None,
+            },
+        )
+        return cls.format(code)
+
+    @classmethod
+    def verify(cls, user, code):
+        """True if `code` is the user's current code and the account is not locked.
+        A wrong code counts towards the lock. The caller replaces the code after use.
+        `user` may be None (unknown username): the answer is False after the same work,
+        so neither the reply nor its timing tells whether a username exists."""
+        with transaction.atomic():
+            record = None
+            if user is not None:
+                record = cls.objects.select_for_update().filter(user=user).first()
+            now = timezone.now()
+            if record is None or (record.locked_until and record.locked_until > now):
+                make_password(cls.normalize(code))
+                return False
+            if check_password(cls.normalize(code), record.code_hash):
+                return True
+            record.failed_attempts += 1
+            if record.failed_attempts >= cls.MAX_ATTEMPTS:
+                record.failed_attempts = 0
+                record.locked_until = now + timedelta(minutes=cls.LOCK_MINUTES)
+            record.save(update_fields=["failed_attempts", "locked_until"])
+            return False
 
 
 class FaroPreference(models.Model):
