@@ -2428,3 +2428,171 @@ body.has-modal {
     /* Alt text of a failed image stays hidden until the initial replaces it. */
     color: transparent;
 }
+
+/* ==========================================================================
+   Password recovery without email: "Forgot password?" link, recovery code
+   pages (forgot_password.html, recovery_code.html), header account link
+   ========================================================================== */
+
+.forgot-password-link {
+    align-self: flex-end;
+    margin-top: -2px;
+    color: var(--secondary);
+    font-size: 13px;
+    font-weight: 500;
+    text-decoration: none;
+}
+
+.forgot-password-link:hover {
+    color: var(--primary);
+    text-decoration: underline;
+}
+
+.app-user-link {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    color: inherit;
+    border-radius: 999px;
+    text-decoration: none;
+}
+
+.app-user-link:hover .app-user-name {
+    color: var(--primary);
+}
+
+.recovery-panel .login-subtitle {
+    margin-bottom: 20px;
+}
+
+.recovery-errors {
+    margin: 0 0 16px;
+    padding-left: 28px;
+    text-align: left;
+}
+
+.recovery-input {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.recovery-input::placeholder {
+    letter-spacing: 0.04em;
+}
+
+.recovery-submit {
+    display: flex;
+    width: 100%;
+    min-height: 46px;
+    border-radius: 12px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    justify-content: center;
+    align-items: center;
+    text-decoration: none;
+}
+
+.recovery-submit.is-disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.recovery-help {
+    margin: 16px 0 0;
+    color: var(--text-muted);
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.recovery-success {
+    margin: 0 0 16px;
+    padding: 10px 12px;
+    color: #166534;
+    background: #F0FDF4;
+    border: 1px solid #BBF7D0;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.recovery-code-box {
+    display: grid;
+    margin: 0 0 18px;
+    padding: 18px;
+    gap: 12px;
+    justify-items: center;
+    background: var(--primary-soft);
+    border: 1px dashed rgba(var(--primary-rgb), 0.35);
+    border-radius: 14px;
+}
+
+.recovery-code-label {
+    color: var(--text-muted);
+    font-size: 13px;
+}
+
+.recovery-code {
+    color: var(--navy);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: clamp(17px, 5vw, 22px);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    user-select: all;
+    overflow-wrap: anywhere;
+    text-align: center;
+}
+
+.recovery-code-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.recovery-code-actions .btn {
+    min-height: 36px;
+    padding: 0 14px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--primary);
+    background: var(--surface);
+    border: 1px solid var(--primary);
+    cursor: pointer;
+}
+
+.recovery-code-actions .btn:hover {
+    background: var(--primary-light);
+}
+
+.recovery-notes {
+    margin: 0 0 18px;
+    padding-left: 18px;
+    color: var(--text);
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.recovery-notes li + li {
+    margin-top: 6px;
+}
+
+.recovery-confirm {
+    display: flex;
+    margin: 0 0 14px;
+    gap: 10px;
+    align-items: center;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.recovery-confirm input {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--primary);
+}
+
+.recovery-create {
+    margin-top: 20px;
+}
