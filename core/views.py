@@ -296,7 +296,11 @@ def jobs(request):
     except (TypeError, ValueError):
         current_page = 1
 
-    current_page = max(1, min(current_page, total_pages))
+    # The number of pages is never shown: with 30 jobs per page it would give
+    # away the total number of jobs. A page past the end goes back to page 1
+    # rather than to the last page, whose number would reveal the same thing.
+    if current_page < 1 or current_page > total_pages:
+        current_page = 1
     offset = (current_page - 1) * per_page
 
     jobs_data = fetch_jobs(
@@ -342,7 +346,6 @@ def jobs(request):
             "selected_location": selected_location,
             "total_jobs": total_jobs,
             "current_page": current_page,
-            "total_pages": total_pages,
             "has_previous": current_page > 1,
             "has_next": current_page < total_pages,
             "previous_page": current_page - 1,
