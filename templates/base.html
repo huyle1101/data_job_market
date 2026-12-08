@@ -63,8 +63,8 @@
             }
 
         </style>
-        <link rel="stylesheet" href="{% static 'css/main.css' %}?v=20261208-theme2">
-        <link rel="stylesheet" href="{% static 'css/theme.css' %}?v=20261208-theme2">
+        <link rel="stylesheet" href="{% static 'css/main.css' %}?v=20261208-theme3">
+        <link rel="stylesheet" href="{% static 'css/theme.css' %}?v=20261208-theme3">
         {% block extra_css %}{% endblock %}
     </head>
     <body class="{% block body_class %}{% endblock %}" data-layout="{% block layout %}app{% endblock %}">
@@ -85,87 +85,62 @@
                 </span>
             </div>
         {% endif %}
-        <aside class="app-sidebar" aria-label="{% trans 'Main navigation' %}">
-            <a href="{% url 'jobs' %}" class="app-brand" aria-label="DataGuida">
-                <img src="{% static 'images/DataGuida.png' %}" alt="DataGuida" class="app-brand-logo">
-            </a>
-            {% with page=request.resolver_match.url_name %}
-                <nav class="app-nav">
-                    <a href="{% url 'jobs' %}" class="app-nav-link{% if page == 'jobs' or page == 'job_detail' %} active{% endif %}"{% if page == 'jobs' or page == 'job_detail' %} aria-current="page"{% endif %}>
-                        <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m21 21-4.3-4.3"/><circle cx="11" cy="11" r="7"/></svg><span>{% trans "Find Jobs" %}</span>
-                    </a>
-                    <a href="{% url 'dashboard' %}" class="app-nav-link{% if page == 'dashboard' %} active{% endif %}"{% if page == 'dashboard' %} aria-current="page"{% endif %}>
-                        <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Dashboard</span>
-                    </a>
-                    <a href="{% url 'job_tracker' %}" class="app-nav-link{% if page == 'job_tracker' %} active{% endif %}"{% if page == 'job_tracker' %} aria-current="page"{% endif %}{% if not request.user.is_authenticated %} data-login-required{% endif %}>
-                        <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 11 3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span>{% trans "Job Tracker" %}</span>
-                    </a>
-                    <a href="{% url 'jarvis' %}" class="app-nav-link{% if page == 'jarvis' %} active{% endif %}"{% if page == 'jarvis' %} aria-current="page"{% endif %}>
-                        <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 15 6H9z"/><path d="M9 6h6l1.5 14h-9z"/><path d="M4 22h16"/><path d="M10.5 11h3"/></svg><span>Faro</span>
-                    </a>
-                    {% if request.user.is_superuser %}
-                        <a href="{% url 'site_stats' %}" class="app-nav-link{% if page == 'site_stats' %} active{% endif %}"{% if page == 'site_stats' %} aria-current="page"{% endif %}>
-                            <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/></svg><span>{% trans "Statistics" %}</span>
-                            <span class="nav-admin-badge">Admin</span>
+        <header class="app-header">
+            <div class="app-header-inner">
+                <a href="{% url 'jobs' %}" class="app-brand" aria-label="DataGuida">
+                    <img src="{% static 'images/DataGuida.png' %}" alt="DataGuida" class="app-brand-logo">
+                </a>
+                {% with page=request.resolver_match.url_name %}
+                    <nav class="app-nav" aria-label="{% trans 'Main navigation' %}">
+                        <a href="{% url 'jobs' %}" class="app-nav-link{% if page == 'jobs' or page == 'job_detail' %} active{% endif %}"{% if page == 'jobs' or page == 'job_detail' %} aria-current="page"{% endif %}>
+                            <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m21 21-4.3-4.3"/><circle cx="11" cy="11" r="7"/></svg><span>{% trans "Find Jobs" %}</span>
                         </a>
-                    {% endif %}
-                </nav>
-            {% endwith %}
-            <div class="app-sidebar-foot">
-                <form action="{% url 'set_language' %}" method="post" class="language-switch">
-                    {% csrf_token %}
-                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                    <button type="submit" name="language" value="vi" {% if LANGUAGE_CODE == "vi" %}aria-current="true"{% endif %}>Tiếng Việt</button>
-                    <button type="submit" name="language" value="en" {% if LANGUAGE_CODE == "en" %}aria-current="true"{% endif %}>English</button>
-                </form>
-                {% if request.user.is_authenticated %}
-                    <div class="app-user">
-                        <span class="app-avatar" aria-hidden="true">{{ request.user.username|first|upper }}</span>
-                        <div class="app-user-text">
-                            <strong>{{ request.user.username }}</strong>
+                        <a href="{% url 'dashboard' %}" class="app-nav-link{% if page == 'dashboard' %} active{% endif %}"{% if page == 'dashboard' %} aria-current="page"{% endif %}>
+                            <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Dashboard</span>
+                        </a>
+                        <a href="{% url 'job_tracker' %}" class="app-nav-link{% if page == 'job_tracker' %} active{% endif %}"{% if page == 'job_tracker' %} aria-current="page"{% endif %}{% if not request.user.is_authenticated %} data-login-required{% endif %}>
+                            <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 11 3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span>{% trans "Job Tracker" %}</span>
+                        </a>
+                        <a href="{% url 'jarvis' %}" class="app-nav-link{% if page == 'jarvis' %} active{% endif %}"{% if page == 'jarvis' %} aria-current="page"{% endif %}>
+                            <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 15 6H9z"/><path d="M9 6h6l1.5 14h-9z"/><path d="M4 22h16"/><path d="M10.5 11h3"/></svg><span>Faro</span>
+                        </a>
+                        {% if request.user.is_superuser %}
+                            <a href="{% url 'site_stats' %}" class="app-nav-link{% if page == 'site_stats' %} active{% endif %}"{% if page == 'site_stats' %} aria-current="page"{% endif %}>
+                                <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/></svg><span>{% trans "Statistics" %}</span>
+                                <span class="nav-admin-badge">Admin</span>
+                            </a>
+                        {% endif %}
+                    </nav>
+                {% endwith %}
+                <div class="app-actions">
+                    <form action="{% url 'set_language' %}" method="post" class="language-switch">
+                        {% csrf_token %}
+                        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                        <button type="submit" name="language" value="vi" {% if LANGUAGE_CODE == "vi" %}aria-current="true"{% endif %}>VI</button>
+                        <button type="submit" name="language" value="en" {% if LANGUAGE_CODE == "en" %}aria-current="true"{% endif %}>EN</button>
+                    </form>
+                    {% if request.user.is_authenticated %}
+                        <div class="app-user">
+                            <span class="app-avatar" aria-hidden="true">{{ request.user.username|first|upper }}</span>
+                            <span class="app-user-name">{{ request.user.username }}</span>
                             <form method="post" action="{% url 'logout' %}">
                                 {% csrf_token %}
-                                <button type="submit">{% trans "Log out" %}</button>
+                                <button type="submit" class="app-logout">{% trans "Log out" %}</button>
                             </form>
                         </div>
-                    </div>
-                {% elif request.session.is_guest %}
-                    <div class="app-user">
-                        <span class="app-avatar" aria-hidden="true">?</span>
-                        <div class="app-user-text">
-                            <strong>{% trans "Guest" %}</strong>
+                    {% elif request.session.is_guest %}
+                        <div class="app-user">
+                            <span class="app-user-name">{% trans "Guest" %}</span>
                             <form method="post" action="{% url 'exit_guest' %}">
                                 {% csrf_token %}
-                                <button type="submit">{% trans "Exit guest" %}</button>
+                                <button type="submit" class="app-logout">{% trans "Exit guest" %}</button>
                             </form>
                         </div>
-                    </div>
-                {% else %}
-                    <a href="{% url 'home' %}" class="app-login-link">{% trans "Log in" %}</a>
-                {% endif %}
+                    {% else %}
+                        <a href="{% url 'home' %}" class="app-login-link">{% trans "Log in" %}</a>
+                    {% endif %}
+                </div>
             </div>
-        </aside>
-        <header class="app-topbar">
-            <a href="{% url 'jobs' %}" class="app-brand" aria-label="DataGuida">
-                <img src="{% static 'images/DataGuida.png' %}" alt="DataGuida" class="app-brand-logo">
-            </a>
-            <form action="{% url 'set_language' %}" method="post" class="language-switch language-switch--compact">
-                {% csrf_token %}
-                <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                <button type="submit" name="language" value="vi" {% if LANGUAGE_CODE == "vi" %}aria-current="true"{% endif %}>VI</button>
-                <button type="submit" name="language" value="en" {% if LANGUAGE_CODE == "en" %}aria-current="true"{% endif %}>EN</button>
-            </form>
-            {% if request.user.is_authenticated %}
-                <form method="post" action="{% url 'logout' %}" class="app-topbar-account">
-                    {% csrf_token %}
-                    <button type="submit" aria-label="{% trans 'Log out' %}" title="{% trans 'Log out' %}"><span class="app-avatar">{{ request.user.username|first|upper }}</span></button>
-                </form>
-            {% elif request.session.is_guest %}
-                <form method="post" action="{% url 'exit_guest' %}" class="app-topbar-account">
-                    {% csrf_token %}
-                    <button type="submit" class="app-topbar-text">{% trans "Exit guest" %}</button>
-                </form>
-            {% endif %}
         </header>
         <div class="app-main">
         {% block content %}{% endblock %}
