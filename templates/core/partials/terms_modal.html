@@ -6,7 +6,7 @@
      aria-modal="true"
      aria-labelledby="termsModalTitle"
      aria-describedby="termsModalLead"
-     data-terms-version="2026-12"
+     data-terms-version="2026-12b"
      hidden>
     <div class="terms-modal-backdrop"></div>
     <div class="terms-modal-dialog">
@@ -23,7 +23,11 @@
         <ul class="terms-modal-list">
             <li>
                 <span class="terms-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></span>
-                <span><strong>{% trans "You must be 18 or older" %}</strong>{% trans "and you are responsible for keeping your password safe." %}</span>
+                <span><strong>{% trans "We do not collect personal information" %}</strong>{% trans "You only need a username and a password." %}</span>
+            </li>
+            <li>
+                <span class="terms-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></span>
+                <span><strong>{% trans "We do not share personal information" %}</strong>{% trans "Your data is never sold or shared with third parties." %}</span>
             </li>
             <li>
                 <span class="terms-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></span>
@@ -115,17 +119,54 @@
         });
 
         // Logging in, signing up or entering as a guest requires accepting first.
+        // The action the person started continues by itself once they agree.
+        let pending = null;
+
+        function needsTerms() {
+            return !(isAccepted() || modal.dataset.accepted === "true");
+        }
+
         document.addEventListener("submit", event => {
-            if (!event.target.matches("[data-requires-terms]")) return;
-            if (isAccepted() || modal.dataset.accepted === "true") return;
+            const form = event.target;
+            if (!form.matches("[data-requires-terms]") || !needsTerms()) return;
             event.preventDefault();
+            event.stopImmediatePropagation();
+            const submitter = event.submitter;
+            pending = () => (form.requestSubmit ? form.requestSubmit(submitter || undefined) : form.submit());
             open();
         }, true);
 
-        document.querySelectorAll("[data-show-terms]").forEach(button => {
-            button.addEventListener("click", open);
+        document.addEventListener("click", event => {
+            const link = event.target.closest("a[data-requires-terms]");
+            if (!link || !needsTerms()) return;
+            event.preventDefault();
+            pending = () => { window.location.href = link.href; };
+            open();
+        }, true);
+
+        acceptButton.addEventListener("click", () => {
+            const next = pending;
+            pending = null;
+            if (next) setTimeout(next, 240);
         });
 
-        if (!isAccepted()) open();
+        modal.querySelector(".terms-modal-backdrop").addEventListener("click", () => {
+            pending = null;
+            close();
+        });
+
+        modal.addEventListener("keydown", event => {
+            if (event.key === "Escape") {
+                pending = null;
+                close();
+            }
+        });
+
+        document.querySelectorAll("[data-show-terms]").forEach(button => {
+            button.addEventListener("click", () => {
+                pending = null;
+                open();
+            });
+        });
     })();
 </script>

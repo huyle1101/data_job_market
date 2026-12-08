@@ -1756,3 +1756,19 @@ msgstr "việc bạn đang theo dõi"
 #: templates (DataGuida redesign v2)
 msgid "Latest jobs"
 msgstr "Việc làm mới nhất"
+
+#: templates/core/partials/terms_modal.html
+msgid "We do not collect personal information"
+msgstr "Trang web không thu thập bất kỳ thông tin cá nhân nào"
+
+#: templates/core/partials/terms_modal.html
+msgid "You only need a username and a password."
+msgstr "Bạn chỉ cần tên đăng nhập và mật khẩu."
+
+#: templates/core/partials/terms_modal.html
+msgid "We do not share personal information"
+msgstr "Trang web không chia sẻ bất kỳ thông tin cá nhân nào"
+
+#: templates/core/partials/terms_modal.html
+msgid "Your data is never sold or shared with third parties."
+msgstr "Dữ liệu của bạn không bao giờ được bán hay chia sẻ cho bên thứ ba."
