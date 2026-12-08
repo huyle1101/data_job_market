@@ -1,51 +1,14 @@
 {% extends "base.html" %}
 {% load static i18n %}
 {% block title %}DataGuida{% endblock %}
-{% block extra_css %}
-    <style>
-        .feature-job .feature-bar {
-            background: var(--primary);
-        }
-
-        .feature-job .feature-icon {
-            color: var(--primary);
-            background: #DBEAFE;
-        }
-
-        .feature-tracker .feature-bar {
-            background: #16A34A;
-        }
-
-        .feature-tracker .feature-icon {
-            color: #16A34A;
-            background: #DCFCE7;
-        }
-
-        .feature-dashboard .feature-bar {
-            background: #9333EA;
-        }
-
-        .feature-dashboard .feature-icon {
-            color: #9333EA;
-            background: #F3E8FF;
-        }
-
-        .feature-jarvis .feature-bar {
-            background: #06B6D4;
-        }
-
-        .feature-jarvis .feature-icon {
-            color: #06B6D4;
-            background: #CFFAFE;
-        }
-    </style>
-{% endblock %}
+{% block layout %}auth{% endblock %}
 {% block content %}
     <main class="login-page">
         <section class="login-layout">
             <div class="login-column">
                 <div class="login-panel">
                     <h1>{% trans "Log in" %}</h1>
+                    <p class="login-subtitle">{% trans "Welcome back. Pick up your Data job search where you left off." %}</p>
                     {% if login_error %}
                         <p class="login-error">{{ login_error }}</p>
                     {% endif %}
@@ -102,10 +65,13 @@
             </div>
             <div class="brand-panel">
                 <div class="brand-content">
-                    <p class="brand-welcome">{% trans "Welcome to" %} 👋</p>
-                    <img class="brand-logo"
-                         src="{% static 'images/DataGuida.png' %}"
-                         alt="DataGuida - Your companion on the Data journey">
+                    <span class="brand-logo-card">
+                        <img class="brand-logo"
+                             src="{% static 'images/DataGuida.png' %}"
+                             alt="DataGuida - Your companion on the Data journey">
+                    </span>
+                    <p class="brand-welcome">{% trans "Welcome to" %} DataGuida</p>
+                    <h2 class="brand-headline">{% trans "Every Data job in Vietnam," %} <em>{% trans "in one place." %}</em></h2>
                     <div class="brand-features">
                         <div class="feature-item feature-job">
                             <div class="feature-bar"></div>
@@ -125,8 +91,7 @@
                             </div>
                             <div class="feature-text">
                                 <p>
-                                    <span class="feature-title">{% trans "Job Aggregation" %}</span>
-                                    — {% trans "Data/AI jobs from trusted sources, updated daily." %}
+                                    <span class="feature-title">{% trans "Job Aggregation" %}</span> {% trans "Data/AI jobs from trusted sources, updated daily." %}
                                 </p>
                             </div>
                         </div>
@@ -148,8 +113,7 @@
                             </div>
                             <div class="feature-text">
                                 <p>
-                                    <span class="feature-title">{% trans "Personalized Job Tracker" %}</span>
-                                    — {% trans "Track and manage your applications." %}
+                                    <span class="feature-title">{% trans "Personalized Job Tracker" %}</span> {% trans "Track and manage your applications." %}
                                 </p>
                             </div>
                         </div>
@@ -172,8 +136,7 @@
                             </div>
                             <div class="feature-text">
                                 <p>
-                                    <span class="feature-title">{% trans "Dashboard" %}</span>
-                                    — {% trans "Daily insights into Vietnam's Data job market." %}
+                                    <span class="feature-title">{% trans "Dashboard" %}</span> {% trans "Daily insights into Vietnam's Data job market." %}
                                 </p>
                             </div>
                         </div>
@@ -200,8 +163,7 @@
                             </div>
                             <div class="feature-text">
                                 <p>
-                                    <span class="feature-title">Faro</span>
-                                    — {% trans "Your AI assistant." %}
+                                    <span class="feature-title">Faro</span> {% trans "Your AI assistant." %}
                                 </p>
                             </div>
                         </div>

@@ -217,6 +217,11 @@ def jobs(request):
             "next_page": current_page + 1,
             "query_string": query_params.urlencode(),
             "jobs_last_updated": jobs_last_updated,
+            "tracked_count": (
+                JobTracker.objects.filter(user=request.user).count()
+                if request.user.is_authenticated
+                else None
+            ),
         },
     )
 
