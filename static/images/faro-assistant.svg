@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Faro: a friendly AI assistant. Used as a CSS mask, so only the shape (alpha) matters:
+       the face (smiling eyes, smile) is cut out, and the page fills the shape with its gradient. -->
+  <defs>
+    <mask id="face" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+      <rect width="512" height="512" fill="#fff"/>
+      <g fill="none" stroke="#000" stroke-width="28" stroke-linecap="round">
+        <path d="M180 276c8-30 48-30 56 0"/>
+        <path d="M276 276c8-30 48-30 56 0"/>
+        <path d="M206 326c26 30 74 30 100 0"/>
+      </g>
+    </mask>
+  </defs>
+  <!-- Heart on the antenna -->
+  <path d="M256 104c-6-6-38-26-38-50a20 20 0 0 1 38-9a20 20 0 0 1 38 9c0 24-32 44-38 50z"/>
+  <path d="M256 104v40" fill="none" stroke="#000" stroke-width="24" stroke-linecap="round"/>
+  <g mask="url(#face)">
+    <!-- Ears -->
+    <rect x="50" y="232" width="56" height="104" rx="26"/>
+    <rect x="406" y="232" width="56" height="104" rx="26"/>
+    <!-- Head, with a chat-bubble tail at the lower left -->
+    <rect x="88" y="140" width="336" height="276" rx="118"/>
+    <path d="M140 360c4 44-10 80-34 104 46-2 92-22 124-56z"/>
+  </g>
+</svg>
