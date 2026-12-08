@@ -112,7 +112,8 @@ class FirstLoginTermsTests(TestCase):
         self.assertNotIn("_auth_user_id", self.client.session)
 
     def test_accepting_finishes_login_and_is_remembered(self):
-        from core.models import TermsAcceptance
+        from core.models import RecoveryCode, TermsAcceptance
+        RecoveryCode.issue(self.user)  # with a code, login goes straight to jobs
         self._login()
         response = self.client.post(reverse("accept_terms"))
         self.assertRedirects(response, reverse("jobs"), fetch_redirect_response=False)
