@@ -26,6 +26,12 @@ from jarvis.router import (
 )
 from jarvis.tools import RetrievalError
 
+from core.test_prompts import use_test_prompts
+
+
+def setUpModule():
+    use_test_prompts()
+
 
 # ---------------------------------------------------------------------------
 # 2) Router tests. REPLACE the whole old class JarvisRouterTests (from
