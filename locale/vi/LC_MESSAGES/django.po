@@ -613,8 +613,8 @@ msgstr "Trước"
 
 #: .\templates\core\jobs.html:304
 #, python-format
-msgid "Page %(current)s of %(total)s"
-msgstr "Trang %(current)s / %(total)s"
+msgid "Page %(current)s"
+msgstr "Trang %(current)s"
 
 #: .\templates\core\jobs.html:307 .\templates\core\jobs.html:309
 msgid "Next"
