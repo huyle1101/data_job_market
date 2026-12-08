@@ -1715,3 +1715,44 @@ msgstr[0] "Lưu lượng và hoạt động trong %(days)s ngày qua."
 msgid "%(days)s day"
 msgid_plural "%(days)s days"
 msgstr[0] "%(days)s ngày"
+
+#: templates (DataGuida redesign v2)
+msgid "Main navigation"
+msgstr "Điều hướng chính"
+
+#: templates (DataGuida redesign v2)
+msgid "Welcome back. Pick up your Data job search where you left off."
+msgstr "Chào mừng bạn quay lại. Tiếp tục hành trình tìm việc Data của bạn."
+
+#: templates (DataGuida redesign v2)
+msgid "Every Data job in Vietnam,"
+msgstr "Mọi việc làm Data tại Việt Nam,"
+
+#: templates (DataGuida redesign v2)
+msgid "in one place."
+msgstr "gom về một nơi."
+
+#: templates (DataGuida redesign v2)
+#, python-format
+msgid "Hi %(name)s,"
+msgstr "Chào %(name)s,"
+
+#: templates (DataGuida redesign v2)
+msgid "Hi there,"
+msgstr "Xin chào,"
+
+#: templates (DataGuida redesign v2)
+msgid "matching jobs"
+msgstr "việc làm phù hợp"
+
+#: templates (DataGuida redesign v2)
+msgid "job sites"
+msgstr "trang tuyển dụng"
+
+#: templates (DataGuida redesign v2)
+msgid "jobs you track"
+msgstr "việc bạn đang theo dõi"
+
+#: templates (DataGuida redesign v2)
+msgid "Latest jobs"
+msgstr "Việc làm mới nhất"

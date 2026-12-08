@@ -213,9 +213,9 @@ def build_stats(days):
             "color": color,
         }
         for key, label, color in (
-            (SiteVisit.Audience.USER, "Signed-in users", "#1F56E0"),
-            (SiteVisit.Audience.GUEST, "Guests", "#0BB5D4"),
-            (SiteVisit.Audience.ANONYMOUS, "Not signed in", "#A9B6C8"),
+            (SiteVisit.Audience.USER, "Signed-in users", "#0E7C7B"),
+            (SiteVisit.Audience.GUEST, "Guests", "#FF7A59"),
+            (SiteVisit.Audience.ANONYMOUS, "Not signed in", "#CFC6B8"),
         )
     ]
 
