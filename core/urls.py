@@ -18,6 +18,8 @@ from .views import (
     update_job_tracker,
     jarvis,
     jarvis_chat,
+    accept_terms,
+    decline_terms,
     jarvis_preferences,
     jarvis_session_delete,
     jarvis_session_detail,
@@ -26,6 +28,8 @@ from .views import (
 
 
 urlpatterns = [
+    path("terms/accept/", accept_terms, name="accept_terms"),
+    path("terms/decline/", decline_terms, name="decline_terms"),
     path("", home, name="home"),
     path("about/", about, name="about"),
     path("privacy/", privacy_policy, name="privacy"),

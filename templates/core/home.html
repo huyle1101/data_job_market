@@ -51,7 +51,7 @@
                     {% if login_error %}
                         <p class="login-error">{{ login_error }}</p>
                     {% endif %}
-                    <form class="login-form" method="post" data-requires-terms>
+                    <form class="login-form" method="post">
                         {% csrf_token %}
                         <div class="form-group">
                             <label for="username">{% trans "Username" %}</label>
@@ -71,7 +71,7 @@
                         </div>
                         <div class="form-actions">
                             <button type="submit" class="btn btn-primary">{% trans "Log in" %}</button>
-                            <a href="{% url 'signup' %}" class="btn btn-outline" data-requires-terms>{% trans "Sign up" %}</a>
+                            <a href="{% url 'signup' %}" class="btn btn-outline">{% trans "Sign up" %}</a>
                         </div>
                     </form>
                     <div class="divider">
@@ -211,5 +211,5 @@
             </div>
         </section>
     </main>
-    {% include "core/partials/terms_modal.html" %}
 {% endblock %}
+{% block terms_modal %}{% include "core/partials/terms_modal.html" %}{% endblock %}

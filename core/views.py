@@ -17,7 +17,9 @@ from .queries import (
 )
 from django.http import Http404, JsonResponse
 from django.db import transaction
-from .models import ChatMessage, ChatSession, FaroPreference, JobTracker
+from .models import ChatMessage, ChatSession, FaroPreference, JobTracker, TermsAcceptance
+from django.contrib.auth import get_user_model
+import time
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.shortcuts import get_object_or_404, redirect, render
 import json
@@ -55,8 +57,18 @@ def home(request):
         user = authenticate(request, username=username, password=password)
 
         if user is not None:
-            login(request, user)
-            return redirect("jobs")
+            if TermsAcceptance.has_accepted(user):
+                login(request, user)
+                return redirect("jobs")
+
+            # First login (or the key terms changed): the password was right,
+            # but the session only signs in once the person agrees to the terms.
+            request.session[PENDING_TERMS_KEY] = {
+                "user_id": user.pk,
+                "backend": user.backend,
+                "expires": time.time() + PENDING_TERMS_SECONDS,
+            }
+            return render(request, "core/home.html", {"terms_pending": True})
 
         return render(
             request,
@@ -65,6 +77,32 @@ def home(request):
         )
 
     return render(request, "core/home.html")
+
+
+PENDING_TERMS_KEY = "pending_terms_login"
+PENDING_TERMS_SECONDS = 10 * 60
+
+
+@require_POST
+def accept_terms(request):
+    """Finish a first login after the person agreed to the key terms."""
+    pending = request.session.pop(PENDING_TERMS_KEY, None)
+    if not isinstance(pending, dict) or pending.get("expires", 0) < time.time():
+        return redirect("home")
+
+    user = get_user_model().objects.filter(pk=pending.get("user_id"), is_active=True).first()
+    if user is None:
+        return redirect("home")
+
+    TermsAcceptance.record(user)
+    login(request, user, backend=pending.get("backend"))
+    return redirect("jobs")
+
+
+@require_POST
+def decline_terms(request):
+    request.session.pop(PENDING_TERMS_KEY, None)
+    return redirect("home")
 
 
 def about(request):
@@ -87,6 +125,8 @@ def signup(request):
 
     if request.method == "POST" and form.is_valid():
         user = form.save()
+        # The sign-up form can only be sent after agreeing to the key terms.
+        TermsAcceptance.record(user)
         login(request, user)
         return redirect("jobs")
 
