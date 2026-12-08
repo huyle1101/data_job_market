@@ -2,7 +2,10 @@ from django.contrib.auth import authenticate, login, logout
 from django.views.decorators.http import require_GET, require_POST
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
-from django.contrib.auth.forms import UserCreationForm
+from django.contrib.auth.forms import SetPasswordForm, UserCreationForm
+from django.urls import reverse
+from django.utils.translation import gettext as _
+from django.views.decorators.cache import never_cache
 from .queries import (
     count_jobs,
     fetch_cities,
@@ -17,7 +20,7 @@ from .queries import (
 )
 from django.http import Http404, JsonResponse
 from django.db import transaction
-from .models import ChatMessage, ChatSession, FaroPreference, JobTracker, TermsAcceptance
+from .models import ChatMessage, ChatSession, FaroPreference, JobTracker, RecoveryCode, TermsAcceptance
 from django.contrib.auth import get_user_model
 import time
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -59,7 +62,7 @@ def home(request):
         if user is not None:
             if TermsAcceptance.has_accepted(user):
                 login(request, user)
-                return redirect("jobs")
+                return _after_login(user)
 
             # First login (or the key terms changed): the password was right,
             # but the session only signs in once the person agrees to the terms.
@@ -96,7 +99,7 @@ def accept_terms(request):
 
     TermsAcceptance.record(user)
     login(request, user, backend=pending.get("backend"))
-    return redirect("jobs")
+    return _after_login(user)
 
 
 @require_POST
@@ -128,9 +131,98 @@ def signup(request):
         # The sign-up form can only be sent after agreeing to the key terms.
         TermsAcceptance.record(user)
         login(request, user)
-        return redirect("jobs")
+        return _show_recovery_code(request, user, RecoveryCode.issue(user), reason="signup")
 
     return render(request, "core/signup.html", {"form": form})
+
+
+# ---------------------------------------------------------------------------
+# Recovery codes: DataGuida collects no email, so a forgotten password is reset
+# with the account's recovery code (see RecoveryCode).
+# ---------------------------------------------------------------------------
+FRESH_RECOVERY_CODE_KEY = "fresh_recovery_code"
+
+
+def _after_login(user):
+    """Accounts without a recovery code are offered one once per login."""
+    if RecoveryCode.objects.filter(user=user).exists():
+        return redirect("jobs")
+    return redirect(reverse("recovery_code") + "?prompt=1")
+
+
+def _show_recovery_code(request, user, code, reason):
+    """Keep a just-issued code in the session for exactly one page view (post/redirect/get)."""
+    request.session[FRESH_RECOVERY_CODE_KEY] = {
+        "code": code,
+        "username": user.get_username(),
+        "reason": reason,  # signup, new or reset
+    }
+    return redirect("recovery_code")
+
+
+@never_cache
+def recovery_code(request):
+    """Show a just-issued code once; otherwise the signed-in user's code status."""
+    fresh = request.session.pop(FRESH_RECOVERY_CODE_KEY, None)
+    if isinstance(fresh, dict) and fresh.get("code"):
+        reason = fresh.get("reason")
+        return render(request, "core/recovery_code.html", {
+            "code": fresh["code"],
+            "code_username": fresh.get("username", ""),
+            "reason": reason,
+            "next_url": reverse("home") if reason == "reset" else reverse("jobs"),
+        })
+
+    if not request.user.is_authenticated:
+        return redirect("home")
+    return render(request, "core/recovery_code.html", {
+        "record": RecoveryCode.objects.filter(user=request.user).first(),
+        "prompt": request.GET.get("prompt") == "1",
+    })
+
+
+@require_POST
+@login_required(login_url="/")
+def recovery_code_create(request):
+    """Create (or replace) the signed-in user's recovery code."""
+    code = RecoveryCode.issue(request.user)
+    return _show_recovery_code(request, request.user, code, reason="new")
+
+
+@never_cache
+def forgot_password(request):
+    """Reset a password with username + recovery code. No email is ever involved."""
+    if request.user.is_authenticated:
+        return redirect("jobs")
+
+    context = {"username": ""}
+    if request.method == "POST":
+        User = get_user_model()
+        username = request.POST.get("username", "").strip()
+        code = request.POST.get("recovery_code", "")
+        context["username"] = username
+        user = User._default_manager.filter(
+            **{User.USERNAME_FIELD: username}, is_active=True
+        ).first()
+
+        if not RecoveryCode.verify(user, code):
+            # One message for every failure: it never says whether the username exists.
+            context["reset_error"] = _(
+                "The username or recovery code is not correct. "
+                "After 5 wrong tries, recovery is paused for 15 minutes."
+            )
+        else:
+            form = SetPasswordForm(user, request.POST)
+            if form.is_valid():
+                form.save()  # also signs the account out of its other sessions
+                new_code = RecoveryCode.issue(user)  # the used code stops working
+                return _show_recovery_code(request, user, new_code, reason="reset")
+            context["password_errors"] = [
+                error for field in ("new_password1", "new_password2")
+                for error in form.errors.get(field, [])
+            ]
+
+    return render(request, "core/forgot_password.html", context)
 
 @require_POST
 def guest_access(request):
