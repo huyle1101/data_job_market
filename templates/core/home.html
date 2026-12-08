@@ -68,6 +68,7 @@
                                    name="password"
                                    autocomplete="current-password"
                                    required>
+                            <a href="{% url 'forgot_password' %}" class="forgot-password-link">{% trans "Forgot password?" %}</a>
                         </div>
                         <div class="form-actions">
                             <button type="submit" class="btn btn-primary">{% trans "Log in" %}</button>
