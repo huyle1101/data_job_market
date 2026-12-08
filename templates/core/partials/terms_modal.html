@@ -1,0 +1,131 @@
+{% load i18n %}
+{# Key terms shown before logging in / signing up. Accepted state is remembered in localStorage. #}
+<div id="termsModal"
+     class="terms-modal"
+     role="dialog"
+     aria-modal="true"
+     aria-labelledby="termsModalTitle"
+     aria-describedby="termsModalLead"
+     data-terms-version="2026-12"
+     hidden>
+    <div class="terms-modal-backdrop"></div>
+    <div class="terms-modal-dialog">
+        <div class="terms-modal-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <path d="M14 2v6h6"></path>
+                <path d="M9 13h6"></path>
+                <path d="M9 17h4"></path>
+            </svg>
+        </div>
+        <h2 id="termsModalTitle">{% trans "Before you continue" %}</h2>
+        <p id="termsModalLead" class="terms-modal-lead">{% trans "The most important points of the DataGuida Terms of Use:" %}</p>
+        <ul class="terms-modal-list">
+            <li>
+                <span class="terms-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></span>
+                <span><strong>{% trans "You must be 18 or older" %}</strong>{% trans "and you are responsible for keeping your password safe." %}</span>
+            </li>
+            <li>
+                <span class="terms-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></span>
+                <span><strong>{% trans "Job listings come from third parties" %}</strong>{% trans "Always check salary, requirements and the employer on the original source before applying." %}</span>
+            </li>
+            <li>
+                <span class="terms-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></span>
+                <span><strong>{% trans "Faro is an AI assistant and can make mistakes" %}</strong>{% trans "Its answers are not professional advice. Do not share personal information with it." %}</span>
+            </li>
+            <li>
+                <span class="terms-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></span>
+                <span><strong>{% trans "We store your Faro chat history" %}</strong>{% trans "when you are signed in, to improve answer quality. You can view or delete it at any time." %}</span>
+            </li>
+            <li>
+                <span class="terms-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></span>
+                <span><strong>{% trans "No scraping or abuse" %}</strong>{% trans "Do not use automated tools to copy data or try to bypass security." %}</span>
+            </li>
+        </ul>
+        <p class="terms-modal-links">
+            {% trans "Read the full" %}
+            <a href="{% url 'terms' %}" target="_blank" rel="noopener">{% trans "Terms of Use" %}</a>
+            {% trans "and" %}
+            <a href="{% url 'privacy' %}" target="_blank" rel="noopener">{% trans "Privacy Policy" %}</a>.
+        </p>
+        <div class="terms-modal-actions">
+            <button type="button" class="btn btn-primary" data-terms-accept>{% trans "I agree and continue" %}</button>
+        </div>
+    </div>
+</div>
+<script>
+    (() => {
+        const modal = document.getElementById("termsModal");
+        if (!modal) return;
+
+        const KEY = "dg.termsAccepted";
+        const version = modal.dataset.termsVersion;
+        const acceptButton = modal.querySelector("[data-terms-accept]");
+        let lastFocus = null;
+
+        function isAccepted() {
+            try {
+                return window.localStorage.getItem(KEY) === version;
+            } catch (error) {
+                return false;
+            }
+        }
+
+        function open() {
+            lastFocus = document.activeElement;
+            modal.hidden = false;
+            modal.classList.remove("is-closing");
+            document.body.classList.add("has-modal");
+            setTimeout(() => acceptButton.focus({ preventScroll: true }), 50);
+        }
+
+        function close() {
+            modal.classList.add("is-closing");
+            document.body.classList.remove("has-modal");
+            setTimeout(() => {
+                modal.hidden = true;
+                modal.classList.remove("is-closing");
+                if (lastFocus && lastFocus.focus) lastFocus.focus();
+            }, 220);
+        }
+
+        acceptButton.addEventListener("click", () => {
+            try {
+                window.localStorage.setItem(KEY, version);
+            } catch (error) {
+                /* storage blocked: accepted for this page only */
+            }
+            modal.dataset.accepted = "true";
+            close();
+        });
+
+        // Keep keyboard focus inside the dialog while it is open.
+        modal.addEventListener("keydown", event => {
+            if (event.key !== "Tab") return;
+            const focusable = [...modal.querySelectorAll("a[href], button")];
+            const first = focusable[0];
+            const last = focusable[focusable.length - 1];
+            if (event.shiftKey && document.activeElement === first) {
+                event.preventDefault();
+                last.focus();
+            } else if (!event.shiftKey && document.activeElement === last) {
+                event.preventDefault();
+                first.focus();
+            }
+        });
+
+        // Logging in, signing up or entering as a guest requires accepting first.
+        document.addEventListener("submit", event => {
+            if (!event.target.matches("[data-requires-terms]")) return;
+            if (isAccepted() || modal.dataset.accepted === "true") return;
+            event.preventDefault();
+            open();
+        }, true);
+
+        document.querySelectorAll("[data-show-terms]").forEach(button => {
+            button.addEventListener("click", open);
+        });
+
+        if (!isAccepted()) open();
+    })();
+</script>

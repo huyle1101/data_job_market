@@ -220,6 +220,24 @@ def jobs(request):
         },
     )
 
+@require_GET
+def site_stats(request):
+    """Usage statistics. Only superusers can see this page; everyone else gets a 404."""
+    if not (request.user.is_authenticated and request.user.is_superuser):
+        raise Http404("Page not found.")
+
+    from .analytics import DEFAULT_RANGE, RANGE_CHOICES, build_stats
+
+    try:
+        days = int(request.GET.get("days", DEFAULT_RANGE))
+    except (TypeError, ValueError):
+        days = DEFAULT_RANGE
+    if days not in RANGE_CHOICES:
+        days = DEFAULT_RANGE
+
+    return render(request, "core/stats.html", build_stats(days))
+
+
 def dashboard(request):
     return render(request, "core/dashboard.html")
 

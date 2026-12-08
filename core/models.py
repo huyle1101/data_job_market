@@ -80,3 +80,45 @@ class ChatMessage(models.Model):
 
     def __str__(self):
         return f"{self.role}: {self.content[:40]}"
+
+
+class SiteVisit(models.Model):
+    """One page view (or Faro question) recorded for the admin statistics page.
+
+    No IP address, user agent or session id is stored. ``visitor_key`` is a
+    one-way hash: the user id for signed-in users, the session for guests, and
+    for anonymous visitors a hash of request details that changes every day.
+    """
+
+    class Kind(models.TextChoices):
+        PAGE = "page", "Page view"
+        FARO = "faro", "Faro question"
+
+    class Audience(models.TextChoices):
+        USER = "user", "Signed-in user"
+        GUEST = "guest", "Guest"
+        ANONYMOUS = "anonymous", "Anonymous"
+
+    kind = models.CharField(max_length=10, choices=Kind.choices, default=Kind.PAGE)
+    audience = models.CharField(max_length=10, choices=Audience.choices)
+    path = models.CharField(max_length=255)
+    route = models.CharField(max_length=100, blank=True)
+    visitor_key = models.CharField(max_length=64)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="site_visits",
+    )
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        db_table = "core_site_visit"
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["kind", "created_at"], name="site_visit_kind_created_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.kind} {self.path} @ {self.created_at:%Y-%m-%d %H:%M}"

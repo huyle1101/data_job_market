@@ -10,7 +10,7 @@
         <title>{% block title %}DataGuida{% endblock %}</title>
         <link rel="preconnect" href="https://fonts.googleapis.com">
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700&family=Poppins:wght@400;500;600;700&display=swap"
+        <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
               rel="stylesheet">
         <link rel="icon"
               type="image/png"
@@ -48,7 +48,7 @@
                 height: 22px;
                 place-items: center;
                 color: #FFFFFF;
-                background: #2563EB;
+                background: var(--primary);
                 border-radius: 50%;
                 font-size: 13px;
                 font-weight: 700;
@@ -179,10 +179,12 @@
                 }
             }
         </style>
-        <link rel="stylesheet" href="{% static 'css/main.css' %}?v=20261005-faro5">
+        <link rel="stylesheet" href="{% static 'css/main.css' %}?v=20261208-theme1">
+        <link rel="stylesheet" href="{% static 'css/theme.css' %}?v=20261208-theme1">
         {% block extra_css %}{% endblock %}
     </head>
     <body class="{% block body_class %}{% endblock %}">
+        <div class="page-progress" aria-hidden="true"></div>
         {% if not request.user.is_authenticated %}
             <div id="login-required-toast"
                  class="login-required-toast"
@@ -230,6 +232,13 @@
                         </a>
                         <a href="{% url 'jarvis' %}"
                            class="{% if request.resolver_match.url_name == 'jarvis' %}active{% endif %}">Faro</a>
+                        {% if request.user.is_superuser %}
+                            <a href="{% url 'site_stats' %}"
+                               class="nav-admin-link{% if request.resolver_match.url_name == 'site_stats' %} active{% endif %}">
+                                {% trans "Statistics" %}
+                                <span class="nav-admin-badge">Admin</span>
+                            </a>
+                        {% endif %}
                     </nav>
                     <div class="jobs-user">
                         <div class="jobs-account">
@@ -518,6 +527,7 @@
                                 </div>
                             </div>
                             <div class="jv-footer">
+                                {% include "core/partials/faro_privacy.html" with place="bubble" %}
                                 <form id="jarvisBubbleForm" class="jv-form">
                                     {% csrf_token %}
                                     <label class="sr-only" for="jarvisBubbleQuestion">{% trans "Ask Faro a question" %}</label>
@@ -551,6 +561,41 @@
                 {% endif %}
             {% endif %}
         {% endwith %}
+        <script>
+            /* Page-transition helper: shows a thin progress bar as soon as an
+               internal link is followed or a form is submitted. */
+            (() => {
+                const bar = document.querySelector(".page-progress");
+                if (!bar) return;
+
+                function start() {
+                    bar.classList.remove("is-active");
+                    void bar.offsetWidth;
+                    bar.classList.add("is-active");
+                }
+
+                document.addEventListener("click", event => {
+                    if (event.defaultPrevented || event.button !== 0) return;
+                    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                    const link = event.target.closest("a[href]");
+                    if (!link || link.target === "_blank" || link.hasAttribute("download")) return;
+                    const url = new URL(link.href, location.href);
+                    if (url.origin !== location.origin) return;
+                    if (url.pathname === location.pathname && url.search === location.search && url.hash) return;
+                    start();
+                });
+
+                document.addEventListener("submit", event => {
+                    if (event.defaultPrevented) return;
+                    const form = event.target;
+                    if (form.closest(".jv-widget") || form.id === "jarvisForm") return;
+                    setTimeout(() => { if (!event.defaultPrevented) start(); }, 0);
+                });
+
+                /* Coming back with the back button restores the page from cache. */
+                window.addEventListener("pageshow", () => bar.classList.remove("is-active"));
+            })();
+        </script>
         {% block scripts %}
         {% endblock %}
     </body>

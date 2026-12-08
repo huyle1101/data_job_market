@@ -1,0 +1,24 @@
+{% load i18n %}
+{# Faro privacy notice. Include with place="page" (Faro page) or place="bubble" (floating widget). #}
+<div class="faro-privacy" role="note">
+    <svg class="faro-privacy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+        <path d="M12 8v4"></path>
+        <path d="M12 16h.01"></path>
+    </svg>
+    <p>
+        <strong>{% trans "Please do not share personal information" %}</strong>
+        {% trans "(full name, phone number, email, ID number, address, passwords) with Faro." %}
+        {% if request.user.is_authenticated %}
+            {% trans "We store your conversation history to improve answer quality." %}
+            {% if place == "page" %}
+                <button type="button" class="faro-privacy-link" data-open-history>{% trans "View stored history" %}</button>
+            {% else %}
+                <a class="faro-privacy-link" href="{% url 'jarvis' %}?history=open">{% trans "View stored history" %}</a>
+            {% endif %}
+        {% else %}
+            {% trans "As a guest, your conversations are not saved to an account; questions are kept anonymously for up to 30 days to improve answer quality." %}
+            <a class="faro-privacy-link" href="{% url 'privacy' %}">{% trans "Learn more" %}</a>
+        {% endif %}
+    </p>
+</div>
