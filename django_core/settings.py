@@ -54,6 +54,12 @@ CSRF_TRUSTED_ORIGINS = [
 
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
+# Session and CSRF cookies only travel over HTTPS (nginx redirects HTTP and sends HSTS).
+# For `runserver` on plain http://localhost, set DJANGO_INSECURE_COOKIES=1.
+_secure_cookies = os.environ.get("DJANGO_INSECURE_COOKIES") != "1"
+SESSION_COOKIE_SECURE = _secure_cookies
+CSRF_COOKIE_SECURE = _secure_cookies
+
 # Application definition
 
 INSTALLED_APPS = [
