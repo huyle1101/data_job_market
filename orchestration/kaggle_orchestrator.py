@@ -44,6 +44,11 @@ DATASET_UPLOAD_ACCEPTED_MARKERS = (
     "Dataset created",
 )
 
+# after the upload, wait until Kaggle has finished processing the new dataset
+# version before pushing the kernel; otherwise the kernel sits in "queued"
+DATASET_READY_POLL_INTERVAL_SECONDS = 15
+DATASET_READY_TIMEOUT_SECONDS = 60 * 30
+
 POLL_INTERVAL_SECONDS = 30
 POLL_TIMEOUT_SECONDS = 60 * 60 * 5 # maximum 5 hours allowed for processing step
 
@@ -408,8 +413,7 @@ def dataset_exists(dataset_slug: str) -> bool:
     """
     Check whether the Kaggle dataset already exists.
 
-    Kaggle CLI has no `datasets status` subcommand, so we use
-    `datasets files <slug>` as an existence probe: it succeeds (exit 0)
+    Uses `datasets files <slug>` as an existence probe: it succeeds (exit 0)
     if the dataset exists, and fails (non-zero exit / 404) if it doesn't.
     """
     result = subprocess.run(
@@ -426,6 +430,52 @@ def dataset_exists(dataset_slug: str) -> bool:
     return result.returncode == 0
 
 
+def get_dataset_state(dataset_slug: str) -> tuple[str, int | None]:
+    """Return (processing status, current version number) of a Kaggle dataset.
+
+    Status is lowercase, e.g. "ready", "blobs_received", "failed".
+    """
+    payload = json.loads(get_kaggle_api().dataset_status(dataset_slug, format="json"))
+    return payload["status"], payload.get("current_version_number")
+
+
+def wait_for_dataset_ready(dataset_slug: str, previous_version: int | None) -> None:
+    """
+    Block until Kaggle has finished processing the uploaded dataset version.
+
+    If previous_version is given, also wait until the current version number
+    is above it, so a "ready" status left over from the old version is not
+    mistaken for the new one.
+    """
+    elapsed = 0
+
+    while elapsed < DATASET_READY_TIMEOUT_SECONDS:
+        try:
+            status, version = get_dataset_state(dataset_slug)
+        except Exception as e:  # a just-created dataset can 404 briefly
+            log.warning("[kaggle_tasks] Could not read status of %s: %s", dataset_slug, e)
+        else:
+            log.info(
+                "[kaggle_tasks] Dataset %s status=%s version=%s (waiting for a version above %s).",
+                dataset_slug, status, version, previous_version,
+            )
+
+            if status in ("failed", "deleted"):
+                raise RuntimeError(f"Kaggle dataset {dataset_slug} processing ended with status '{status}'.")
+
+            is_new_version = previous_version is None or (version is not None and version > previous_version)
+            if status == "ready" and is_new_version:
+                log.info("[kaggle_tasks] Dataset %s version %s is ready.", dataset_slug, version)
+                return
+
+        time.sleep(DATASET_READY_POLL_INTERVAL_SECONDS)
+        elapsed += DATASET_READY_POLL_INTERVAL_SECONDS
+
+    raise TimeoutError(
+        f"Kaggle dataset {dataset_slug} was not ready within {DATASET_READY_TIMEOUT_SECONDS}s."
+    )
+
+
 @task(name="upload_dataset")
 def upload_dataset_task() -> str:
     """
@@ -435,14 +485,21 @@ def upload_dataset_task() -> str:
     If it does not exist (e.g. it was deleted), create it from scratch
     (`datasets create`).
 
-    After Kaggle accepts the upload, wait 10 seconds and continue directly.
-    No dataset version confirmation/check is performed.
+    After Kaggle accepts the upload, wait until the new dataset version is
+    processed ("ready") so the kernel pushed next does not sit in the queue.
     """
     copy_source_to_staging()
     write_dataset_metadata()
 
+    previous_version = None
+
     if dataset_exists(DATASET_SLUG):
-        log.info("Dataset %s exists. Creating a new version...", DATASET_SLUG)
+        try:
+            _, previous_version = get_dataset_state(DATASET_SLUG)
+        except Exception as e:
+            log.warning("[kaggle_tasks] Could not read current version of %s: %s", DATASET_SLUG, e)
+
+        log.info("Dataset %s exists (version %s). Creating a new version...", DATASET_SLUG, previous_version)
         command = [
             get_kaggle_executable(),
             "datasets",
@@ -467,8 +524,9 @@ def upload_dataset_task() -> str:
         ]
 
     run_kaggle_upload_until_accepted(command)
+    wait_for_dataset_ready(DATASET_SLUG, previous_version)
 
-    log.info("Dataset upload step finished/accepted for %s.", DATASET_SLUG)
+    log.info("Dataset upload step finished for %s.", DATASET_SLUG)
 
     clear_kaggle_to_process_dir()
 
