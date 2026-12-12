@@ -178,7 +178,8 @@ def resolve_requested_fields(
     fill_null_fields = []
     for col in fill_null_cols:
 
-        if df[col].isna().any():
+        # an empty list counts as empty too, isna() would miss it
+        if not df[col].apply(has_value).all():
             fill_null_fields.append(col)
         else:
             log.info(f"Column '{col}' has no nulls, treated as untouch, skipping model request")
