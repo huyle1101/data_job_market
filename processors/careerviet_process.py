@@ -54,6 +54,17 @@ def setup_dirs(recursive=False):
         export_base = kaggle_to_process_dir / f"{PLATFORM}_{target_date}"
 
 
+def _pick_city(address: dict):
+    """Return the address field that holds the province/city.
+    CareerViet kept it in addressLocality until 2026-12-10 and moved it to
+    addressRegion on 2026-12-11; the other field holds the district."""
+    for key in ("addressRegion", "addressLocality"):
+        name = address.get(key)
+        if name and city_mapping_array(pd.Series([name])).iloc[0]:
+            return name
+    return address.get("addressLocality") or address.get("addressRegion")
+
+
 def _process_one_date(log, date_str, date_input_dir, date_export_base):
     """Read/clean/normalize/export a single date's data. Returns (df_path, meta_path) or None."""
     # read data
@@ -108,9 +119,9 @@ def _process_one_date(log, date_str, date_input_dir, date_export_base):
     
     df["jobLocation"] = job_location_raw
     extract_cities = lambda jl: [
-        loc.get("address", {}).get("addressLocality")
+        _pick_city(loc["address"])
         for loc in (jl if isinstance(jl, list) else [jl] if isinstance(jl, dict) else [])
-        if isinstance(loc, dict) and loc.get("address", {}).get("addressLocality")
+        if isinstance(loc, dict) and isinstance(loc.get("address"), dict) and _pick_city(loc["address"])
     ]
     df["city_name_original"] = df["jobLocation"].apply(extract_cities)
     df["city_name"] = city_mapping_array(
