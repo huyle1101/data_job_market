@@ -103,22 +103,25 @@ async def search_jobs(tab, keyword) -> bool:
 
 
 async def scrape_job_details(tab, container) -> dict:
+    company_name = None
+    # company name and avt url: alt and src of the company logo <img>
+    # a company without a logo has a placeholder <svg> instead, its name is in aria-label and avt url is null
     try:
-        title_texts = await tab.evaluate("document.title")
-        company_name = title_texts.split('|')[1].strip()
-    except Exception as e:
-        log.error(f"company name error {e}", exc_info=True)
-        company_name=None
-    
-    # company avt url
-    try:
-        img = await tab.select('img[alt^="Company logo for,"]')
+        img_selector = 'img[alt^="Company logo for,"]'
+        svg_selector = 'div[data-sdui-screen="com.linkedin.sdui.flagshipnav.jobs.SemanticJobDetails"] svg[aria-label^="Company logo for,"]'
+        logo = await tab.select(f'{img_selector}, {svg_selector}') # wait for either one
+        img = await tab.select(img_selector, timeout=0)
         company_avt_url = img.attrs.get('src') if img else None
+        logo_label = img.attrs.get('alt') if img else logo.attrs.get('aria-label') if logo else None
+        if logo_label:
+            # "Company logo for, JDA WMS." -> "JDA WMS", only the last dot is added by LinkedIn
+            company_name = logo_label.strip().removeprefix("Company logo for,").removesuffix(".").strip() or None
 
-        # get work type tags: 3rd link after image url, stop if faced with text apply
+        # get work type tags: 3rd link after the logo (img or svg), stop if faced with text apply
         work_type_el = await tab.evaluate("""
             (() => {
-                const img = document.querySelector('img[alt^="Company logo for,"]');
+                const img = document.querySelector('img[alt^="Company logo for,"]')
+                    || document.querySelector('div[data-sdui-screen="com.linkedin.sdui.flagshipnav.jobs.SemanticJobDetails"] svg[aria-label^="Company logo for,"]');
                 if (!img) return null;
 
                 const allLinks = Array.from(document.querySelectorAll('a'));
@@ -179,7 +182,8 @@ async def scrape_job_details(tab, container) -> dict:
             }
         """)
 
-        # posted time: in the job details panel, the first text like "2 weeks ago"
+        # posted time: first text like "2 weeks ago" in the job details panel (div SemanticJobDetails)
+        # find_elements_by_text searches the whole page, so the xpath limits it to that div
         try:
             ago_elements = await tab.find_elements_by_text(
                 '//div[@data-sdui-screen="com.linkedin.sdui.flagshipnav.jobs.SemanticJobDetails"]'
@@ -370,6 +374,8 @@ async def main():
 
                     await human_sleep(4, 7)
 
+                    # job url and job title: href and text of the first /jobs/view/ link on the page
+                    # a.text is the first text only, a.text_all also has hidden icon text
                     job_url = None
                     job_title = None
                     a = await tab.select('a[href*="/jobs/view/"]', timeout=0)
