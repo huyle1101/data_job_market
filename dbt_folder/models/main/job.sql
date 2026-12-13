@@ -44,7 +44,7 @@ resolved_jobs AS (
         s.min_salary,
         s.max_salary,
         s.min_salary IS NOT NULL
-            AND s.max_salary IS NOT NULL AS is_salary_disclosed,
+            OR s.max_salary IS NOT NULL AS is_salary_disclosed,
         CASE
             WHEN s.min_salary IS NULL AND s.max_salary IS NULL THEN NULL
             ELSE NULLIF(TRIM(s.salary_currency::TEXT), '')
