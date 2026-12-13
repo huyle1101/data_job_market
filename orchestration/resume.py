@@ -9,8 +9,7 @@ from main_orchestrator import (
 )
 from kaggle_orchestrator import pull_output_task, poll_status_task
 
-KERNEL_SLUG = "quanghuylt/job-market-run-extraction"   # sửa lại
-
+KERNEL_SLUG = "quanghuylt/job-market-run-extraction"
 def resume():
     pull_output_task.fn(KERNEL_SLUG)
 
