@@ -134,15 +134,16 @@ async def scrape_job_details(tab, container) -> dict:
                 return results.length > 0 ? results : null;
             })()
         """)
+        salary_range = None
         if work_type_el:
-            work_type = [item["value"] for item in work_type_el]
+            tags = [item["value"] for item in work_type_el]
+            # when the job shows a salary, it is always the first tag, e.g. "$2,000/month"
+            if re.search(r'\d|negotiable', tags[0], re.IGNORECASE):
+                salary_range = tags.pop(0)
+            # the next 2 are the job tags, e.g. ["On-site", "Full-time"], the rest is other text on the page
+            work_type = tags[:2] or None
         else:
             work_type = None
-        
-        if work_type and len(work_type) >=3:
-            salary_range=work_type.pop(0)
-        else:
-            salary_range=None
 
     except Exception as e:
         log.error(f"company_avt_url error {e}", exc_info=True)
