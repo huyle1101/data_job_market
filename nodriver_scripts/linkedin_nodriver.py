@@ -105,11 +105,9 @@ async def search_jobs(tab, keyword) -> bool:
 async def scrape_job_details(tab, container) -> dict:
     try:
         title_texts = await tab.evaluate("document.title")
-        job_title = title_texts.split('|')[0].strip()
         company_name = title_texts.split('|')[1].strip()
     except Exception as e:
-        log.error(f"job title and company name error {e}", exc_info=True)
-        job_title=None
+        log.error(f"company name error {e}", exc_info=True)
         company_name=None
     
     # company avt url
@@ -274,7 +272,6 @@ async def scrape_job_details(tab, container) -> dict:
  
     return {
         # "job_url":         job_url,
-        "job_title":       job_title,
         "company_name":    company_name,
         "company_avt_url": company_avt_url,
         "location":        location,
@@ -373,9 +370,11 @@ async def main():
                     await human_sleep(4, 7)
 
                     job_url = None
+                    job_title = None
                     a = await tab.select('a[href*="/jobs/view/"]', timeout=0)
                     if a:
                         job_url = a["href"]
+                        job_title = a.text.strip() or None
                     if not job_url:
                         job_url = tab.url
                     job_url_normalized = await normalize_job_url(job_url)
@@ -394,6 +393,7 @@ async def main():
                         record['job_url'] = job_url_normalized
                         job_data = await scrape_job_details(tab, container)
                         if job_data is not None:
+                            job_data['job_title'] = job_title
                             record.update(job_data)
                             with open(OUTPUT_FILE, "a", encoding="utf-8") as f:
                                 f.write(json.dumps(record, ensure_ascii=False) + "\n")
