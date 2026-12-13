@@ -180,16 +180,28 @@ async def scrape_job_details(tab, container) -> dict:
             }
         """)
 
+        # posted time: in the job details panel, the first text like "2 weeks ago"
+        try:
+            ago_elements = await tab.find_elements_by_text(
+                '//div[@data-sdui-screen="com.linkedin.sdui.flagshipnav.jobs.SemanticJobDetails"]'
+                '//text()[contains(., " ago")]'
+            )
+            for el in ago_elements:
+                match = re.search(r'\d+\s+(?:second|minute|hour|day|week|month|year)s?\s+ago', el.text_all)
+                if match:
+                    posted_time = match.group(0)
+                    break
+        except Exception as e:
+            log.error(f"posted time error {e}", exc_info=True)
 
         # location at the 3rd line in the container
-        # posted time at the <span> tag with aria_hidden=True right after <span> tag with text "Posted"
         if raw_container_text:
             paras = raw_container_text.get('paras', [])
             location = paras[2] if len(paras) > 2 else None 
-            posted_time = raw_container_text.get('posted')
+            # posted_time = raw_container_text.get('posted')
         else:
             location = None
-            posted_time = None
+            # posted_time = None
 
         if posted_time:
             num = int(posted_time.split()[0])
