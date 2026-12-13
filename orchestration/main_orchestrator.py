@@ -49,7 +49,7 @@ CRAWL_SCRIPTS = [
     "careerviet_nodriver.py",
     "facebook_nodriver.py",
     "itviec_nodriver.py",
-    # "linkedin_nodriver.py",
+    "linkedin_nodriver.py",
     "topcv_nodriver.py",
     "vnw_api.py",
 ]
@@ -143,7 +143,7 @@ PROCESS_SCRIPTS = [
     "careerviet_process.py",
     "facebook_process.py",
     "itviec_process.py",
-    # "linkedin_process.py",
+    "linkedin_process.py",
     "topcv_process.py",
     "vietnamworks_process.py",
 ]
