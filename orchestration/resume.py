@@ -12,8 +12,7 @@ from kaggle_orchestrator import pull_output_task, poll_status_task
 KERNEL_SLUG = "quanghuylt/job-market-run-extraction"   # sửa lại
 
 def resume():
-    # 1. pull output (bỏ dòng này nếu đã pull tay ở Bước 1)
-    # pull_output_task.fn(KERNEL_SLUG)
+    pull_output_task.fn(KERNEL_SLUG)
 
     # 2. finalize + staging
     finalize_result = run_finalize_task.fn()
