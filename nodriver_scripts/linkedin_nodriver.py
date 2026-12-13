@@ -246,23 +246,32 @@ async def scrape_job_details(tab, container) -> dict:
         more_button=None
         more_button_clicked=False
  
-    # get about the job
+    # get about the job: text of the first expandable-text-box span in the job details panel (div SemanticJobDetails)
+    # some jobs also have "Requirements added by the job poster": <p> tags next to an <hr>, joined at the end
     about_the_job = None
     # short about the job doesn't need to click on more button
     try:
         for i in range(3):
             about_the_job = await tab.evaluate("""
             (() => {
-                const parent = document.querySelector('[data-sdui-component="com.linkedin.sdui.generated.jobseeker.dsl.impl.aboutTheJob"]');
-                if (!parent) return null;
+                const panel = document.querySelector('div[data-sdui-screen="com.linkedin.sdui.flagshipnav.jobs.SemanticJobDetails"]');
+                const box = panel?.querySelector('span[data-testid="expandable-text-box"]');
+                if (!box) return null;
 
-                const expandableEls = parent.querySelectorAll('[data-testid="expandable-text-box"]');
-                if (!expandableEls.length) return null;
+                const texts = [box.innerText.trim()];
 
-                return Array.from(expandableEls)
-                    .map(el => el.innerText.trim())
-                    .filter(text => text.length > 0)
-                    .join("\\n");
+                // other sections can have an <hr> too, so only take the one with the requirements title
+                for (const hr of panel.querySelectorAll('hr[role="presentation"]')) {
+                    const paras = Array.from(hr.closest('div').children)
+                        .filter(el => el.tagName === 'P')
+                        .map(el => el.innerText.trim());
+                    if (paras.some(text => text.includes('Requirements added by the job poster'))) {
+                        texts.push(...paras);
+                        break;
+                    }
+                }
+
+                return texts.filter(text => text.length > 0).join("\\n");
             })()
         """)
 
@@ -273,6 +282,9 @@ async def scrape_job_details(tab, container) -> dict:
                 
     except Exception as e:
         log.error(f"about the job error {e}", exc_info=True)
+
+    if not about_the_job:
+        log.warning("job description is empty")
     
  
     return {
