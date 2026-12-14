@@ -4,7 +4,8 @@ import json
 import os
 import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))) # find config.py in root dir
-from shared.config import SEARCH_KEYWORDS as KEYWORDS
+from shared.config import CRAWL_RUNTIME, SEARCH_KEYWORDS as KEYWORDS
+from shared.crawl_utils import run_with_time_limit
 from shared.dedup_utils import init_dedup, is_visited, mark_visited
 from shared.log_utils import setup_crawler_log
 from dotenv import load_dotenv
@@ -273,4 +274,4 @@ async def main():
 
 # use uc.loop() to run async functions since Python doesn't support async
 if __name__ == "__main__":
-    uc.loop().run_until_complete(main())
+    uc.loop().run_until_complete(run_with_time_limit(main(), CRAWL_RUNTIME, log))
