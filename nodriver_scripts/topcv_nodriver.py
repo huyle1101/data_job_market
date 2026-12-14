@@ -253,6 +253,9 @@ async def get_next_page_url(tab):
 
 
 async def main():
+    count = await init_dedup("topcv")
+    log.info(f"Loaded {count} visited IDs")
+
     browser = await uc.start(
         headless=False,
         browser_args=[
@@ -268,9 +271,6 @@ async def main():
     )
 
     tab = browser.main_tab
-    count = await init_dedup("topcv")
-    log.info(f"Loaded {count} visited IDs")
-
 
     for i, keyword in enumerate(KEYWORDS):
         keyword_start_time = time.time()
