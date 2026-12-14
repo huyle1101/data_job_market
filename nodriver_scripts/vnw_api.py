@@ -9,7 +9,8 @@ from datetime import datetime
 from bs4 import BeautifulSoup
 sys.stdout.reconfigure(encoding='utf-8')
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))) # find config.py in root dir
-from shared.config import SEARCH_KEYWORDS as KEYWORDS
+from shared.config import CRAWL_RUNTIME, SEARCH_KEYWORDS as KEYWORDS
+from shared.crawl_utils import run_with_time_limit
 from shared.dedup_utils import init_dedup, is_visited, mark_visited
 from shared.log_utils import setup_crawler_log
 import time
@@ -207,6 +208,7 @@ async def main():
         
 
         while True:
+            await asyncio.sleep(0) # requests blocks the event loop, this lets the time limit take effect
             log.info(f"Fetching page {page} for '{keyword}'...")
             result = search_jobs(keyword, start_page=page)
 
@@ -224,6 +226,7 @@ async def main():
                 break
 
             for job in jobs:
+                await asyncio.sleep(0)
                 if await is_visited(str(job.get('jobId'))):
                     continue
                 
@@ -249,4 +252,4 @@ async def main():
     log.info(f"Scraper finished. Total jobs saved: {total_saved}")
 
 if __name__ == '__main__':
-    asyncio.run(main())
+    asyncio.run(run_with_time_limit(main(), CRAWL_RUNTIME, log))
