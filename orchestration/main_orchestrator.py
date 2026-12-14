@@ -333,6 +333,31 @@ def run_backup_task() -> dict:
 
 
 @task(
+    name="Sync data and logs to MinIO",
+    retries=0,
+)
+def sync_minio_task() -> dict:
+    log.info("Starting MinIO sync (data, logs, wts_logs)")
+    try:
+        # imported here so that a missing package or setting only fails this step, not the whole flow
+        from shared.minio_sync import get_client, sync
+
+        result = sync(get_client())
+        for failure in result["failed"]:
+            log.error(f"MinIO sync: {failure}")
+        return {
+            "stage": "minio_sync",
+            "status": "failed" if result["failed"] else "success",
+            "uploaded": result["uploaded"],
+            "skipped": result["skipped"],
+            "failed_files": len(result["failed"]),
+        }
+    except Exception as e:
+        log.error(f"MinIO sync failed. Error: {e}")
+        return {"stage": "minio_sync", "status": "failed", "error": str(e)}
+
+
+@task(
     name="Run chunking and insert",
     retries=0,
 )
@@ -699,6 +724,11 @@ def main_orchestrator() -> list[dict]:
     
     for result in vector_pipeline_results:
         log.info(f"Vector pipeline result: {result}")
+
+    # Last stage before shutdown, so this run's logs are uploaded too.
+    # The few log lines written after this point are uploaded by the next run.
+    minio_result = sync_minio_task.submit().result()
+    log.info(f"MinIO sync's explicit result: {minio_result}")
 
     # Schedule computer shutdown only after every stage in the flow has finished
     shutdown_result = shutdown_computer.submit().result()
