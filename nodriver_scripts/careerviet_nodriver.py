@@ -146,6 +146,9 @@ async def scrape_job_details(browser, job_url, job_id):
 
 
 async def main():
+    count = await init_dedup("careerviet")
+    log.info(f"Loaded {count} visited IDs")
+
     browser = await uc.start(
         headless=False,
         browser_args=[
@@ -159,9 +162,6 @@ async def main():
     )
 
     tab = browser.main_tab
-    count = await init_dedup("careerviet")
-    log.info(f"Loaded {count} visited IDs")
-
     for keyword in KEYWORDS:
         keyword_start_time = time.time()
         log.info(f"Searching for keyword {keyword}")
