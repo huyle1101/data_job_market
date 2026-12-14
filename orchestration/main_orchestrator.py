@@ -8,7 +8,7 @@ import sys
 import time
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from shared.log_utils import setup_orchestration_log, create_run_dir
+from shared.log_utils import setup_orchestration_log, create_run_dir, get_run_log_dir
 create_run_dir()  # create a new run directory for this execution
 from shared.backup_utils import run_backup_step
 from prefect import flow, task
@@ -42,6 +42,15 @@ def kill_process_tree(pid: int) -> None:
         stderr=subprocess.DEVNULL, # hide outputs and errors of taskkill command
         check=False, # don't raise error if taskkill fails
     )
+
+def crawler_finished(crawl_script_name: str) -> bool:
+    """True if this run's crawler log says the script got to its end."""
+    from shared.run_report import FINISHED, read_log
+
+    source = "vietnamworks" if crawl_script_name == "vnw_api.py" else crawl_script_name.removesuffix("_nodriver.py")
+    log_file = get_run_log_dir("crawling") / f"{source}.log"
+    return log_file.exists() and any(FINISHED.match(message) for _, _, message in read_log(log_file))
+
 
 CRAWL_SCRIPT_DIR = ROOT_DIR / "nodriver_scripts"
 
@@ -118,7 +127,13 @@ def run_crawler_scripts(crawl_script_name: str) -> dict:
 
     log.info(f"END {crawl_script_name}")
 
-    if return_code != 0:
+    note = ""
+    if return_code != 0 and crawler_finished(crawl_script_name):
+        # Python often crashes (3221225477, access violation) while closing the browser,
+        # after every job has been saved. That is not a failed crawl.
+        note = f"exit code {return_code} after finishing"
+        log.warning(f"{crawl_script_name}: {note}, counted as success")
+    elif return_code != 0:
         raise RuntimeError(
             f"{crawl_script_name} failed with return code {return_code}"
             f". Elapsed: {elapsed:.1f}s"
@@ -133,6 +148,8 @@ def run_crawler_scripts(crawl_script_name: str) -> dict:
         "status": "success",
         "elapsed_seconds": round(elapsed, 1),
     }
+    if note:
+        crawl_result["note"] = note
     
     return crawl_result
 
@@ -355,6 +372,46 @@ def sync_minio_task() -> dict:
     except Exception as e:
         log.error(f"MinIO sync failed. Error: {e}")
         return {"stage": "minio_sync", "status": "failed", "error": str(e)}
+
+
+def report_run(error: str = "") -> bool:
+    """Add this run to Google Sheets and email its summary. Never raises.
+
+    Returns True if Google Sheets now holds every local run."""
+    from shared.run_report import parse_run
+
+    in_sheets = False
+    try:
+        from shared.sheets_report import is_configured, push_runs
+
+        if is_configured():
+            log.info(f"Google Sheets rows added: {push_runs()}")
+            in_sheets = True
+        else:
+            log.warning("Google Sheets is not set up in .env, skipping")
+    except Exception as e:
+        log.error(f"Google Sheets report failed. Error: {e}")
+
+    try:
+        from shared.email_report import send_email
+
+        if send_email(parse_run(get_run_log_dir("orchestration").parent), error):
+            log.info("Report email sent")
+        else:
+            log.warning("Email is not set up in .env, skipping")
+    except Exception as e:
+        log.error(f"Report email failed. Error: {e}")
+    return in_sheets
+
+
+def prune_local_logs() -> None:
+    """Delete local logs older than 30 days. Never raises, never touches MinIO."""
+    try:
+        from shared.minio_sync import get_client, prune_logs
+
+        log.info(f"Local logs older than 30 days: {prune_logs(get_client())}")
+    except Exception as e:
+        log.error(f"Deleting old local logs failed. Error: {e}")
 
 
 @task(
@@ -730,6 +787,14 @@ def main_orchestrator() -> list[dict]:
     minio_result = sync_minio_task.submit().result()
     log.info(f"MinIO sync's explicit result: {minio_result}")
 
+    in_sheets = report_run()
+
+    # Old logs may only go once MinIO has the files and Google Sheets has their numbers
+    if minio_result["status"] == "success" and in_sheets:
+        prune_local_logs()
+    else:
+        log.warning("Old local logs kept: MinIO or Google Sheets is not up to date")
+
     # Schedule computer shutdown only after every stage in the flow has finished
     shutdown_result = shutdown_computer.submit().result()
 
@@ -738,4 +803,9 @@ def main_orchestrator() -> list[dict]:
 
 
 if __name__ == "__main__":
-    main_orchestrator()
+    try:
+        main_orchestrator()
+    except BaseException as e:  # also Ctrl+C
+        log.error(f"The flow stopped. Error: {type(e).__name__}: {e}")
+        report_run(error=f"{type(e).__name__}: {e}")
+        raise
