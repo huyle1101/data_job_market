@@ -129,6 +129,33 @@ services:
       - mb_front
     restart: unless-stopped
 
+  # Kho lưu data/ và logs/ của pipeline. Không publish cổng.
+  minio:
+    image: pgsty/silo:RELEASE.2026-12-07T07-00-00Z   # bản fork còn được vá lỗi của MinIO (bản gốc đã ngừng bảo trì)
+    container_name: dg_minio
+    command: server /data --address :9000 --console-address :9001
+    env_file:
+      - ../dataguida-secrets/minio.env   # MINIO_ROOT_USER, MINIO_ROOT_PASSWORD
+    environment:
+      GOMEMLIMIT: 400MiB
+      TZ: Asia/Ho_Chi_Minh
+    volumes:
+      - minio_data:/data
+    mem_limit: 512m
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:9000/minio/health/live"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    logging: *default-logging
+    networks:
+      storage:
+        ipv4_address: 172.30.1.10
+    restart: unless-stopped
+
 networks:
   db:
     internal: true          # không ra được internet
@@ -140,6 +167,12 @@ networks:
     # Chỉ để publish 127.0.0.1:3000; tắt NAT nên Metabase không ra được internet.
     driver_opts:
       com.docker.network.bridge.enable_ip_masquerade: "false"
+  storage:
+    internal: true          # mạng riêng của MinIO: không ra internet, không thấy DB/Django/Metabase
+    ipam:
+      config:
+        - subnet: 172.30.1.0/24
 
 volumes:
   pgdata_v2:
+  minio_data:
