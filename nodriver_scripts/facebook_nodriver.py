@@ -6,6 +6,8 @@ import os
 import re
 import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))) # go back 2 steps from the current file dir, hence go to the project root dir
+from shared.config import CRAWL_RUNTIME
+from shared.crawl_utils import run_with_time_limit
 from shared.dedup_utils import init_dedup, is_visited, mark_visited
 from shared.log_utils import setup_crawler_log
 from dotenv import load_dotenv
@@ -517,5 +519,5 @@ async def main():
 #     await navigation(tab)
 
 if __name__ == '__main__':
-    uc.loop().run_until_complete(main())
+    uc.loop().run_until_complete(run_with_time_limit(main(), CRAWL_RUNTIME, log))
     log.info("Script complete")
