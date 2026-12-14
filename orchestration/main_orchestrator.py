@@ -3,11 +3,11 @@ from __future__ import annotations
 import os
 import signal
 import subprocess
-import ctypes
 import sys
 import time
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from shared.config import AUTO_SHUTDOWN, SHUTDOWN_IDLE_SECONDS, SHUTDOWN_WAIT_SECONDS
 from shared.log_utils import setup_orchestration_log, create_run_dir, get_run_log_dir
 create_run_dir()  # create a new run directory for this execution
 from shared.backup_utils import run_backup_step
@@ -427,21 +427,17 @@ def run_backfill_embeddings_task() -> dict:
 
 
 
-# Number of seconds Windows waits before shutting down
+# Number of seconds Windows waits before shutting down, so that this flow can end properly
 SHUTDOWN_DELAY_SECONDS = 60
-
-# Number of seconds to wait for user confirmation before proceeding with shutdown
-CONFIRM_TIMEOUT_SECONDS = 30
-
-# Set to False when testing the flow to prevent automatic shutdown
-AUTO_SHUTDOWN = True
 
 @task(
     name="Shutdown computer",
     retries=0,
 )
 def shutdown_computer() -> dict:
-    """Schedule a Windows shutdown after the main flow finishes."""
+    """Schedule a Windows shutdown after the main flow finishes, unless somebody is using the computer.
+
+    The settings are in shared/config.py."""
 
     # Allow automatic shutdown to be disabled without removing this task
     if not AUTO_SHUTDOWN:
@@ -452,31 +448,22 @@ def shutdown_computer() -> dict:
             "status": "skipped",
         }
 
-    # Ask the user to confirm shutdown; auto-confirm if no response within the timeout
-    IDNO = 7
-    MB_YESNO = 0x04
-    MB_ICONQUESTION = 0x20
-    MB_TOPMOST = 0x40000
-    MB_SETFOREGROUND = 0x10000
+    try:
+        from shared.shutdown_utils import idle_seconds, nobody_answers
 
-    confirm_result = ctypes.windll.user32.MessageBoxTimeoutW(
-        0,
-        "Data job market flow has completed.\n"
-        f"Your laptop will shut down automatically after {SHUTDOWN_DELAY_SECONDS}s if received no response.\n\n"
-        "Do you want to shutdown the laptop",
-        "Confirm",
-        MB_YESNO | MB_ICONQUESTION | MB_TOPMOST | MB_SETFOREGROUND,
-        0,
-        CONFIRM_TIMEOUT_SECONDS * 1000,
-    )
+        idle = idle_seconds()
+        if idle < SHUTDOWN_IDLE_SECONDS:
+            log.info(f"No shutdown: the computer was used {idle:.0f}s ago")
+            return {"stage": "shutdown", "status": "skipped", "reason": "computer in use"}
 
-    if confirm_result == IDNO:
-        log.info("User declined shutdown - cancelling")
-
-        return {
-            "stage": "shutdown",
-            "status": "cancelled_by_user",
-        }
+        log.info(f"Computer not used for {idle / 60:.0f} minutes, announcing the shutdown")
+        if not nobody_answers(SHUTDOWN_WAIT_SECONDS):
+            log.info("Shutdown cancelled by the user")
+            return {"stage": "shutdown", "status": "cancelled_by_user"}
+    except Exception as e:
+        # never shut down without knowing that nobody is there
+        log.error(f"No shutdown: cannot tell whether the computer is in use. Error: {e}")
+        return {"stage": "shutdown", "status": "skipped", "reason": str(e)}
 
     # /s: shut down the computer
     # /t: wait for the specified number of seconds
@@ -489,7 +476,7 @@ def shutdown_computer() -> dict:
         str(SHUTDOWN_DELAY_SECONDS),
         "/f",
         "/c",
-        "Data job market flow completed",
+        "Data job market flow completed. To cancel: shutdown /a",
     ]
 
     # Schedule the shutdown and capture any error returned by Windows
