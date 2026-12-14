@@ -424,6 +424,9 @@ async def navigation(tab, group_link) -> None:
             await human_sleep(9, 10)
 
 async def main():
+    count = await init_dedup("facebook")
+    log.info(f"Loaded {count} visited links")
+
     browser = await uc.start(
         headless=False,
         user_data_dir="f:/data_job_market_repo/user_profile/facebook",
@@ -440,9 +443,6 @@ async def main():
         lang="en-US",
     )
     
-    count = await init_dedup("facebook")
-    log.info(f"Loaded {count} visited links")
-
     tab = browser.main_tab
     await tab.get("https://www.facebook.com/")
     await dismiss_restore_popup(tab)
