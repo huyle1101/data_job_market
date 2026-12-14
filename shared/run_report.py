@@ -18,6 +18,8 @@ LOGS_DIR = Path(__file__).resolve().parent.parent / "logs"
 LINE = re.compile(r"^\[?(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})(?:,\d+)?\]? (?:- |\[)(\w+)\]? (?:-> |- )?(.*)")
 SAVED = re.compile(r"\bSaved(?: data\b|:)")
 FINISHED = re.compile(r"^(?:Script finished|Scraper finished|Script complete)")
+# written by shared/crawl_utils.py when a crawler stops itself
+TIME_LIMIT = re.compile(r"^Script finished: reached the time limit")
 # "Finalize's explicit result: {...}", "Vector pipeline result: {...}", "dbt: {...}" (resume.py)
 RESULT = re.compile(r"^([^{]*): (\{'(?:script|stage)': .*\})$")
 LOADED = re.compile(r"Loaded (\d+)/(\d+) rows into")
@@ -88,7 +90,9 @@ def _crawl_row(platform: str, lines, result: dict | None) -> dict:
     finished = any(FINISHED.match(l[2]) for l in lines)
     reported = (result or {}).get("status")
     note = (result or {}).get("error", "")
-    if finished:
+    if any(TIME_LIMIT.match(l[2]) for l in lines):
+        status, note = "timeout", "stopped at the time limit"
+    elif finished:
         # Older runs reported "failed" when the process crashed on exit, after all jobs were saved.
         status, note = "success", "crashed on exit, after finishing" if reported == "failed" else (result or {}).get("note", "")
     elif reported == "timeout":
