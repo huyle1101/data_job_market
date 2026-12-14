@@ -8,7 +8,8 @@ If the DB cannot be reached at the start, the crawler stops: without the list it
 scrape everything again. If the DB is lost later, the crawler goes on, and links that
 could not be written are retried with the next ones and once more at the end.
 
-shared/migrate_visited_links.py creates the table.
+Columns: platform, link, visited_at (empty for links from before 2026-12-15);
+primary key (platform, link).
 """
 import asyncio
 import atexit
@@ -88,7 +89,7 @@ async def init_dedup(platform: str) -> int:
     try:
         _visited = await asyncio.to_thread(_read_links, platform)
     except psycopg2.errors.UndefinedTable:
-        _log.error(f"Stopped: table {TABLE} does not exist, run shared/migrate_visited_links.py first")
+        _log.error(f"Stopped: table {TABLE} does not exist")
         raise
     except psycopg2.Error as e:
         _log.error(f"Stopped: cannot read visited links from the DB, run the crawler through the script in ops/. {e}")
