@@ -39,12 +39,13 @@ SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = False
 
+# DJANGO_EXTRA_HOSTS (optional, in .env): more hosts, separated by commas.
 ALLOWED_HOSTS = [
-    "SERVER_IP",
     "localhost",
     "127.0.0.1",
     "dataguida.vn",
     "www.dataguida.vn",
+    *[host.strip() for host in os.getenv("DJANGO_EXTRA_HOSTS", "").split(",") if host.strip()],
 ]
 
 CSRF_TRUSTED_ORIGINS = [
