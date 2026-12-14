@@ -53,10 +53,15 @@ def _get_latest_run_dir() -> Path:
     return max(run_dirs, key=lambda item: item[0])[1]
 
 
-def _get_log_file(task_name: str, source_name: str) -> Path:
+def get_run_log_dir(task_name: str) -> Path:
+    """The folder of one task inside the current run, e.g. logs/2026-12-13/12-47-19/crawling."""
     log_dir = _get_latest_run_dir() / task_name
     log_dir.mkdir(parents=True, exist_ok=True)
-    return log_dir / f"{source_name}.log"
+    return log_dir
+
+
+def _get_log_file(task_name: str, source_name: str) -> Path:
+    return get_run_log_dir(task_name) / f"{source_name}.log"
 
 
 def _setup_logger(logger_name: str, log_file: Path, formatter: logging.Formatter, propagate: bool | None = None) -> logging.Logger:
