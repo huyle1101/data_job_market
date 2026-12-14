@@ -1,0 +1,114 @@
+"""Email a summary of a pipeline run through Gmail.
+
+    python shared/email_report.py              email the latest run
+    python shared/email_report.py --preview    write the email to report_preview.html instead of sending it
+
+Settings in .env: EMAIL_ADDRESS, EMAIL_APP_PASSWORD (a Gmail app password, not the
+account password), EMAIL_TO (optional, EMAIL_ADDRESS by default), GOOGLE_SHEETS_ID
+(optional, adds a link to the sheet)
+"""
+import os
+import smtplib
+import ssl
+import sys
+from email.message import EmailMessage
+from html import escape
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from shared.run_report import parse_run, run_dirs
+
+load_dotenv(ROOT / ".env")
+
+RESULTS = {
+    "success": ("✅", "Thành công"),
+    "warning": ("⚠️", "Xong, nhưng có crawler lỗi"),
+    "failed": ("❌", "Có bước bị lỗi"),
+    "incomplete": ("❌", "Dừng giữa chừng"),
+}
+STATUSES = {
+    "success": "✅ xong", "timeout": "⏱️ hết giờ", "failed": "❌ lỗi", "incomplete": "❌ dừng giữa chừng",
+    "skipped": "⏭️ bỏ qua",
+}
+CELL = "padding:6px 10px;border-bottom:1px solid #ddd;text-align:left"
+
+
+def _number(value) -> str:
+    return f"{value:,}".replace(",", ".") if isinstance(value, int) else "–"
+
+
+def _table(headers: list[str], rows: list[list]) -> str:
+    head = "".join(f'<th style="{CELL}">{escape(h)}</th>' for h in headers)
+    body = "".join("<tr>" + "".join(f'<td style="{CELL}">{escape(str(c))}</td>' for c in row) + "</tr>" for row in rows)
+    return f'<table style="border-collapse:collapse;font-size:14px"><tr>{head}</tr>{body}</table>'
+
+
+def build_email(run: dict, error: str = "") -> tuple[str, str]:
+    """(subject, html). `error` is the exception that stopped the flow, if any."""
+    result = "incomplete" if error else run["result"]
+    icon, label = RESULTS[result]
+    day, time = run["started"].split(" ")
+    when = f"{day[8:]}/{day[5:7]} {time[:5]}"
+    detail = f" ({run['problems']})" if run["problems"] else ""
+    jobs = f" - {_number(run['jobs_saved'])} job" if run["crawl"] else ""  # a resumed run crawls nothing
+    subject = f"[Pipeline] {icon} {label}{detail}{jobs} - {when}"
+
+    parts = [
+        f"<h2>{icon} {escape(label)}</h2>",
+        f"<p>Bắt đầu {when}, chạy {run['minutes']:.0f} phút.<br>"
+        + (f"Job cào được: <b>{_number(run['jobs_saved'])}</b><br>" if run["crawl"] else "")
+        + f"Dòng mới vào database: <b>{_number(run['rows_loaded'])}</b></p>",
+    ]
+    if error:
+        parts.append(f'<p style="color:#b00020"><b>Pipeline dừng vì:</b> {escape(error[:1000])}</p>')
+    if run["crawl"]:
+        parts.append("<h3>Crawler</h3>" + _table(
+            ["Nền tảng", "Trạng thái", "Job", "Phút", "Lỗi trong log"],
+            [[c["platform"], STATUSES.get(c["status"], c["status"]), _number(c["jobs_saved"]), c["minutes"], c["errors"]]
+             for c in run["crawl"]]))
+    # the six *_process steps only matter when one of them breaks
+    steps = [s for s in run["steps"] if not s["step"].endswith("_process") or s["status"] != "success"]
+    if steps:
+        parts.append("<h3>Các bước sau khi cào</h3>" + _table(
+            ["Bước", "Trạng thái", "Phút", "Ghi chú"],
+            [[s["step"], STATUSES.get(s["status"], s["status"]), s["minutes"], s["note"]] for s in steps]))
+    errors = [l for l in run["logs"] if l["errors"]]
+    if errors:
+        parts.append("<h3>Lỗi cuối cùng trong từng log</h3>" + _table(
+            ["Log", "Số lỗi", "Lỗi cuối"], [[f"{l['group']}/{l['log']}", l["errors"], l["last_error"]] for l in errors]))
+    if os.getenv("GOOGLE_SHEETS_ID"):
+        parts.append(f'<p><a href="https://docs.google.com/spreadsheets/d/{escape(os.environ["GOOGLE_SHEETS_ID"])}">'
+                     "Xem biểu đồ trên Google Sheets</a></p>")
+    return subject, '<div style="font-family:Arial,sans-serif">' + "".join(parts) + "</div>"
+
+
+def send_email(run: dict, error: str = "") -> bool:
+    """Returns False if email is not set up in .env."""
+    address, password = os.getenv("EMAIL_ADDRESS"), os.getenv("EMAIL_APP_PASSWORD")
+    if not address or not password:
+        return False
+    subject, html = build_email(run, error)
+    message = EmailMessage()
+    message["Subject"] = " ".join(subject.split())
+    message["From"] = address
+    message["To"] = os.getenv("EMAIL_TO") or address
+    message.set_content("Mở email ở chế độ HTML để xem báo cáo.")
+    message.add_alternative(html, subtype="html")
+    with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=30, context=ssl.create_default_context()) as smtp:
+        smtp.login(address, password.replace(" ", ""))  # Google shows the app password with spaces
+        smtp.send_message(message)
+    return True
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
+    latest = next(run for d in reversed(run_dirs()) if (run := parse_run(d)))
+    if "--preview" in sys.argv:
+        subject, html = build_email(latest)
+        Path("report_preview.html").write_text(f'<meta charset="utf-8"><p>{escape(subject)}</p>{html}', encoding="utf-8")
+        print(subject)
+    else:
+        print("Sent" if send_email(latest) else "EMAIL_ADDRESS or EMAIL_APP_PASSWORD is missing in .env")
