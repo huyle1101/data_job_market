@@ -224,7 +224,7 @@ async def main():
                 break
 
             for job in jobs:
-                if await is_visited(job.get('jobId')):
+                if await is_visited(str(job.get('jobId'))):
                     continue
                 
                 # fetch full description and requirement from detail page and save them into the job record based on jobUrl
@@ -236,7 +236,8 @@ async def main():
 
                 # write to JSONL
                 save_job(job)
-                await mark_visited(str(job.get('jobId')))
+                if jd or jr: # detail page failed -> leave unmarked so the next run tries again
+                    await mark_visited(str(job.get('jobId')))
                 log.info(f"  Saved: {job['jobTitle']} @ {job['companyName']}")
 
             # move to next page if there are more
