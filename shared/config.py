@@ -1,6 +1,13 @@
 # How long each crawler may run, in seconds. It then stops by itself and keeps what it has saved.
 CRAWL_RUNTIME = 60 * 60
 
+# Shutting down the computer after the pipeline. False: never.
+AUTO_SHUTDOWN = True
+# Only if the mouse and keyboard were not used for this long, in seconds.
+SHUTDOWN_IDLE_SECONDS = 15 * 60
+# A message then announces the shutdown for this long. Using the mouse or keyboard cancels it.
+SHUTDOWN_WAIT_SECONDS = 5 * 60
+
 SEARCH_KEYWORDS = [
     # 1. DATA CORE
     # Data Analyst
