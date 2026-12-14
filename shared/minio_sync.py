@@ -1,17 +1,19 @@
 """Copy data/, logs/ and wts_logs/ to the MinIO container on the server.
 
-The pipeline keeps writing to the local disk; this only uploads copies and never
-deletes anything.
+The pipeline keeps writing to the local disk; this uploads copies and never deletes
+anything in MinIO. Local log files older than 30 days are deleted, but only by
+prune_logs() and only when MinIO holds the same file.
 
     python shared/minio_sync.py --dry-run     only count what would be uploaded
     python shared/minio_sync.py               upload new and changed files
     python shared/minio_sync.py --restore data/silver/topcv    download missing files of a folder
+    python shared/minio_sync.py --prune-logs  upload, then delete local logs older than 30 days
 
 Settings in .env: MINIO_ENDPOINT, MINIO_ACCESS_KEY, MINIO_SECRET_KEY
 """
 import argparse
 import os
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import urllib3
@@ -27,6 +29,8 @@ TARGETS = {
     "logs": ("job-market-logs", "runs/"),
     "wts_logs": ("job-market-logs", "wts/"),
 }
+LOG_FOLDERS = ("logs", "wts_logs")  # the only folders prune_logs may delete from; never data/
+LOG_RETENTION_DAYS = 30
 MAX_FAILURES_IN_A_ROW = 5  # the server is gone or the bucket is full: stop instead of trying every file
 
 
@@ -82,15 +86,41 @@ def sync(client: Minio, dry_run: bool = False) -> dict:
     return {"uploaded": uploaded, "skipped": skipped, "failed": failed}
 
 
+def prune_logs(client: Minio, days: int = LOG_RETENTION_DAYS) -> dict:
+    """Delete local log files not modified for `days` days, if MinIO holds the same file."""
+    cutoff = (datetime.now() - timedelta(days=days)).timestamp()
+    deleted, kept = 0, 0
+    for folder in LOG_FOLDERS:
+        bucket, prefix = TARGETS[folder]
+        base = ROOT / folder
+        remote = list_remote(client, bucket, prefix)
+        for path in [p for p in base.rglob("*") if p.is_file()]:
+            if path.stat().st_mtime >= cutoff:
+                continue
+            if is_synced(path, remote.get(prefix + path.relative_to(base).as_posix())):
+                path.unlink()
+                deleted += 1
+                # remove the folders this leaves empty, up to but not including logs/ itself
+                for parent in path.parents:
+                    if parent == base or any(parent.iterdir()):
+                        break
+                    parent.rmdir()
+            else:
+                kept += 1  # old, but not safely in MinIO
+    return {"deleted": deleted, "kept_not_in_minio": kept}
+
+
 def restore(client: Minio, target: str) -> int:
     """Download a folder. Files that already exist locally are left alone."""
     folder, _, rest = target.replace("\\", "/").strip("/").partition("/")
     bucket, prefix = TARGETS[folder]
     count = 0
-    for key in list_remote(client, bucket, prefix + (rest + "/" if rest else "")):
+    for key, obj in list_remote(client, bucket, prefix + (rest + "/" if rest else "")).items():
         dest = ROOT / folder / key[len(prefix):]
         if not dest.exists():
             client.fget_object(bucket, key, str(dest))
+            # otherwise the file would look newer than its MinIO copy and be uploaded again
+            os.utime(dest, (obj.last_modified.timestamp(),) * 2)
             count += 1
     return count
 
@@ -99,6 +129,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--restore", metavar="FOLDER")
+    parser.add_argument("--prune-logs", action="store_true")
     args = parser.parse_args()
 
     client = get_client()
@@ -112,3 +143,5 @@ if __name__ == "__main__":
             print("  ", line)
         if result["failed"]:
             raise SystemExit(1)
+        if args.prune_logs and not args.dry_run:
+            print(f"Old local logs: {prune_logs(client)}")
