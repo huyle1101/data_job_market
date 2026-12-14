@@ -1,3 +1,6 @@
+# How long each crawler may run, in seconds. It then stops by itself and keeps what it has saved.
+CRAWL_RUNTIME = 60 * 60
+
 SEARCH_KEYWORDS = [
     # 1. DATA CORE
     # Data Analyst
