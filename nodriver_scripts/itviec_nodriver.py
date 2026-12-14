@@ -179,6 +179,9 @@ async def scrape_job_details(browser, url) -> json:
 
 
 async def main():
+    count = await init_dedup("itviec")
+    log.info(f"Loaded {count} visited URLs")
+
     browser = await uc.start(
         headless=False,
         browser_args=[
@@ -198,9 +201,6 @@ async def main():
     log.info(f"Logged in")
     tab = browser.main_tab
     
-    count = await init_dedup("itviec")
-    log.info(f"Loaded {count} visited URLs")
-
     page=1
     for i, keyword in enumerate(KEYWORDS):
         keyword_start_time = time.time()
