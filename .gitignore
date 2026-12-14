@@ -47,6 +47,12 @@ rag_logs/
 ops/
 .claude/
 
+# single-use scripts, kept on the dev machine only
+init.sql
+shared/migrate_*.py
+jarvis/migration/fix_*.py
+jarvis/migration/*.sql
+
 
 # Added by ggshield
 .cache_ggshield
