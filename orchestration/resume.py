@@ -1,5 +1,6 @@
 from main_orchestrator import (
     log,
+    report_run,
     run_finalize_task,
     run_staging_task,
     run_dbt_build,
@@ -42,4 +43,10 @@ def resume():
         log.info(f"Embeddings: {embedding_result}")
 
 if __name__ == "__main__":
-    resume()
+    try:
+        resume()
+    except BaseException as e:  # also Ctrl+C
+        log.error(f"Resume stopped. Error: {type(e).__name__}: {e}")
+        report_run(error=f"{type(e).__name__}: {e}")
+        raise
+    report_run()
