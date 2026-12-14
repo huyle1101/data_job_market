@@ -128,9 +128,11 @@ def push_runs(dry_run: bool = False) -> dict:
     if not dry_run:
         # "runs" goes last: if an upload stops halfway, the run still counts as missing next time
         for tab in ("crawl", "steps", "logs", "runs"):
+            # OVERWRITE fills the empty rows below the data. INSERT_ROWS would insert new ones under the
+            # frozen header, which Google then freezes too, until the tab can no longer be scrolled.
             for batch in _batches(rows[tab]):
                 _call(session, "POST", f"/values/{tab}!A1:append",
-                      params={"valueInputOption": "USER_ENTERED", "insertDataOption": "INSERT_ROWS"},
+                      params={"valueInputOption": "USER_ENTERED", "insertDataOption": "OVERWRITE"},
                       json={"values": batch})
     return {tab: len(values) for tab, values in rows.items()}
 
