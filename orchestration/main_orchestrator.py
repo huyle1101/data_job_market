@@ -31,11 +31,12 @@ log = setup_orchestration_log()
 ROOT_DIR = Path(r"F:\data_job_market_repo")
 
 MAX_PARALLEL_SCRIPTS = 6
-CRAWL_SCRIPT_TIMEOUT_SECONDS = 1 * 60 * 60
+# pause after crawling so that every browser is closed before the next step
+BROWSER_CLOSE_SECONDS = 60
 
 
 def kill_process_tree(pid: int) -> None:
-    '''terminate a sub-process (a crawling script - the process is this orchestrator script) and its entire process tree - used to terminate crawling scripts if they reach their timeout '''
+    '''terminate a sub-process and its entire process tree - used for process scripts and dbt if they reach their timeout '''
     subprocess.run(
         ["taskkill", "/F", "/T", "/PID", str(pid)], # /F = forced kill, /T - kill process tree
         stdout=subprocess.DEVNULL,
@@ -67,7 +68,6 @@ CRAWL_SCRIPTS = [
 @task(
     name="Run crawler scripts",
     retries=0,
-    timeout_seconds=CRAWL_SCRIPT_TIMEOUT_SECONDS + 300, # 300s extra time is for the sub-processes to be thoroughly killed and cleaned
 )
 def run_crawler_scripts(crawl_script_name: str) -> dict:
 
@@ -88,40 +88,17 @@ def run_crawler_scripts(crawl_script_name: str) -> dict:
 
     start_time = time.time()
 
-    creationflags = subprocess.CREATE_NEW_PROCESS_GROUP # gather a process and its sub-processes to form a group so that kill_process_tree can work better
-
     # Popen used to run other Python scripts, terminal commands, or independent child processes
     process = subprocess.Popen(
         command,
         cwd=str(ROOT_DIR),
         env=env,
         text=True,
-        creationflags=creationflags,
     )
 
-    try:
-        return_code = process.wait(timeout=CRAWL_SCRIPT_TIMEOUT_SECONDS) # wait for 6 crawling scripts to finish their run before returning exit code, would return exit code right after make a process run if not waits
-
-    # prevent the script from running for more than CRAWL_SCRIPT_TIMEOUT_SECONDS
-    except subprocess.TimeoutExpired:
-        elapsed = time.time() - start_time
-
-        log.error(
-            f"Timeout: {crawl_script_name} exceeded "
-            f"{CRAWL_SCRIPT_TIMEOUT_SECONDS / 60:.0f} minutes. Killing process tree..."
-        )
-
-        kill_process_tree(process.pid)
-
-        
-        crawl_result = {
-            "script": crawl_script_name,
-            "status": "timeout",
-            "message": "Reached maximum allowed runtime, auto termination triggered",
-            "elapsed_seconds": round(elapsed, 1),
-        }
-        
-        return crawl_result
+    # wait for the script to finish before reading its exit code
+    # no timeout here: each crawler stops by itself after CRAWL_RUNTIME (shared/config.py)
+    return_code = process.wait()
 
     elapsed = time.time() - start_time
 
@@ -594,17 +571,18 @@ def main_orchestrator() -> list[dict]:
 
     crawl_success_count = sum(1 for r in crawl_results if r["status"] == "success")
     crawl_failed_count = sum(1 for r in crawl_results if r["status"] == "failed")
-    crawl_timeout_count = sum(1 for r in crawl_results if r["status"] == "timeout")
 
     log.info(
         f"Crawling finished"
-        f". Success: {crawl_success_count}, Failed: {crawl_failed_count}, Timeout: {crawl_timeout_count}"
+        f". Success: {crawl_success_count}, Failed: {crawl_failed_count}"
     )
     
     for result in crawl_results:
         log.info(f"Crawling's explicit result: {result}")
-    
-    
+
+    log.info(f"Waiting {BROWSER_CLOSE_SECONDS}s for the browsers to close")
+    time.sleep(BROWSER_CLOSE_SECONDS)
+
     # process
     process_futures = {}
 
