@@ -7,7 +7,7 @@ import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from shared import transform_utils as tu
-from shared.log_utils import setup_process_log, setup_orchestration_log
+from shared.log_utils import setup_process_log, get_run_log_dir
 from shared.taxonomy import TaxonomyStore
 from datetime import date, datetime
 
@@ -18,10 +18,6 @@ RESULT_DATA_DIR = DOWNLOAD_ROOT / "result_data"
 KAGGLE_LOG_DIR = DOWNLOAD_ROOT / "logs"
 ORCHESTRATION_LOG_SRC = DOWNLOAD_ROOT / "job-market-run-extraction.log"
 
-LOG_BASE_DIR = Path(tu.__file__).resolve().parent.parent  # 2 levels above where tu is
-PROCESS_LOG_DIR = LOG_BASE_DIR / "logs" / "process"
-ORCHESTRATION_LOG_DIR = LOG_BASE_DIR / "logs" / "orchestration"
-
 DATA_ROOT = Path("f:/data_job_market_repo/data")
 
 
@@ -31,19 +27,6 @@ def bronze_dir(platform: str) -> Path:
 
 def silver_dir(platform: str) -> Path:
     return DATA_ROOT / "silver" / platform
-
-
-def get_max_date_dir(base_dir: Path) -> Path:
-    """Return the existing subdirectory of base_dir with the lexicographically
-    greatest name (YYYY-MM-DD strings sort correctly). If base_dir has no
-    subdirectories yet, create and return one named with today's date."""
-    base_dir.mkdir(parents=True, exist_ok=True)
-    date_dirs = [d for d in base_dir.iterdir() if d.is_dir()]
-    if not date_dirs:
-        target = base_dir / date.today().isoformat()
-        target.mkdir(parents=True, exist_ok=True)
-        return target
-    return max(date_dirs, key=lambda d: d.name)
 
 
 def resolve_taxonomy_for_df(df, skills_store, industries_store, log):
@@ -66,34 +49,32 @@ def resolve_taxonomy_for_df(df, skills_store, industries_store, log):
 
 
 def archive_kaggle_log(platform: str, log):
-    """Append the downloaded Kaggle log content for `platform` onto the
-    platform's log file inside the latest (max date) logs/process/ directory."""
+    """Append the downloaded Kaggle log content for `platform` to
+    kaggle/{platform}.log inside the current run's log folder."""
     src = KAGGLE_LOG_DIR / f"{platform}.log"
     if not src.exists():
         log.warning(f"No Kaggle log found for {platform} at {src}, skipping archive")
         return
-    destination_dir = get_max_date_dir(PROCESS_LOG_DIR)
-    dest = destination_dir / f"{platform}.log"
+    dest = get_run_log_dir("kaggle") / f"{platform}.log"
     with open(src, "r", encoding="utf-8", errors="replace") as f_src:
         content = f_src.read()
     with open(dest, "a", encoding="utf-8") as f_dest:
         f_dest.write(content)
     log.info(f"Appended kaggle log for {platform} to {dest}")
 
-    # content has been merged into the process log, remove the source so
+    # content has been merged into this run's logs, remove the source so
     # kaggle_results/logs is cleared out after this run
     src.unlink()
     log.info(f"Removed processed source log {src}")
 
 
 def archive_orchestration_log(log):
-    """Move kaggle_results/job-market-run-extraction.log into the latest
-    (max date) logs/orchestration/ directory."""
+    """Move kaggle_results/job-market-run-extraction.log into the kaggle/
+    folder of the current run's logs."""
     if not ORCHESTRATION_LOG_SRC.exists():
         log.warning(f"No orchestration log found at {ORCHESTRATION_LOG_SRC}, skipping")
         return
-    destination_dir = get_max_date_dir(ORCHESTRATION_LOG_DIR)
-    dest = destination_dir / ORCHESTRATION_LOG_SRC.name
+    dest = get_run_log_dir("kaggle") / ORCHESTRATION_LOG_SRC.name
     shutil.move(str(ORCHESTRATION_LOG_SRC), str(dest))
     log.info(f"Moved orchestration log to {dest}")
 
