@@ -304,6 +304,9 @@ async def scrape_job_details(tab, container) -> dict:
 
 
 async def main():
+    count = await init_dedup("linkedin")
+    log.info(f"Loaded {count} visited IDs")
+
     browser = await uc.start(
         headless=False,
         user_data_dir="f:/data_job_market_repo/user_profile/linkedin",
@@ -326,9 +329,6 @@ async def main():
     await tab.get("https://www.linkedin.com/jobs/")
     await human_sleep(1.0, 4.0)
     
-    count = await init_dedup("linkedin")
-    log.info(f"Loaded {count} visited IDs")
-
     for i, keyword in enumerate(KEYWORDS): # enumarate -> index + list value
         keyword_start_time = time.time()
 
