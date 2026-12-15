@@ -20,6 +20,7 @@ from dotenv import load_dotenv
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from shared.run_report import parse_run, run_dirs
+from shared.crawl_health import check as check_crawlers
 
 load_dotenv(ROOT / ".env")
 
@@ -46,15 +47,27 @@ def _table(headers: list[str], rows: list[list]) -> str:
     return f'<table style="border-collapse:collapse;font-size:14px"><tr>{head}</tr>{body}</table>'
 
 
-def build_email(run: dict, error: str = "") -> tuple[str, str]:
-    """(subject, html). `error` is the exception that stopped the flow, if any."""
+def crawler_alerts(run: dict) -> list[dict]:
+    """Warnings of shared/crawl_health.py. A broken check must not stop the email, so it becomes a warning too."""
+    try:
+        return check_crawlers(run)
+    except Exception as e:
+        return [{"platform": "crawl_health", "message": f"không kiểm tra được dữ liệu cào: {e}"}]
+
+
+def build_email(run: dict, error: str = "", alerts: list[dict] | None = None) -> tuple[str, str]:
+    """(subject, html). `error` is the exception that stopped the flow, if any.
+    `alerts`: warnings about broken crawlers, from crawler_alerts()."""
+    alerts = alerts or []
     result = "incomplete" if error else run["result"]
     icon, label = RESULTS[result]
     day, time = run["started"].split(" ")
     when = f"{day[8:]}/{day[5:7]} {time[:5]}"
     detail = f" ({run['problems']})" if run["problems"] else ""
     jobs = f" - {_number(run['jobs_saved'])} job" if run["crawl"] else ""  # a resumed run crawls nothing
-    subject = f"[Pipeline] {icon} {label}{detail}{jobs} - {when}"
+    broken = sorted({a["platform"] for a in alerts})
+    warning = f" ⚠️ crawler hỏng: {', '.join(broken)} -" if broken else ""
+    subject = f"[Pipeline]{warning} {icon} {label}{detail}{jobs} - {when}"
 
     parts = [
         f"<h2>{icon} {escape(label)}</h2>",
@@ -62,6 +75,12 @@ def build_email(run: dict, error: str = "") -> tuple[str, str]:
         + (f"Job cào được: <b>{_number(run['jobs_saved'])}</b><br>" if run["crawl"] else "")
         + f"Dòng mới vào database: <b>{_number(run['rows_loaded'])}</b></p>",
     ]
+    if alerts:
+        items = "".join(f"<li><b>{escape(a['platform'])}</b>: {escape(a['message'])}</li>" for a in alerts)
+        parts.append('<div style="background:#fff4e5;border-left:4px solid #f2a600;padding:8px 14px;margin:10px 0">'
+                     f"<h3 style=\"margin:4px 0\">⚠️ Crawler có thể đã hỏng</h3><ul>{items}</ul>"
+                     '<p style="color:#666;font-size:13px">Nếu trang web cố ý bỏ một trường không dùng tới, thêm trường đó vào '
+                     "FIELD_ALERT_IGNORE trong shared/config.py để thôi nhắc.</p></div>")
     if error:
         parts.append(f'<p style="color:#b00020"><b>Pipeline dừng vì:</b> {escape(error[:1000])}</p>')
     if run["crawl"]:
@@ -90,7 +109,7 @@ def send_email(run: dict, error: str = "") -> bool:
     address, password = os.getenv("EMAIL_ADDRESS"), os.getenv("EMAIL_APP_PASSWORD")
     if not address or not password:
         return False
-    subject, html = build_email(run, error)
+    subject, html = build_email(run, error, crawler_alerts(run))
     message = EmailMessage()
     message["Subject"] = " ".join(subject.split())
     message["From"] = address
@@ -107,7 +126,7 @@ if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     latest = next(run for d in reversed(run_dirs()) if (run := parse_run(d)))
     if "--preview" in sys.argv:
-        subject, html = build_email(latest)
+        subject, html = build_email(latest, alerts=crawler_alerts(latest))
         Path("report_preview.html").write_text(f'<meta charset="utf-8"><p>{escape(subject)}</p>{html}', encoding="utf-8")
         print(subject)
     else:
