@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from shared.log_utils import setup_process_log
 from shared.processor_utils import parse_date
 from shared.testing_utils import validate_stg, dump_rejected
-from shared.config import STG_COLS
+from shared.config import STG_COLS, PROCESS_RECENT_DAYS
 from shared.transform_utils import enum_resolver
 import numpy as np
 
@@ -62,8 +62,8 @@ def _get_date_dirs(input_dir: Path) -> list[Path]:
 def read_input(platform: str, recursive: bool = False) -> tuple[pd.DataFrame, dict[str, list[Path]]]:
     """Read parquet files from platform's date-partitioned silver dir.
 
-    recursive=False: only read the latest date folder, skipping files already
-    loaded into Postgres in a previous run (tracked per date in the state file).
+    recursive=False: only read the PROCESS_RECENT_DAYS newest date folders, skipping
+    files already loaded into Postgres in a previous run (tracked per date in the state file).
     recursive=True: read every date folder, ignoring the loaded-files state
     (full reload).
 
@@ -78,8 +78,8 @@ def read_input(platform: str, recursive: bool = False) -> tuple[pd.DataFrame, di
         return pd.DataFrame(), {}
 
     if not recursive:
-        # incremental mode: only look at the most recent date folder
-        date_dirs = [date_dirs[-1]]
+        # incremental mode: only look at the newest date folders
+        date_dirs = date_dirs[-PROCESS_RECENT_DAYS:]
         already_loaded = _load_loaded_files(input_dir)
     else:
         already_loaded = {}
@@ -431,12 +431,9 @@ def load_to_postgres(
     finally:
         engine.dispose()
 
-if __name__ == "__main__":
-    valid_df, files_used = run(recursive=False)
-    load_to_postgres(valid_df)  # raises on failure, so nothing below runs if this fails
-
-    # only reached if load_to_postgres succeeded -> safe to mark files as loaded
-    # files_used: {platform: {date_str: [Path, ...]}}
+def mark_loaded(files_used: dict) -> None:
+    """Record the silver files of this run as loaded. Call only after load_to_postgres succeeded.
+    files_used: {platform: {date_str: [Path, ...]}}"""
     for platform, files_by_date in files_used.items():
         platform_dir = Path(f"f:/data_job_market_repo/data/silver/{platform}")
         already_loaded = _load_loaded_files(platform_dir)
@@ -444,3 +441,11 @@ if __name__ == "__main__":
             existing = set(already_loaded.get(date_str, []))
             already_loaded[date_str] = sorted(existing | {f.name for f in files})
         _save_loaded_files(platform_dir, already_loaded)
+        log.info(f"[{platform}] Marked as loaded: {sum(len(f) for f in files_by_date.values())} files")
+
+
+if __name__ == "__main__":
+    # --all-days: read every date folder (files already loaded are read again; the database skips known jobs)
+    valid_df, files_used = run(recursive="--all-days" in sys.argv)
+    load_to_postgres(valid_df)  # raises on failure, so nothing below runs if this fails
+    mark_loaded(files_used)
