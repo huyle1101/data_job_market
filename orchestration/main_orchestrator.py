@@ -21,7 +21,7 @@ from kaggle_orchestrator import (
     pull_output_task,
 )
 from finalize import run as run_finalize
-from processors.uni_processor import run as run_uni_processor, load_to_postgres
+from processors.uni_processor import run as run_uni_processor, load_to_postgres, mark_loaded
 from jarvis.migration.chunking_and_insert import main as chunking_and_insert
 from jarvis.migration.backfill_embedding import main as backfill_embeddings
 
@@ -237,6 +237,7 @@ def run_staging_task() -> dict:
     try:
         valid_df, files_used = run_uni_processor(recursive=False)
         load_to_postgres(valid_df)
+        mark_loaded(files_used)  # only after the load succeeded, so a failed day is read again next run
         return {"stage": "staging", "status": "success", "rows_loaded": len(valid_df)}
     except Exception as e:
         log.error(f"Staging task failed. Error: {e}")
