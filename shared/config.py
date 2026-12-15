@@ -8,6 +8,10 @@ SHUTDOWN_IDLE_SECONDS = 15 * 60
 # A message then announces the shutdown for this long. Using the mouse or keyboard cancels it.
 SHUTDOWN_WAIT_SECONDS = 5 * 60
 
+# How many of the newest date folders the processors and the staging load look at.
+# Files already handled are skipped, so a day whose run failed is caught up by the next run.
+PROCESS_RECENT_DAYS = 2
+
 # Fields that shared/crawl_health.py should no longer warn about, because the website removed them.
 FIELD_ALERT_IGNORE = {
     "careerviet": ["applicantLocationRequirements"],  # gone from job-posting-schema since 2026-12-11, not used
