@@ -7,6 +7,7 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from shared.processor_utils import remove_html_tags, parse_date, city_mapping_array
 from shared.log_utils import setup_process_log
+from shared.config import PROCESS_RECENT_DAYS
 from shared import transform_utils as tu
 from datetime import datetime
 
@@ -48,10 +49,11 @@ def setup_dirs(recursive=False):
         input_dir = [input_base_dir / f"date={d}" for d in target_date]
         export_base = [kaggle_to_process_dir / f"{PLATFORM}_{d}" for d in target_date]
     else:
-        target_date = max(d.name.split("=")[1] for d in input_base_dir.glob("date=*"))
-        log.info(f"Date found: {target_date}")
-        input_dir = input_base_dir / f"date={target_date}"
-        export_base = kaggle_to_process_dir / f"{PLATFORM}_{target_date}"
+        # the newest date folders only: a day whose run failed is caught up by the next run
+        target_date = sorted(d.name.split("=")[1] for d in input_base_dir.glob("date=*"))[-PROCESS_RECENT_DAYS:]
+        log.info(f"Date found: {' '.join(target_date)}")
+        input_dir = [input_base_dir / f"date={d}" for d in target_date]
+        export_base = [kaggle_to_process_dir / f"{PLATFORM}_{d}" for d in target_date]
 
 
 def _pick_city(address: dict):
@@ -176,16 +178,14 @@ def _process_one_date(log, date_str, date_input_dir, date_export_base):
 
 
 def run(recursive=False):
+    """recursive=False: the PROCESS_RECENT_DAYS newest date folders. recursive=True: every date folder.
+    Either way, files already listed in a folder's _processed_files.json are skipped."""
     setup_dirs(recursive=recursive)
-
-    if recursive:
-        results = {}
-        for date_str, date_input_dir, date_export_base in zip(target_date, input_dir, export_base):
-            results[date_str] = _process_one_date(log, date_str, date_input_dir, date_export_base)
-        return results
-    else:
-        return _process_one_date(log, target_date, input_dir, export_base)
+    results = {}
+    for date_str, date_input_dir, date_export_base in zip(target_date, input_dir, export_base):
+        results[date_str] = _process_one_date(log, date_str, date_input_dir, date_export_base)
+    return results
 
 
 if __name__ == "__main__":
-    run()
+    run(recursive="--all-days" in sys.argv)
