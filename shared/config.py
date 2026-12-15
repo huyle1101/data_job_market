@@ -8,6 +8,11 @@ SHUTDOWN_IDLE_SECONDS = 15 * 60
 # A message then announces the shutdown for this long. Using the mouse or keyboard cancels it.
 SHUTDOWN_WAIT_SECONDS = 5 * 60
 
+# Fields that shared/crawl_health.py should no longer warn about, because the website removed them.
+FIELD_ALERT_IGNORE = {
+    "careerviet": ["applicantLocationRequirements"],  # gone from job-posting-schema since 2026-12-11, not used
+}
+
 SEARCH_KEYWORDS = [
     # 1. DATA CORE
     # Data Analyst
