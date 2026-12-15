@@ -52,7 +52,11 @@ init.sql
 shared/migrate_*.py
 jarvis/migration/fix_*.py
 jarvis/migration/*.sql
+orchestration/backfill_*.py
 
 
 # Added by ggshield
 .cache_ggshield
+
+# personal notes
+document.md
