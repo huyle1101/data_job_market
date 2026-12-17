@@ -1,5 +1,4 @@
 import os
-import shutil
 import sys
 from datetime import date
 from pathlib import Path
@@ -7,16 +6,14 @@ import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from shared import transform_utils as tu
-from shared.log_utils import setup_process_log, get_run_log_dir
+from shared.log_utils import setup_process_log
 from shared.taxonomy import TaxonomyStore
 from datetime import date, datetime
 
 
 
-DOWNLOAD_ROOT = Path("f:/data_job_market_repo/kaggle_results")
-RESULT_DATA_DIR = DOWNLOAD_ROOT / "result_data"
-KAGGLE_LOG_DIR = DOWNLOAD_ROOT / "logs"
-ORCHESTRATION_LOG_SRC = DOWNLOAD_ROOT / "job-market-run-extraction.log"
+# written by extraction/run_extraction.py, which also writes its logs straight into the run's log folder
+RESULT_DATA_DIR = Path("f:/data_job_market_repo/extraction_results/result_data")
 
 DATA_ROOT = Path("f:/data_job_market_repo/data")
 
@@ -48,42 +45,11 @@ def resolve_taxonomy_for_df(df, skills_store, industries_store, log):
     return df
 
 
-def archive_kaggle_log(platform: str, log):
-    """Append the downloaded Kaggle log content for `platform` to
-    kaggle/{platform}.log inside the current run's log folder."""
-    src = KAGGLE_LOG_DIR / f"{platform}.log"
-    if not src.exists():
-        log.warning(f"No Kaggle log found for {platform} at {src}, skipping archive")
-        return
-    dest = get_run_log_dir("kaggle") / f"{platform}.log"
-    with open(src, "r", encoding="utf-8", errors="replace") as f_src:
-        content = f_src.read()
-    with open(dest, "a", encoding="utf-8") as f_dest:
-        f_dest.write(content)
-    log.info(f"Appended kaggle log for {platform} to {dest}")
-
-    # content has been merged into this run's logs, remove the source so
-    # kaggle_results/logs is cleared out after this run
-    src.unlink()
-    log.info(f"Removed processed source log {src}")
-
-
-def archive_orchestration_log(log):
-    """Move kaggle_results/job-market-run-extraction.log into the kaggle/
-    folder of the current run's logs."""
-    if not ORCHESTRATION_LOG_SRC.exists():
-        log.warning(f"No orchestration log found at {ORCHESTRATION_LOG_SRC}, skipping")
-        return
-    dest = get_run_log_dir("kaggle") / ORCHESTRATION_LOG_SRC.name
-    shutil.move(str(ORCHESTRATION_LOG_SRC), str(dest))
-    log.info(f"Moved orchestration log to {dest}")
-
-
 def finalize_one(result_path: Path, skills_store, industries_store):
     """Finalize one platform's extraction result: normalize schema, resolve
     taxonomy, drop unprocessed rows, and write the cleaned df to
-    silver_dir/{platform}/{date}/data_{date}_{hhmmss}.parquet. Also archives
-    the corresponding Kaggle log, then removes the source result file."""
+    silver_dir/{platform}/{date}/data_{date}_{hhmmss}.parquet, then remove the
+    source result file."""
     # filenames are {platform}_{date}.parquet or {platform}_{date}_{hhmmss}.parquet
     # platform names have no underscores
 
@@ -113,7 +79,6 @@ def finalize_one(result_path: Path, skills_store, industries_store):
 
     df_new.to_parquet(str(output_path))
 
-    archive_kaggle_log(platform, log)
     log.info(f"Saved {len(df_new)} rows to {output_path}.")
 
     # source parquet has now been transformed into the silver output, so
@@ -130,9 +95,6 @@ def run():
     result_files = sorted(RESULT_DATA_DIR.glob("*.parquet"))
     for result_path in result_files:
         finalize_one(result_path, skills_store, industries_store)
-
-    orchestration_log = setup_process_log("orchestration")
-    archive_orchestration_log(orchestration_log)
 
     # check if taxnomy stores have changes and save them
     if skills_store.dirty:
