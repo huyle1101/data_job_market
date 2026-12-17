@@ -14,12 +14,7 @@ from shared.backup_utils import run_backup_step
 from prefect import flow, task
 from prefect.task_runners import ThreadPoolTaskRunner # decides how tasks should run (consequently, in parrallel, etc.)
 
-from kaggle_orchestrator import (
-    upload_dataset_task,
-    push_kernel_task,
-    poll_status_task,
-    pull_output_task,
-)
+from extraction_orchestrator import run_extraction_task
 from finalize import run as run_finalize
 from processors.uni_processor import run as run_uni_processor, load_to_postgres, mark_loaded
 from jarvis.migration.chunking_and_insert import main as chunking_and_insert
@@ -219,7 +214,7 @@ def run_process_scripts(process_script_name: str) -> dict:
     retries=0,
 )
 def run_finalize_task() -> dict:
-    log.info("Starting finalize (silver write + log archiving)")
+    log.info("Starting finalize (silver write)")
     try:
         num_files = run_finalize()
         log.info(f"Finalize finished. Processed {num_files} result files")
@@ -608,56 +603,27 @@ def main_orchestrator() -> list[dict]:
     for result in process_results:
         log.info(f"Process' explicit result: {result}")
 
-    # kaggle orchestration starts
-    log.info("Starting Kaggle pipeline (upload dataset -> push kernel -> poll status -> pull output)")
-
-    kaggle_results = []
+    # extraction on this machine (extraction/run_extraction.py)
+    log.info("Starting extraction (local LLM on extraction_to_process -> extraction_results)")
 
     try:
-        dataset_slug = upload_dataset_task.submit().result()
-        kernel_slug = push_kernel_task.submit(dataset_slug).result()
-        poll_status_task.submit(kernel_slug).result()
-        output_dir = pull_output_task.submit(kernel_slug).result()
-
-        log.info(f"Kaggle pipeline finished. Output directory: {output_dir}")
-
-        kaggle_results.append(
-            {
-                "stage": "kaggle_pipeline",
-                "status": "success",
-                "dataset": dataset_slug,
-                "kernel": kernel_slug,
-                "output_dir": str(output_dir),
-            }
-        )
-
+        extraction_result = run_extraction_task.submit().result()
+        log.info(f"Extraction finished. Input files: {extraction_result.get('input_files')}")
     except Exception as e:
-        log.error(f"Kaggle pipeline failed. Error: {e}")
+        log.error(f"Extraction failed. Error: {e}")
+        extraction_result = {"stage": "extraction", "status": "failed", "error": str(e)}
 
-        kaggle_results.append(
-            {
-                "stage": "kaggle_pipeline",
-                "status": "failed",
-                "error": str(e),
-            }
-        )
+    log.info(f"Extraction's explicit result: {extraction_result}")
 
-    for result in kaggle_results:
-        log.info(f"Kaggle pipeline's explicit result: {result}")
-
-
-
-    # finalize + uni_processor + staging load — only runs if all Kaggle tasks succeed
-    kaggle_success = all(r["status"] == "success" for r in kaggle_results)
-
-    if kaggle_success:
+    # finalize + uni_processor + staging load — only runs if the extraction succeeds
+    if extraction_result["status"] == "success":
         finalize_result = run_finalize_task.submit().result()
         staging_result = run_staging_task.submit().result()
     else:
-        log.warning("Skipping finalize: Kaggle pipeline did not succeed")
-        log.warning("Skipping staging load: Kaggle pipeline did not succeed")
-        finalize_result = {"stage": "finalize", "status": "skipped", "reason": "kaggle_pipeline not successful"}
-        staging_result = {"stage": "staging", "status": "skipped", "reason": "kaggle_pipeline not successful"}
+        log.warning("Skipping finalize: extraction did not succeed")
+        log.warning("Skipping staging load: extraction did not succeed")
+        finalize_result = {"stage": "finalize", "status": "skipped", "reason": "extraction not successful"}
+        staging_result = {"stage": "staging", "status": "skipped", "reason": "extraction not successful"}
         
     log.info(f"Finalize's explicit result: {finalize_result}")
     log.info(f"Staging's explicit result: {staging_result}")
