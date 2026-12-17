@@ -31,16 +31,20 @@ def _load_loaded_files(platform_dir: Path) -> dict:
     state_path = platform_dir / STATE_FILENAME
     if not state_path.exists():
         return {}
-    return json.loads(state_path.read_text(encoding="utf-8")).get("loaded_files", {})
+    text = state_path.read_text(encoding="utf-8").strip()
+    # an interrupted write used to leave an empty file (2026-10-26): nothing recorded yet
+    return json.loads(text).get("loaded_files", {}) if text else {}
 
 
 def _save_loaded_files(platform_dir: Path, loaded: dict):
     """Persist the {date_str: [loaded filenames]} map for this platform."""
     state_path = platform_dir / STATE_FILENAME
-    state_path.write_text(
+    tmp_path = state_path.with_name(state_path.name + ".tmp")
+    tmp_path.write_text(
         json.dumps({"loaded_files": loaded}, indent=2, ensure_ascii=False, sort_keys=True),
         encoding="utf-8",
     )
+    os.replace(tmp_path, state_path)  # all or nothing: never a half-written file
 
 
 def _get_date_dirs(input_dir: Path) -> list[Path]:
