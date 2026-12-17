@@ -26,14 +26,18 @@ def _load_processed_files(date_input_dir: Path) -> set:
     state_path = date_input_dir / STATE_FILENAME
     if not state_path.exists():
         return set()
-    return set(json.loads(state_path.read_text(encoding="utf-8")).get("processed_files", []))
+    text = state_path.read_text(encoding="utf-8").strip()
+    # an interrupted write used to leave an empty file (2026-10-26): nothing recorded yet
+    return set(json.loads(text).get("processed_files", [])) if text else set()
 
 def _save_processed_files(date_input_dir: Path, processed: set):
     state_path = date_input_dir / STATE_FILENAME
-    state_path.write_text(
+    tmp_path = state_path.with_name(state_path.name + ".tmp")
+    tmp_path.write_text(
         json.dumps({"processed_files": sorted(processed)}, indent=2, ensure_ascii=False),
         encoding="utf-8",
     )
+    os.replace(tmp_path, state_path)  # all or nothing: never a half-written file
 
 
 def setup_dirs(recursive=False):
