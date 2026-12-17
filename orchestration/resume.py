@@ -8,11 +8,19 @@ from main_orchestrator import (
     run_chunking_and_insert_task,
     run_backfill_embeddings_task,
 )
-from kaggle_orchestrator import pull_output_task, poll_status_task
+from extraction_orchestrator import run_extraction_task
 
-KERNEL_SLUG = "quanghuylt/job-market-run-extraction"
+
 def resume():
-    pull_output_task.fn(KERNEL_SLUG)
+    # 1. extraction: files still in extraction_to_process/ (none left: returns at once)
+    try:
+        extraction_result = run_extraction_task.fn()
+    except Exception as e:
+        extraction_result = {"stage": "extraction", "status": "failed", "error": str(e)}
+    log.info(f"Extraction: {extraction_result}")
+    if extraction_result["status"] != "success":
+        log.error("Extraction failed, stopping")
+        return
 
     # 2. finalize + staging
     finalize_result = run_finalize_task.fn()
