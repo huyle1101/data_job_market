@@ -30,9 +30,14 @@ shared/relevance_prompt.md
 db.sqlite3
 null_report.txt
 test_folder/
-kaggle_to_process/
-kaggle_results/
-kaggle_staging/
+extraction_to_process/
+extraction_results/
+# Kaggle extraction, replaced by extraction/run_extraction.py in 12/2026
+kaggle_old/
+kaggle_to_process_old/
+kaggle_results_old/
+kaggle_staging_old/
+orchestration/kaggle_orchestrator_old.py
 token_count.py
 test_*.py
 dbeaver_queries/
