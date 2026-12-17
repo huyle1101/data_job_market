@@ -14,7 +14,7 @@ from datetime import datetime
 PLATFORM = "linkedin"
 log = setup_process_log(PLATFORM)
 input_base_dir = Path(f"f:/data_job_market_repo/data/bronze/{PLATFORM}")
-kaggle_to_process_dir = Path("f:/data_job_market_repo/kaggle_to_process")
+extraction_to_process_dir = Path("f:/data_job_market_repo/extraction_to_process")
 UNTOUCH_COLS = [
     'platform',
     'posted_date_key',
@@ -47,19 +47,19 @@ def _save_processed_files(date_input_dir: Path, processed: set):
 
 def setup_dirs(recursive=False):
     global target_date, input_dir, export_base
-    kaggle_to_process_dir.mkdir(parents=True, exist_ok=True)
+    extraction_to_process_dir.mkdir(parents=True, exist_ok=True)
 
     if recursive:
         target_date = sorted(d.name.split("=")[1] for d in input_base_dir.glob("date=*"))
         log.info(f"Date found: {' '.join(target_date)}")
         input_dir = [input_base_dir / f"date={d}" for d in target_date]
-        export_base = [kaggle_to_process_dir / f"{PLATFORM}_{d}" for d in target_date]
+        export_base = [extraction_to_process_dir / f"{PLATFORM}_{d}" for d in target_date]
     else:
         # the newest date folders only: a day whose run failed is caught up by the next run
         target_date = sorted(d.name.split("=")[1] for d in input_base_dir.glob("date=*"))[-PROCESS_RECENT_DAYS:]
         log.info(f"Date found: {' '.join(target_date)}")
         input_dir = [input_base_dir / f"date={d}" for d in target_date]
-        export_base = [kaggle_to_process_dir / f"{PLATFORM}_{d}" for d in target_date]
+        export_base = [extraction_to_process_dir / f"{PLATFORM}_{d}" for d in target_date]
 
 
 def _process_one_date(log, date_str, date_input_dir, date_export_base):
