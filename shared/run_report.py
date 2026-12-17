@@ -26,7 +26,8 @@ LOADED = re.compile(r"Loaded (\d+)/(\d+) rows into")
 
 # steps whose result has no elapsed_seconds: (first line, last line)
 STEP_TIMES = {
-    "kaggle_pipeline": ("Starting Kaggle pipeline", "Kaggle pipeline f"),
+    # runs before 12/2026 ran the extraction on Kaggle, as the step "kaggle_pipeline"
+    "extraction": (("Starting extraction", "Starting Kaggle pipeline"), ("Extraction f", "Kaggle pipeline f")),
     "finalize": ("Starting finalize", "Finalize f"),
     "staging": ("Starting staging", "Staging"),
     "backup": ("Starting backup step", "Backup"),
@@ -34,7 +35,7 @@ STEP_TIMES = {
     "backfill_embeddings": ("Starting backfill embeddings", "Backfill embeddings f"),
     "minio_sync": ("Starting MinIO sync", "MinIO sync's explicit result"),
 }
-STEP_NAMES = {"main schema backup": "backup", "dbt build": "dbt_build"}
+STEP_NAMES = {"main schema backup": "backup", "dbt build": "dbt_build", "kaggle_pipeline": "extraction"}
 # one of these means the run got through its last real stage
 END_MARKS = ("Vector pipeline finished", "Shutdown's explicit result", "Embeddings:", "Backup's explicit result",
              "dbt build's explicit result")
@@ -129,7 +130,7 @@ def parse_run(run_dir: Path) -> dict | None:
     loaded = [LOADED.search(l[2]) for l in files.get(("process", "uni_processor"), [])]
     loaded = [m for m in loaded if m]
 
-    # Kaggle writes its logs in UTC, so they cannot be compared with the local ones
+    # the old Kaggle logs (runs before 12/2026) are in UTC, so they cannot be compared with the local ones
     local = [lines for (group, _), lines in files.items() if group != "kaggle" and lines]
     started = datetime.strptime(f"{run_dir.parent.name} {run_dir.name}", "%Y-%m-%d %H-%M-%S")
     ended = max((lines[-1][0] for lines in local), default=started)
