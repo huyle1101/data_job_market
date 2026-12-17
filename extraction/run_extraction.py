@@ -2,18 +2,25 @@
 
 Reads every {platform}_{date}_{hhmmss}.parquet (+ .json metadata) the processors
 wrote to extraction_to_process/, checks relevance, extracts the job fields with a
-local GGUF model through llama-cpp-python, and writes the result with the same
-name to extraction_results/result_data/. orchestration/finalize.py takes it from there.
+local GGUF model, and writes the result with the same name to
+extraction_results/result_data/. orchestration/finalize.py takes it from there.
+
+The model runs in llama-server, the official Windows CUDA build of llama.cpp
+(LLAMA_SERVER_DIR). This script starts it on 127.0.0.1 only, sends the prompts
+to it, and stops it at the end, which frees the VRAM. The server answers
+N_PARALLEL prompts at the same time.
+(The prebuilt llama-cpp-python CUDA wheel needs AVX-512, which the Ryzen 5 5500
+does not have; llama-server picks the right CPU build at start-up.)
 
 An input file is removed once its result is written, so a file that failed is
 tried again by the next run.
 
-Logs go to logs/<run>/extraction/{platform}.log and extraction.log.
+Logs go to logs/<run>/extraction/{platform}.log and extraction.log; the server's
+own output goes to llama-server.txt in the same folder.
 
-Setup (once, in the project venv; prebuilt CUDA wheel, no compiler or CUDA Toolkit needed):
-    pip install llama-cpp-python --only-binary llama-cpp-python --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cu124
-    pip install json_repair "nvidia-cuda-runtime-cu12==12.4.*" "nvidia-cublas-cu12==12.4.*"
-Then set MODEL_PATH below to a .gguf file.
+Setup: unzip llama-<build>-bin-win-cuda-12.4-x64.zip and
+cudart-llama-bin-win-cuda-12.4-x64.zip from https://github.com/ggml-org/llama.cpp/releases
+into LLAMA_SERVER_DIR, and put a .gguf file at MODEL_PATH.
 
 Run on its own:  python extraction/run_extraction.py
 """
@@ -22,16 +29,18 @@ from __future__ import annotations
 import json
 import logging
 import math
-import os
 import re
+import socket
+import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Optional
 
 import numpy as np
 import pandas as pd
-from jinja2.sandbox import ImmutableSandboxedEnvironment
+import requests
 from json_repair import repair_json
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -45,109 +54,119 @@ DATA_DIR = REPO_ROOT / "extraction_to_process"
 TAXONOMY_DIR = REPO_ROOT / "shared"
 RESULT_DIR = REPO_ROOT / "extraction_results" / "result_data"
 
-# model: a .gguf file, e.g. a Qwen3-8B Q4_K_M (~5 GB) fits the RTX 3060 12 GB
-MODEL_PATH = ""
+# Qwen/Qwen3-8B-GGUF on Hugging Face (~5 GB)
+MODEL_PATH = r"F:\models\qwen3-8b-gguf\Qwen3-8B-Q4_K_M.gguf"
+# llama.cpp release b13414, Windows CUDA 12.4
+LLAMA_SERVER_DIR = r"F:\models\llama.cpp"
 
 MAX_RETRIES = 3
 
-MAX_MODEL_LEN = 32768  # context window: input_token + output_token <= MAX_MODEL_LEN
+MAX_MODEL_LEN = 32768  # per prompt: input_token + output_token <= MAX_MODEL_LEN
 MAX_OUTPUT_TOKENS = 8192
-N_GPU_LAYERS = -1  # -1 = the whole model on the GPU
-N_BATCH = 512  # prompt tokens read per step
-# the KV cache in 8 bit takes half the VRAM of 16 bit: ~2.4 GB instead of ~4.8 GB at 32k for an 8B model
-KV_CACHE_Q8 = True
+N_PARALLEL = 4  # prompts the server answers at the same time
+# KV cache shared by all slots; 8 bit takes half the VRAM of 16 bit (~3.9 GB here for an 8B model)
+KV_CACHE_TOKENS = 49152
+KV_CACHE_TYPE = "q8_0"
+
+SERVER_START_TIMEOUT_SECONDS = 5 * 60
+REQUEST_TIMEOUT_SECONDS = 60 * 60
 
 BATCH_SIZE = 1  # number of data rows injected into one prompt
 
 
-def add_cuda_dlls_to_path() -> None:
-    """The llama-cpp-python CUDA wheel does not ship the CUDA runtime, and this
-    machine has no CUDA Toolkit: the DLLs come from the pip packages
-    nvidia-cuda-runtime-cu12 and nvidia-cublas-cu12. llama_cpp loads its DLLs
-    through PATH, so their folders are put in front of it."""
-    nvidia_dir = Path(sys.prefix) / "Lib" / "site-packages" / "nvidia"
-    dll_dirs = [str(d) for d in nvidia_dir.glob("*/bin") if d.is_dir()]
-    if dll_dirs:
-        os.environ["PATH"] = os.pathsep.join(dll_dirs + [os.environ.get("PATH", "")])
+# llama-server wrapper
+
+def _free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
 
 
-# llama.cpp model wrapper
-
-class LocalLlamaPool:
-    """One GGUF model on the GPU. llama-cpp-python runs one prompt at a time, so
-    generate_batch() goes through the prompts in order. Consecutive prompts that
-    start with the same text reuse its cached tokens."""
+class LocalLlamaServerPool:
+    """One GGUF model in a local llama-server. generate_batch() sends up to
+    N_PARALLEL prompts at once; the server batches them on the GPU."""
 
     def __init__(self, model_path: str, log: logging.Logger, name: str = "local"):
-        add_cuda_dlls_to_path()
-        from llama_cpp import Llama
-        import llama_cpp
-
         self.name = name
         self.log = log
         self.max_model_len = MAX_MODEL_LEN
         self.max_output_tokens = MAX_OUTPUT_TOKENS
+        self.session = requests.Session()
 
-        kv_kwargs = {}
-        if KV_CACHE_Q8:
-            kv_kwargs = {"type_k": llama_cpp.GGML_TYPE_Q8_0, "type_v": llama_cpp.GGML_TYPE_Q8_0}
-
+        port = _free_port()
+        self.url = f"http://127.0.0.1:{port}"
+        command = [
+            str(Path(LLAMA_SERVER_DIR) / "llama-server.exe"),
+            "--model", model_path,
+            "--host", "127.0.0.1",  # only this machine can reach it
+            "--port", str(port),
+            "--n-gpu-layers", "999",  # the whole model on the GPU
+            "--ctx-size", str(KV_CACHE_TOKENS),
+            "--kv-unified",
+            "--kv-unified-per-slot", str(MAX_MODEL_LEN),
+            "--parallel", str(N_PARALLEL),
+            "--flash-attn", "on",  # needed for a quantized KV cache
+            "--cache-type-k", KV_CACHE_TYPE,
+            "--cache-type-v", KV_CACHE_TYPE,
+            "--jinja",
+            "--reasoning-format", "none",  # keep <think>...</think> in the text, the parsers strip it
+            "--no-webui",
+            "--offline",
+        ]
         self.log.info(
-            f"Loading local model '{model_path}' with llama.cpp "
-            f"(n_ctx={MAX_MODEL_LEN}, n_gpu_layers={N_GPU_LAYERS}, kv_cache_q8={KV_CACHE_Q8})"
+            f"Starting llama-server with '{model_path}' "
+            f"(parallel={N_PARALLEL}, kv_cache={KV_CACHE_TOKENS} tokens {KV_CACHE_TYPE}, max_model_len={MAX_MODEL_LEN})"
+        )
+        self.server_log = open(get_run_log_dir("extraction") / "llama-server.txt", "a", encoding="utf-8")
+        self.process = subprocess.Popen(
+            command,
+            stdin=subprocess.DEVNULL,
+            stdout=self.server_log,
+            stderr=subprocess.STDOUT,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
         try:
-            self.llm = Llama(
-                model_path=model_path,
-                n_ctx=MAX_MODEL_LEN,
-                n_gpu_layers=N_GPU_LAYERS,
-                n_batch=N_BATCH,
-                flash_attn=True,  # needed for a quantized KV cache
-                verbose=False,
-                **kv_kwargs,
-            )
+            self._wait_until_ready()
         except Exception:
-            self.log.error("llama.cpp init failed", exc_info=True)
+            self.close()
             raise
+        self.log.info(f"Model '{model_path}' loaded and ready at {self.url}")
 
-        self._chat_template = self._load_chat_template()
-        self.log.info(f"Model '{model_path}' loaded and ready")
+    def _wait_until_ready(self) -> None:
+        deadline = time.time() + SERVER_START_TIMEOUT_SECONDS
+        while time.time() < deadline:
+            if self.process.poll() is not None:
+                raise RuntimeError(
+                    f"llama-server exited with code {self.process.returncode}, see llama-server.txt in the log folder"
+                )
+            try:
+                if self.session.get(f"{self.url}/health", timeout=5).status_code == 200:
+                    return
+            except requests.ConnectionError:
+                pass
+            time.sleep(2)
+        raise TimeoutError(f"llama-server was not ready within {SERVER_START_TIMEOUT_SECONDS}s")
 
-    def _load_chat_template(self):
-        """The chat template stored in the GGUF file. Rendered here instead of
-        through llama-cpp-python's chat formatter, which cannot pass enable_thinking."""
-        source = self.llm.metadata.get("tokenizer.chat_template")
-        if not source:
-            raise ValueError("The GGUF file has no tokenizer.chat_template")
-
-        def raise_exception(message):
-            raise ValueError(message)
-
-        env = ImmutableSandboxedEnvironment(trim_blocks=True, lstrip_blocks=True)
-        env.globals["raise_exception"] = raise_exception
-        return env.from_string(source)
-
-    def _token_text(self, token_id: int) -> str:
-        if token_id < 0:
-            return ""
-        return self.llm.detokenize([token_id], special=True).decode("utf-8", errors="ignore")
-
-    def format_prompt(self, prompt: str, enable_thinking: bool = False) -> str:
-        return self._chat_template.render(
-            messages=[{"role": "user", "content": prompt}],
-            add_generation_prompt=True,
-            enable_thinking=enable_thinking,
-            bos_token=self._token_text(self.llm.token_bos()),
-            eos_token=self._token_text(self.llm.token_eos()),
-        )
-
-    def _tokenize(self, text: str) -> list[int]:
-        return self.llm.tokenize(text.encode("utf-8"), add_bos=False, special=True)
+    def _post(self, path: str, payload: dict, timeout: float = 60) -> dict:
+        response = self.session.post(f"{self.url}{path}", json=payload, timeout=timeout)
+        if response.status_code != 200:
+            raise RuntimeError(f"{path} returned {response.status_code}: {response.text[:500]}")
+        return response.json()
 
     def count_tokens(self, text: str) -> int:
         if not text:
             return 0
-        return len(self._tokenize(text))
+        return len(self._post("/tokenize", {"content": text, "add_special": False, "parse_special": True})["tokens"])
+
+    def format_prompt(self, prompt: str, enable_thinking: bool = False) -> str:
+        """The prompt wrapped in the model's chat template (taken from the GGUF file)."""
+        return self._post(
+            "/apply-template",
+            {
+                "messages": [{"role": "user", "content": prompt}],
+                "chat_template_kwargs": {"enable_thinking": enable_thinking},
+            },
+        )["prompt"]
 
     def count_chat_input_tokens(self, prompt: str, enable_thinking: bool = False) -> int:
         """Count the prompt's tokens after the chat template is applied."""
@@ -163,25 +182,28 @@ class LocalLlamaPool:
         enable_thinking: bool = False,
     ) -> str:
         """Send one prompt to the model. With json_schema the output is forced to
-        follow it (guided decoding through a llama.cpp grammar)."""
-        from llama_cpp import LlamaGrammar
+        follow it (guided decoding through a llama.cpp grammar).
 
-        formatted = self.format_prompt(prompt, enable_thinking)
-        prompt_tokens = self.count_tokens(formatted)
-        grammar = LlamaGrammar.from_json_schema(json.dumps(json_schema), verbose=False) if json_schema else None
+        The chat template is applied first and the text goes to the raw /completion
+        endpoint, like llm.generate() on Kaggle: through /v1/chat/completions the
+        grammar would also apply to the <think></think> the template adds, and the
+        server rejects the request."""
+        payload = {
+            "prompt": self.format_prompt(prompt, enable_thinking),
+            "n_predict": self.max_output_tokens,
+            "temperature": temperature,
+            "top_p": 0.8,  # only the top 80% of probability mass is considered for the next token
+            "top_k": 20,  # only the 20 most likely tokens are considered
+            "min_p": 0.0,
+            "repeat_penalty": 1.1,  # guards against small-model token-repeat loops
+            "frequency_penalty": 0.3,  # penalizes tokens that already appeared in the output
+            "cache_prompt": True,  # reuse the cached tokens of a prompt that starts the same way
+        }
+        if json_schema is not None:
+            payload["json_schema"] = json_schema
 
-        output = self.llm.create_completion(
-            prompt=formatted,
-            max_tokens=max(1, min(self.max_output_tokens, self.max_model_len - prompt_tokens)),
-            temperature=temperature,
-            top_p=0.8,  # only the top 80% of probability mass is considered for the next token
-            top_k=20,  # only the 20 most likely tokens are considered
-            min_p=0.0,
-            repeat_penalty=1.1,  # guards against small-model token-repeat loops
-            frequency_penalty=0.3,  # penalizes tokens that already appeared in the output
-            grammar=grammar,
-        )
-        text = output["choices"][0]["text"].strip()
+        output = self._post("/completion", payload, timeout=REQUEST_TIMEOUT_SECONDS)
+        text = (output.get("content") or "").strip()
         if not text:
             raise ValueError("Empty generation")
         return text
@@ -193,31 +215,40 @@ class LocalLlamaPool:
         json_schemas: Optional[list[Optional[dict]]] = None,
         enable_thinking: bool = False,
     ) -> list[str]:
-        """Answer every prompt in order. A prompt that fails returns "", the
-        callers retry those."""
+        """Answer every prompt, N_PARALLEL at a time, in the order given. A prompt
+        that fails returns "", the callers retry those."""
         if json_schemas is not None and len(json_schemas) != len(prompts):
             raise ValueError("json_schemas list must be of same length with prompt list")
 
-        results = []
-        for i, prompt in enumerate(prompts):
+        def one(i: int) -> str:
             schema = json_schemas[i] if json_schemas is not None else None
             try:
-                results.append(self.generate(prompt, temperature, schema, enable_thinking))
+                return self.generate(prompts[i], temperature, schema, enable_thinking)
             except Exception as exc:
                 self.log.warning(f"{self.name}: prompt {i + 1}/{len(prompts)} failed: {exc}")
-                results.append("")
-        return results
+                return ""
+
+        with ThreadPoolExecutor(max_workers=N_PARALLEL) as executor:
+            return list(executor.map(one, range(len(prompts))))
 
     def close(self) -> None:
-        self.llm.close()
+        if self.process.poll() is None:
+            self.process.terminate()
+            try:
+                self.process.wait(timeout=30)
+            except subprocess.TimeoutExpired:
+                self.process.kill()
+        self.server_log.close()
 
 
-def load_model(log: logging.Logger) -> LocalLlamaPool:
+def load_model(log: logging.Logger) -> LocalLlamaServerPool:
     if not MODEL_PATH:
         raise ValueError("MODEL_PATH is empty: set it to a .gguf file in extraction/run_extraction.py")
     if not Path(MODEL_PATH).is_file():
         raise FileNotFoundError(f"MODEL_PATH does not exist: {MODEL_PATH}")
-    return LocalLlamaPool(MODEL_PATH, log)
+    if not (Path(LLAMA_SERVER_DIR) / "llama-server.exe").is_file():
+        raise FileNotFoundError(f"llama-server.exe not found in LLAMA_SERVER_DIR: {LLAMA_SERVER_DIR}")
+    return LocalLlamaServerPool(MODEL_PATH, log)
 
 
 # helpers
