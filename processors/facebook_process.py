@@ -9,6 +9,7 @@ from shared.log_utils import setup_process_log
 from shared.config import PROCESS_RECENT_DAYS
 from shared import transform_utils as tu
 import hashlib
+import re
 from datetime import datetime
 
 PLATFORM = "facebook"
@@ -61,6 +62,51 @@ def setup_dirs(recursive=False):
         export_base = [extraction_to_process_dir / f"{PLATFORM}_{d}" for d in target_date]
 
 
+RELATIVE_TIME = re.compile(r"^\s*(\d+)\s*([mhdwy])\b", re.I)
+ABSOLUTE_TIME = re.compile(
+    r"^\s*([A-Za-z]+)\s+(\d{1,2})(?:,?\s+(\d{4}))?(?:\s+at\s+(\d{1,2}):(\d{2})\s*([AP]M))?\s*$", re.I
+)
+RELATIVE_UNITS = {"m": "minutes", "h": "hours", "d": "days", "w": "weeks"}
+
+
+def estimate_posted_at(time_str, scraped_at):
+    """When a post was published, from Facebook's label and the time it was scraped.
+
+    Labels seen: "5d", "3h", "20m" (relative), "September 3 at 4:05 PM", "April 5" (no year:
+    the latest such date not after scraped_at), "Just now" and empty (scraped_at itself).
+    Anything else also falls back to scraped_at instead of stopping the run."""
+    if pd.isna(scraped_at):
+        return pd.NaT
+    if not isinstance(time_str, str):
+        return scraped_at
+    text = time_str.replace("\u202f", " ").replace("\xa0", " ").strip()
+
+    match = RELATIVE_TIME.match(text)
+    if match:
+        value, unit = int(match.group(1)), match.group(2).lower()
+        if unit == "y":
+            return scraped_at - pd.DateOffset(years=value)
+        return scraped_at - pd.Timedelta(**{RELATIVE_UNITS[unit]: value})
+
+    match = ABSOLUTE_TIME.match(text)
+    if match:
+        month_name, day, year, hour, minute, ampm = match.groups()
+        try:
+            month = datetime.strptime(month_name[:3].title(), "%b").month
+            hour = int(hour) % 12 + (12 if ampm and ampm.upper() == "PM" else 0) if hour else 0
+            posted = pd.Timestamp(
+                year=int(year) if year else scraped_at.year, month=month, day=int(day),
+                hour=hour, minute=int(minute) if minute else 0, tz=scraped_at.tz,
+            )
+        except ValueError:  # not a month name, or a day the month does not have
+            return scraped_at
+        if not year and posted > scraped_at:
+            posted = posted - pd.DateOffset(years=1)
+        return posted
+
+    return scraped_at  # "Just now" and labels we do not know
+
+
 def _process_one_date(log, date_str, date_input_dir, date_export_base):
     """Read/clean/normalize/export a single date's data. Returns (df_path, meta_path) or None."""
     records = []
@@ -87,28 +133,12 @@ def _process_one_date(log, date_str, date_input_dir, date_export_base):
     # drop duplicated posts across platforms
     df = df.drop_duplicates(subset=['job_post_detail'], keep='first')
 
-    # calculate posted_at based on scraped_at and relative_posted_time
-    def parse_relative_time(time_str):
-        if pd.isna(time_str):
-            return pd.Timedelta(0)
-        
-        value = int(''.join(filter(str.isdigit, time_str)))
-        unit = ''.join(filter(str.isalpha, time_str)).lower()
-        
-        if unit == 'h':
-            return pd.Timedelta(hours=value)
-        elif unit == 'd':
-            return pd.Timedelta(days=value)
-        elif unit == 'm':
-            return pd.Timedelta(minutes=value)
-        return pd.Timedelta(0)
-
+    # calculate posted_at from scraped_at and relative_posted_time
     df['scraped_at'] = pd.to_datetime(df['scraped_at'])
 
-    # only apply above function on null cells of posted_at
-    df['posted_at'] = df['posted_at'].fillna(
-        df['scraped_at'] - df['relative_posted_time'].apply(parse_relative_time)
-    )
+    # only fill the null cells of posted_at
+    estimated = [estimate_posted_at(t, s) for t, s in zip(df['relative_posted_time'], df['scraped_at'])]
+    df['posted_at'] = df['posted_at'].fillna(pd.Series(estimated, index=df.index))
 
     df['posted_date_key'] = df['posted_at'].apply(parse_date)
 
