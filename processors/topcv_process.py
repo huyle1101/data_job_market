@@ -104,7 +104,8 @@ def _process_one_date(log, date_str, date_input_dir, date_export_base):
     existing_cols   = {src: dst for src, dst in keep_rename.items() if src in df.columns}
     df = df.rename(columns=existing_cols)
     final_cols = [keep_rename[i] for i in keep_rename.keys()]
-    df = df[final_cols]
+    # older scraped files lack some fields (e.g. scraped_at before 2026-07): keep them as empty
+    df = df.reindex(columns=final_cols)
     df.drop_duplicates(subset=['job_url'], keep='first', inplace=True)
     df['city_name'] = city_mapping(df['city_name'])
     
