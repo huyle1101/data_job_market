@@ -62,15 +62,29 @@ JOBS_URL = "https://www.linkedin.com/jobs/"
 # Connections to LinkedIn are sometimes cut on the way (ERR_CONNECTION_CLOSED, seen 12/2026),
 # then work again a little later: reload for up to this long before giving up on a page
 NETWORK_RETRY_SECONDS = 10 * 60
+# tab.get() / tab.reload() only return once Chrome has a result, which can take minutes
+# while Chrome keeps retrying a cut connection: stop waiting after this and check the page
+NAVIGATION_TIMEOUT_SECONDS = 60
+
+
+async def navigate(tab, url: str | None = None) -> None:
+    """Open `url` (or reload), waiting at most NAVIGATION_TIMEOUT_SECONDS for Chrome."""
+    try:
+        await asyncio.wait_for(tab.get(url) if url else tab.reload(), NAVIGATION_TIMEOUT_SECONDS)
+    except asyncio.TimeoutError:
+        log.warning(f"Page still loading after {NAVIGATION_TIMEOUT_SECONDS}s: {url or 'reload'}")
 
 
 async def network_error(tab) -> str:
     """Chrome's error code (e.g. ERR_CONNECTION_CLOSED) if the tab shows its "site can't be reached" page."""
     try:
-        code = await tab.evaluate("(document.querySelector('#main-message .error-code') || {}).textContent || ''")
+        code = await tab.evaluate(
+            "((document.querySelector('#main-message .error-code') || {}).textContent || '').trim()"
+            " || (document.readyState === 'loading' ? 'STILL_LOADING' : '')"
+        )
     except Exception:
         return ""
-    return (code or "").strip() if isinstance(code, str) else ""
+    return code.strip() if isinstance(code, str) else ""
 
 
 async def wait_until_reachable(tab, url: str | None = None) -> bool:
@@ -80,16 +94,14 @@ async def wait_until_reachable(tab, url: str | None = None) -> bool:
     if not error:
         return True
     started, pause, attempt = time.time(), 15, 0
-    while time.time() - started < NETWORK_RETRY_SECONDS:
+    while (remaining := NETWORK_RETRY_SECONDS - (time.time() - started)) > 0:
         attempt += 1
-        log.warning(f"Network error {error}, reloading in {pause}s (attempt {attempt}, "
+        pause = min(pause, max(remaining, 1))  # never wait past the limit
+        log.warning(f"Network error {error}, reloading in {pause:.0f}s (attempt {attempt}, "
                     f"{time.time() - started:.0f}s of {NETWORK_RETRY_SECONDS}s)")
         await asyncio.sleep(pause)
         try:
-            if url:
-                await tab.get(url)
-            else:
-                await tab.reload()
+            await navigate(tab, url)
         except Exception as e:
             log.warning(f"Reload failed: {e}")
         await human_sleep(3, 6)
@@ -372,7 +384,7 @@ async def main():
     tab = browser.main_tab
 
     # go to job page
-    await tab.get(JOBS_URL)
+    await navigate(tab, JOBS_URL)
     await human_sleep(1.0, 4.0)
     if not await wait_until_reachable(tab, JOBS_URL):
         log.error(f"Stopped: {JOBS_URL} not reachable")
