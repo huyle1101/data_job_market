@@ -57,6 +57,50 @@ async def wait_for_cloudflare(tab, timeout=30):
     log.warning("Cloudflare challenge timed out.")
     return False
 
+
+JOBS_URL = "https://www.linkedin.com/jobs/"
+# Connections to LinkedIn are sometimes cut on the way (ERR_CONNECTION_CLOSED, seen 12/2026),
+# then work again a little later: reload for up to this long before giving up on a page
+NETWORK_RETRY_SECONDS = 10 * 60
+
+
+async def network_error(tab) -> str:
+    """Chrome's error code (e.g. ERR_CONNECTION_CLOSED) if the tab shows its "site can't be reached" page."""
+    try:
+        code = await tab.evaluate("(document.querySelector('#main-message .error-code') || {}).textContent || ''")
+    except Exception:
+        return ""
+    return (code or "").strip() if isinstance(code, str) else ""
+
+
+async def wait_until_reachable(tab, url: str | None = None) -> bool:
+    """If the tab shows a network error page, reload (or open `url`) with growing pauses,
+    for up to NETWORK_RETRY_SECONDS. True once a real page is shown."""
+    error = await network_error(tab)
+    if not error:
+        return True
+    started, pause, attempt = time.time(), 15, 0
+    while time.time() - started < NETWORK_RETRY_SECONDS:
+        attempt += 1
+        log.warning(f"Network error {error}, reloading in {pause}s (attempt {attempt}, "
+                    f"{time.time() - started:.0f}s of {NETWORK_RETRY_SECONDS}s)")
+        await asyncio.sleep(pause)
+        try:
+            if url:
+                await tab.get(url)
+            else:
+                await tab.reload()
+        except Exception as e:
+            log.warning(f"Reload failed: {e}")
+        await human_sleep(3, 6)
+        error = await network_error(tab)
+        if not error:
+            log.info(f"Page reachable again after {time.time() - started:.0f}s")
+            return True
+        pause = min(pause * 2, 120)
+    log.error(f"Still {error} after {NETWORK_RETRY_SECONDS}s of reloading")
+    return False
+
 # click on the search bar and search keyword
 async def search_jobs(tab, keyword) -> bool:
     first_time_search_box = None
@@ -320,6 +364,7 @@ async def main():
             "--disable-features=PasswordManagerOnboarding,AutofillServerCommunication",
             "--disable-backgrounding-occluded-windows",  # still render when minimized
             "--disable-renderer-backgrounding", # still render when on another tab
+            "--disable-quic",  # HTTP/3 to LinkedIn often fails on this network; TCP was reliable in tests (12/2026)
         ],
         lang="en-US",
     )
@@ -327,9 +372,13 @@ async def main():
     tab = browser.main_tab
 
     # go to job page
-    await tab.get("https://www.linkedin.com/jobs/")
+    await tab.get(JOBS_URL)
     await human_sleep(1.0, 4.0)
-    
+    if not await wait_until_reachable(tab, JOBS_URL):
+        log.error(f"Stopped: {JOBS_URL} not reachable")
+        browser.stop()
+        return
+
     for i, keyword in enumerate(KEYWORDS): # enumarate -> index + list value
         keyword_start_time = time.time()
 
@@ -340,9 +389,16 @@ async def main():
 
         keyword += " posted in the past 24 hours"
         log.info(f"Searching: {keyword}")
+        # the previous keyword may have ended on an error page: get back to a page with a search box
+        if not await wait_until_reachable(tab, JOBS_URL):
+            log.warning(f"Skipping keyword '{keyword}': LinkedIn not reachable")
+            continue
         success = await search_jobs(tab, keyword)
         if not success:
             log.warning(f"Search failed for keyword '{keyword}' due to search box not found, skipping")
+            continue
+        if not await wait_until_reachable(tab):  # the search loads a new page
+            log.warning(f"Skipping keyword '{keyword}': results page not reachable")
             continue
         await wait_for_cloudflare(tab)
         await human_sleep(2, 4)
@@ -440,6 +496,9 @@ async def main():
                     await human_sleep(0.5, 0.75)
                     await next_btn.click()
                     await human_sleep(2, 5)
+                    if not await wait_until_reachable(tab):
+                        log.warning(f"Next page not reachable, moving on from keyword '{keyword}'")
+                        break
                     await wait_for_cloudflare(tab)
                     page_num += 1
                 else:
