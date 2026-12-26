@@ -11,6 +11,7 @@ from shared.config import AUTO_SHUTDOWN, SHUTDOWN_IDLE_SECONDS, SHUTDOWN_WAIT_SE
 from shared.log_utils import setup_orchestration_log, create_run_dir, get_run_log_dir
 create_run_dir()  # create a new run directory for this execution
 from shared.backup_utils import run_backup_step
+import httpx
 from prefect import flow, task
 from prefect.task_runners import ThreadPoolTaskRunner # decides how tasks should run (consequently, in parrallel, etc.)
 
@@ -28,6 +29,8 @@ ROOT_DIR = Path(r"F:\data_job_market_repo")
 MAX_PARALLEL_SCRIPTS = 6
 # pause after crawling so that every browser is closed before the next step
 BROWSER_CLOSE_SECONDS = 60
+# waits before trying the embedding step again after a network error (5 minutes in total)
+EMBEDDING_RETRY_WAITS = (60, 120, 120)
 
 
 def kill_process_tree(pid: int) -> None:
@@ -409,12 +412,21 @@ def run_chunking_and_insert_task() -> dict:
  
 @task(
     name="Run backfill embeddings",
-    retries=3,
+    retries=0,  # the task never raises, so it does its own retries below
 )
 def run_backfill_embeddings_task() -> dict:
     log.info("Starting backfill embeddings (Gemini gemini-embedding-001 -> rag.vector_table)")
     try:
-        result = backfill_embeddings()
+        for wait in (*EMBEDDING_RETRY_WAITS, None):
+            try:
+                # safe to run again: it only takes rows that have no embedding yet
+                result = backfill_embeddings()
+                break
+            except httpx.TransportError as e:  # no network, DNS failure, timeout
+                if wait is None:
+                    raise
+                log.warning(f"Network error while embedding, trying again in {wait}s. Error: {e}")
+                time.sleep(wait)
         log.info(f"Backfill embeddings finished. Total rows embedded: {result['total_embedded']}")
         return {"stage": "backfill_embeddings", "status": "success", **result}
     except Exception as e:
