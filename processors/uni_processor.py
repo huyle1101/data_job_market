@@ -25,6 +25,14 @@ STATE_FILENAME = "_loaded_files.json"
 
 DATE_DIR_FORMAT = "%Y-%m-%d"
 
+# No real salary is this high in USD. What is wrong depends on where the salary comes from:
+# - the job site's own salary fields: the currency label. VietnamWorks sends 20000000-25000000
+#   with salaryCurrency = USD for a job it shows as "20tr-25tr" (million VND).
+# - read from the text by the language model (LLM_SALARY_PLATFORMS): the amount. "Upto 1800$"
+#   became 18000000 USD, "Max 5,000 USD" became 5000000 USD.
+MAX_USD_AMOUNT = 1_000_000
+LLM_SALARY_PLATFORMS = ["Facebook", "LinkedIn"]
+
 
 def _load_loaded_files(platform_dir: Path) -> dict:
     """Read the {date_str: [loaded filenames]} map already loaded into Postgres for this platform."""
@@ -295,8 +303,8 @@ def process_range_pair(df: pd.DataFrame, min_col: str, max_col: str) -> pd.DataF
 
 
 def clean_salary_and_experience(stg_df: pd.DataFrame) -> pd.DataFrame:
-    """Treat 0 as 'undefined' for salary, drop invalid currencies, then fix
-    min/max ordering for both salary and experience."""
+    """Treat 0 as 'undefined' for salary, drop invalid currencies, fix impossible USD
+    salaries, then fix min/max ordering for both salary and experience."""
 
     # treat 0 as "undefined" -> convert to None for min/max_salary (applied across all platforms)
     zero_min_salary = stg_df['min_salary'] == 0
@@ -313,6 +321,23 @@ def clean_salary_and_experience(stg_df: pd.DataFrame) -> pd.DataFrame:
     invalid_currency = ~stg_df['salary_currency'].isin(valid_currencies) & stg_df['salary_currency'].notna()
     log.info(f"Invalid salary_currency values set to None: {invalid_currency.sum()} rows")
     stg_df.loc[invalid_currency, 'salary_currency'] = pd.NA
+
+    # impossible USD salaries, see MAX_USD_AMOUNT
+    highest_salary = stg_df[['min_salary', 'max_salary']].max(axis=1)
+    impossible_usd = ((stg_df['salary_currency'] == 'USD') & (highest_salary >= MAX_USD_AMOUNT)).fillna(False).astype(bool)
+    from_llm = stg_df['platform'].isin(LLM_SALARY_PLATFORMS).astype(bool)
+
+    wrong_label = impossible_usd & ~from_llm
+    stg_df.loc[wrong_label, 'salary_currency'] = 'VND'
+
+    # the true amount is unknown here, and no salary is better than a wrong one
+    wrong_amount = impossible_usd & from_llm
+    stg_df.loc[wrong_amount, ['min_salary', 'max_salary']] = pd.NA
+
+    log.info(
+        f"Impossible USD salaries: {wrong_label.sum()} rows relabelled as VND {stg_df.loc[wrong_label, 'external_id'].tolist()}, "
+        f"{wrong_amount.sum()} rows cleared {stg_df.loc[wrong_amount, 'external_id'].tolist()}"
+    )
 
     stg_df = process_range_pair(stg_df, 'min_salary', 'max_salary')
     stg_df = process_range_pair(stg_df, 'min_experience', 'max_experience')
