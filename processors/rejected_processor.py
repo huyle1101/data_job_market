@@ -9,6 +9,7 @@ from shared.processor_utils import parse_date
 from shared.testing_utils import validate_stg, dump_rejected
 from shared.config import STG_COLS
 from shared.transform_utils import enum_resolver
+from processors.uni_processor import clean_salary_and_experience
 import numpy as np
 
 input_dir = 'f:/data_job_market_repo/data/staging/rejected'
@@ -142,70 +143,6 @@ def cast_column_types(df: pd.DataFrame) -> pd.DataFrame:
             df[col] = df[col].astype('string')
 
     return df
-
-
-def process_range_pair(df: pd.DataFrame, min_col: str, max_col: str) -> pd.DataFrame:
-    """Process a min/max column pair (shared logic for salary, experience, etc.).
-    If the pair is salary, additionally set is_salary_disclosed and salary_currency.
-    """
-
-    # get the label for logging purposes
-    label = min_col.replace('min_', '')
-
-    min_null = df[min_col].isna()
-    max_null = df[max_col].isna()
-    both_null = min_null & max_null
-
-    # shared logic: fix cases where min > max
-
-    # check for rows where min > max, and not both null
-    invalid_range = (~min_null) & (~max_null) & (df[min_col] > df[max_col])
-
-    # if max is 0, set it to None
-    zero_max = invalid_range & (df[max_col] == 0)
-    df.loc[zero_max, max_col] = None
-
-    # if max is not 0, swap min and max
-    swap_case = invalid_range & (df[max_col] > 0)
-    df.loc[swap_case, [min_col, max_col]] = df.loc[swap_case, [max_col, min_col]].values
-
-    print(f"[{label}] both_null: {both_null.sum()}")
-    print(f"[{label}] invalid_range (min>max): {invalid_range.sum()}")
-    print(f"[{label}] zero_max fixed (set None): {zero_max.sum()}")
-    print(f"[{label}] swapped min/max: {swap_case.sum()}")
-
-    if min_col == 'min_salary':
-        df.loc[both_null, 'is_salary_disclosed'] = False
-        df.loc[both_null, 'salary_currency'] = None
-        df.loc[~both_null, 'is_salary_disclosed'] = True
-
-    return df
-
-
-def clean_salary_and_experience(stg_df: pd.DataFrame) -> pd.DataFrame:
-    """Treat 0 as 'undefined' for salary, drop invalid currencies, then fix
-    min/max ordering for both salary and experience."""
-
-    # treat 0 as "undefined" -> convert to None for min/max_salary (applied across all platforms)
-    zero_min_salary = stg_df['min_salary'] == 0
-    zero_max_salary = stg_df['max_salary'] == 0
-    stg_df.loc[zero_min_salary, 'min_salary'] = pd.NA
-    stg_df.loc[zero_max_salary, 'max_salary'] = pd.NA
-    print(
-        f"Zero-as-None: min_salary {zero_min_salary.sum()} rows set to None, "
-        f"max_salary {zero_max_salary.sum()} rows set to None"
-    )
-
-    # clean salary_currency: keep only VND/USD, any other value (e.g. 'LTT', 'LCT', '0') -> None
-    valid_currencies = {'VND', 'USD'}
-    invalid_currency = ~stg_df['salary_currency'].isin(valid_currencies) & stg_df['salary_currency'].notna()
-    print(f"Invalid salary_currency values set to None: {invalid_currency.sum()} rows")
-    stg_df.loc[invalid_currency, 'salary_currency'] = pd.NA
-
-    stg_df = process_range_pair(stg_df, 'min_salary', 'max_salary')
-    stg_df = process_range_pair(stg_df, 'min_experience', 'max_experience')
-
-    return stg_df
 
 
 def run(recursive: bool = False) -> tuple[pd.DataFrame, list[Path]]:
