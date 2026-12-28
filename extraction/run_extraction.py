@@ -2,8 +2,9 @@
 
 Reads every {platform}_{date}_{hhmmss}.parquet (+ .json metadata) the processors
 wrote to extraction_to_process/, checks relevance, extracts the job fields with a
-local GGUF model, and writes the result with the same name to
-extraction_results/result_data/. orchestration/finalize.py takes it from there.
+local GGUF model, checks the salaries (extraction/salary_check.py), and writes the
+result with the same name to extraction_results/result_data/.
+orchestration/finalize.py takes it from there.
 
 The model runs in llama-server, the official Windows CUDA build of llama.cpp
 (LLAMA_SERVER_DIR). This script starts it on 127.0.0.1 only, sends the prompts
@@ -45,6 +46,7 @@ from json_repair import repair_json
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
+from extraction.salary_check import check_salaries
 from shared import transform_utils as tu
 from shared.log_utils import get_run_log_dir
 
@@ -715,6 +717,8 @@ def process_file(pool, parquet_path: Path, skills_names, industries_names):
         df_todo = df.loc[relevant_indices].copy()
         df_todo = run_extraction_batches(pool, df_todo, relevant_indices, meta, log, skills_names, industries_names)
         df.update(df_todo)
+        # also for the sites that send the salary themselves, which the extraction leaves alone
+        check_salaries(pool, df, relevant_indices, log)
 
     df = tu.normalize_output_schema(df)
     df = sanitize_dataframe_for_parquet(df)
