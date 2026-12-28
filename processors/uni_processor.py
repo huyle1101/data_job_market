@@ -329,6 +329,12 @@ def run(recursive: bool=False) -> tuple[pd.DataFrame, dict]:
     data, files_used = load_platform_data(PLATFORMS, recursive=recursive)
     filtered = filter_all_platforms(data)
     stg_df = union_platforms(filtered, PLATFORMS)
+    if stg_df.empty:
+        # normal on a quiet day: no new files, or no data job in them. The steps below need at least one row.
+        # files_used is still returned, so these files are marked as loaded and not read again.
+        log.info("No data-relevant rows in the new files, nothing to load")
+        return stg_df, files_used
+
     stg_df = handle_array_column(stg_df)
     stg_df = cast_column_types(stg_df)
     stg_df.rename(columns={'company_external_id': 'external_company_id'}, inplace=True)
@@ -378,7 +384,7 @@ def load_to_postgres(
     conn_str = f"postgresql+psycopg2://{pg_user}:{pg_password_enc}@{pg_host}:{pg_port}/{pg_db}"
 
     if df.empty:
-        log.warning(f"[load_to_postgres] Empty DataFrame, load failed: {schema}.{table_name}")
+        log.info(f"[load_to_postgres] No rows to load into {schema}.{table_name}")
         return
 
     df = df.copy()
