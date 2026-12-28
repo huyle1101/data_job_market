@@ -115,7 +115,7 @@ The Prefect flow in [`orchestration/main_orchestrator.py`](orchestration/main_or
 |---|---|---|---|
 | 1 | Crawl | `nodriver_scripts/` | Runs six crawlers in parallel, each for up to 60 minutes. Five drive a real Chrome browser with nodriver; VietnamWorks is read from its API. |
 | 2 | Process | `processors/<platform>_process.py` | Turns each site's raw format into one common table. |
-| 3 | Extract | `extraction/run_extraction.py` | Qwen3-8B, served by llama.cpp, keeps only Data and AI jobs and extracts salary, experience, seniority, skills, industry and more. |
+| 3 | Extract | `extraction/run_extraction.py` | Qwen3-8B, served by llama.cpp, keeps only Data and AI jobs and extracts salary, experience, seniority, skills, industry and more. It then reads each salary again from the posting and corrects values that are clearly wrong. |
 | 4 | Finalize | `orchestration/finalize.py` | Writes the extraction results to the silver layer. |
 | 5 | Load | `processors/uni_processor.py` | Merges the six platforms, maps skills and industries to a taxonomy with rapidfuzz, validates rows with pandera and loads `staging.stg_jobs`. Rejected rows are saved for review. |
 | 6 | Model | `dbt_folder/` | Builds and tests the star schema. Rows that fail a test are kept in their own schema. |
@@ -192,7 +192,7 @@ The full definitions are in [`schema.dbml`](schema.dbml) and [`staging.dbml`](st
 
 The full code is here, but some inputs are private, so a fresh clone does not run end to end. You need to supply your own:
 
-- Extraction prompts: `shared/relevance_prompt.md` and `shared/batch_extract.md`
+- Extraction prompts: `shared/relevance_prompt.md`, `shared/batch_extract.md` and `shared/salary_check_prompt.md`
 - Taxonomies: `shared/skills_taxonomy.json` and `shared/industries_taxonomy.json`
 - Faro prompts: `jarvis/retrieval_prompt.md` and `jarvis/augmented_prompt.md`
 - SQL that creates the `staging` and `rag` tables
