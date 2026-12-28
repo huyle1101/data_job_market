@@ -27,6 +27,7 @@ shared/industries_taxonomy.json
 shared/skills_taxonomy.json
 shared/batch_extract.md
 shared/relevance_prompt.md
+shared/salary_check_prompt.md
 db.sqlite3
 null_report.txt
 test_folder/
