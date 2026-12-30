@@ -276,7 +276,7 @@ python orchestration/main_orchestrator.py
 ```
 
 > [!WARNING]
-> The flow shuts the computer down when it finishes and nobody is using it. Set `AUTO_SHUTDOWN = False` in `shared/config.py` to turn this off.
+> After the flow finishes, the computer shuts down once nobody has used it for 15 minutes. Set `AUTO_SHUTDOWN = False` in `shared/config.py` to turn this off.
 
 If a run stops after the processing step, continue from extraction without crawling again:
 
