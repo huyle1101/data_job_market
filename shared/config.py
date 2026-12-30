@@ -7,6 +7,13 @@ AUTO_SHUTDOWN = True
 SHUTDOWN_IDLE_SECONDS = 15 * 60
 # A message then announces the shutdown for this long. Using the mouse or keyboard cancels it.
 SHUTDOWN_WAIT_SECONDS = 5 * 60
+# If the computer is in use, the shutdown waits until it is not. It stops waiting this long
+# before the next scheduled run. Keep the times the same as in the Windows task.
+PIPELINE_START_TIMES = ("11:30", "18:00", "22:30")
+SHUTDOWN_STOP_BEFORE_SECONDS = 30 * 60
+
+# How long a step waits for the database, MinIO or the internet to come back.
+NETWORK_WAIT_SECONDS = 10 * 60
 
 # How many of the newest date folders the processors and the staging load look at.
 # Files already handled are skipped, so a day whose run failed is caught up by the next run.
