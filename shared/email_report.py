@@ -3,6 +3,9 @@
     python shared/email_report.py              email the latest run
     python shared/email_report.py --preview    write the email to report_preview.html instead of sending it
 
+A report the pipeline could not send is marked with a file in the folder of its run, and the next
+run sends it.
+
 Settings in .env: EMAIL_ADDRESS, EMAIL_APP_PASSWORD (a Gmail app password, not the
 account password), EMAIL_TO (optional, EMAIL_ADDRESS by default), GOOGLE_SHEETS_ID
 (optional, adds a link to the sheet)
@@ -34,6 +37,7 @@ STATUSES = {
     "success": "✅ xong", "timeout": "⏱️ hết giờ", "failed": "❌ lỗi", "incomplete": "❌ dừng giữa chừng",
     "skipped": "⏭️ bỏ qua",
 }
+UNSENT_FILE = "unsent_email.txt"  # holds the error that stopped that run, usually empty
 CELL = "padding:6px 10px;border-bottom:1px solid #ddd;text-align:left"
 
 
@@ -122,6 +126,25 @@ def send_email(run: dict, error: str = "") -> bool:
     return True
 
 
+def mark_unsent(run_dir: Path, error: str = "") -> None:
+    (run_dir / UNSENT_FILE).write_text(error, encoding="utf-8")
+
+
+def send_unsent() -> int:
+    """Send the reports of earlier runs that could not be sent. Returns how many were sent."""
+    sent = 0
+    for run_dir in run_dirs():
+        marker = run_dir / UNSENT_FILE
+        if not marker.exists():
+            continue
+        run = parse_run(run_dir)
+        if run and not send_email(run, marker.read_text(encoding="utf-8")):
+            break  # email is not set up
+        marker.unlink()
+        sent += bool(run)
+    return sent
+
+
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     latest = next(run for d in reversed(run_dirs()) if (run := parse_run(d)))
@@ -130,4 +153,8 @@ if __name__ == "__main__":
         Path("report_preview.html").write_text(f'<meta charset="utf-8"><p>{escape(subject)}</p>{html}', encoding="utf-8")
         print(subject)
     else:
-        print("Sent" if send_email(latest) else "EMAIL_ADDRESS or EMAIL_APP_PASSWORD is missing in .env")
+        if send_email(latest):
+            (ROOT / "logs" / latest["run_id"] / UNSENT_FILE).unlink(missing_ok=True)
+            print("Sent")
+        else:
+            print("EMAIL_ADDRESS or EMAIL_APP_PASSWORD is missing in .env")
