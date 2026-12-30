@@ -7,10 +7,11 @@ import sys
 import time
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from shared.config import AUTO_SHUTDOWN, SHUTDOWN_IDLE_SECONDS, SHUTDOWN_WAIT_SECONDS
+from shared.config import AUTO_SHUTDOWN, NETWORK_WAIT_SECONDS
 from shared.log_utils import setup_orchestration_log, create_run_dir, get_run_log_dir
 create_run_dir()  # create a new run directory for this execution
 from shared.backup_utils import run_backup_step
+from shared.network_utils import send, wait_for_db, wait_for_minio
 import httpx
 from prefect import flow, task
 from prefect.task_runners import ThreadPoolTaskRunner # decides how tasks should run (consequently, in parrallel, etc.)
@@ -234,6 +235,7 @@ def run_staging_task() -> dict:
     log.info("Starting staging union + load to Postgres")
     try:
         valid_df, files_used = run_uni_processor(recursive=False)
+        wait_for_db(log)
         load_to_postgres(valid_df)
         mark_loaded(files_used)  # only after the load succeeded, so a failed day is read again next run
         return {"stage": "staging", "status": "success", "rows_loaded": len(valid_df)}
@@ -249,7 +251,7 @@ DBT_TIMEOUT_SECONDS = 10 * 60
     name="Run dbt build",
     log_prints=True,
     retries=0,
-    timeout_seconds=DBT_TIMEOUT_SECONDS + 60,
+    timeout_seconds=DBT_TIMEOUT_SECONDS + NETWORK_WAIT_SECONDS + 60,
 )
 def run_dbt_build() -> dict:
 
@@ -270,6 +272,7 @@ def run_dbt_build() -> dict:
         "tag:static",
     ]
 
+    wait_for_db(log)
     log.info(f"Starting dbt build: {' '.join(command)}")
 
     start_time = time.time()
@@ -315,6 +318,7 @@ def run_dbt_build() -> dict:
 )
 def run_backup_task() -> dict:
     try:
+        wait_for_db(log)
         success = run_backup_step()
         if success:
             return {"stage": "main schema backup", "status": "success"}
@@ -335,6 +339,7 @@ def sync_minio_task() -> dict:
         # imported here so that a missing package or setting only fails this step, not the whole flow
         from shared.minio_sync import get_client, sync
 
+        wait_for_minio(log)
         result = sync(get_client())
         for failure in result["failed"]:
             log.error(f"MinIO sync: {failure}")
@@ -356,12 +361,13 @@ def report_run(error: str = "") -> bool:
     Returns True if Google Sheets now holds every local run."""
     from shared.run_report import parse_run
 
+    run_dir = get_run_log_dir("orchestration").parent
     in_sheets = False
     try:
         from shared.sheets_report import is_configured, push_runs
 
         if is_configured():
-            log.info(f"Google Sheets rows added: {push_runs()}")
+            log.info(f"Google Sheets rows added: {send(push_runs, 'Google Sheets', 'sheets.googleapis.com', 443, log)}")
             in_sheets = True
         else:
             log.warning("Google Sheets is not set up in .env, skipping")
@@ -369,10 +375,20 @@ def report_run(error: str = "") -> bool:
         log.error(f"Google Sheets report failed. Error: {e}")
 
     try:
-        from shared.email_report import send_email
+        from shared.email_report import mark_unsent, send_email, send_unsent
 
-        if send_email(parse_run(get_run_log_dir("orchestration").parent), error):
+        try:
+            sent = send(lambda: send_email(parse_run(run_dir), error), "Gmail", "smtp.gmail.com", 465, log)
+        except Exception:
+            mark_unsent(run_dir, error)  # the next run sends it
+            raise
+        if sent:
             log.info("Report email sent")
+            try:
+                if late := send_unsent():
+                    log.info(f"Report emails of earlier runs sent: {late}")
+            except Exception as e:
+                log.warning(f"Report emails of earlier runs not sent yet. Error: {e}")
         else:
             log.warning("Email is not set up in .env, skipping")
     except Exception as e:
@@ -397,6 +413,7 @@ def prune_local_logs() -> None:
 def run_chunking_and_insert_task() -> dict:
     log.info("Starting chunking and insert (incremental job -> rag.vector_table)")
     try:
+        wait_for_db(log)
         result = chunking_and_insert()
         log.info(
             f"Chunking and insert finished. "
@@ -418,6 +435,7 @@ def run_backfill_embeddings_task() -> dict:
     log.info("Starting backfill embeddings (Gemini gemini-embedding-001 -> rag.vector_table)")
     try:
         for wait in (*EMBEDDING_RETRY_WAITS, None):
+            wait_for_db(log)
             try:
                 # safe to run again: it only takes rows that have no embedding yet
                 result = backfill_embeddings()
@@ -435,82 +453,26 @@ def run_backfill_embeddings_task() -> dict:
 
 
 
-# Number of seconds Windows waits before shutting down, so that this flow can end properly
-SHUTDOWN_DELAY_SECONDS = 60
-
 @task(
     name="Shutdown computer",
     retries=0,
 )
 def shutdown_computer() -> dict:
-    """Schedule a Windows shutdown after the main flow finishes, unless somebody is using the computer.
-
-    The settings are in shared/config.py."""
-
-    # Allow automatic shutdown to be disabled without removing this task
+    """Start the process that shuts down the computer once nobody is using it (shared/shutdown_utils.py)."""
     if not AUTO_SHUTDOWN:
         log.info("Automatic shutdown is disabled")
-
-        return {
-            "stage": "shutdown",
-            "status": "skipped",
-        }
+        return {"stage": "shutdown", "status": "skipped"}
 
     try:
-        from shared.shutdown_utils import idle_seconds, nobody_answers
+        from shared.shutdown_utils import start_watcher
 
-        idle = idle_seconds()
-        if idle < SHUTDOWN_IDLE_SECONDS:
-            log.info(f"No shutdown: the computer was used {idle:.0f}s ago")
-            return {"stage": "shutdown", "status": "skipped", "reason": "computer in use"}
-
-        log.info(f"Computer not used for {idle / 60:.0f} minutes, announcing the shutdown")
-        if not nobody_answers(SHUTDOWN_WAIT_SECONDS):
-            log.info("Shutdown cancelled by the user")
-            return {"stage": "shutdown", "status": "cancelled_by_user"}
+        run_dir = get_run_log_dir("orchestration").parent
+        pid = start_watcher(run_dir)
+        log.info("The computer will shut down once nobody is using it, see shutdown.txt in this folder")
+        return {"stage": "shutdown", "status": "waiting", "pid": pid}
     except Exception as e:
-        # never shut down without knowing that nobody is there
-        log.error(f"No shutdown: cannot tell whether the computer is in use. Error: {e}")
-        return {"stage": "shutdown", "status": "skipped", "reason": str(e)}
-
-    # /s: shut down the computer
-    # /t: wait for the specified number of seconds
-    # /f: force running applications to close
-    # /c: display a shutdown reason/message
-    command = [
-        "shutdown.exe",
-        "/s",
-        "/t",
-        str(SHUTDOWN_DELAY_SECONDS),
-        "/f",
-        "/c",
-        "Data job market flow completed. To cancel: shutdown /a",
-    ]
-
-    # Schedule the shutdown and capture any error returned by Windows
-    result = subprocess.run(
-        command,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-
-    # Raise an error if Windows fails to schedule the shutdown
-    if result.returncode != 0:
-        raise RuntimeError(
-            f"Failed to schedule shutdown: {result.stderr.strip()}"
-        )
-
-    log.info(
-        f"Computer will shut down in {SHUTDOWN_DELAY_SECONDS} seconds"
-    )
-
-    return {
-        "stage": "shutdown",
-        "status": "scheduled",
-        "delay_seconds": SHUTDOWN_DELAY_SECONDS,
-    }
-
+        log.error(f"No shutdown. Error: {e}")
+        return {"stage": "shutdown", "status": "failed", "error": str(e)}
 
 
 @flow(
@@ -742,7 +704,6 @@ def main_orchestrator() -> list[dict]:
     # Schedule computer shutdown only after every stage in the flow has finished
     shutdown_result = shutdown_computer.submit().result()
 
-    # Record whether shutdown was scheduled or skipped
     log.info(f"Shutdown's explicit result: {shutdown_result}")
 
 
