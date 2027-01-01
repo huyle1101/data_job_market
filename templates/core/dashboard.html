@@ -1,15 +1,134 @@
 {% extends "base.html" %}
+{% load static i18n %}
 {% block title %}Dashboard | DataGuida{% endblock %}
-{% block body_class %}dashboard-page{% endblock %}
-{# Full-height app page: no footer (the page does not scroll). #}
-{% block footer %}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=20270101">{% endblock %}
 {% block content %}
-  <main class="dashboard-main">
-    <iframe class="dashboard-frame"
-            src="https://dashboard.dataguida.vn/public/dashboard/20fd32ad-44d0-486e-bf72-81655171a6f0#titled=false"
-            title="DataGuida Dashboard"
-            loading="lazy"
-            allowfullscreen>
-    </iframe>
-  </main>
+    <main class="dash" id="dashboard" data-url="{% url 'dashboard_data' %}" data-lang="{{ LANGUAGE_CODE }}">
+        <div class="jobs-container">
+            <header class="stats-header dash-header">
+                <div>
+                    <h1>{% trans "Data job market" %}</h1>
+                    <p id="dashPeriod">&nbsp;</p>
+                </div>
+                <div class="dash-tabs" role="tablist" aria-label="Dashboard">
+                    <button type="button" role="tab" id="tab-overview" data-tab="overview" aria-controls="panel-overview" aria-selected="true">{% trans "Overview" %}</button>
+                    <button type="button" role="tab" id="tab-salary" data-tab="salary" aria-controls="panel-salary" aria-selected="false" tabindex="-1">{% trans "Salary & skills" %}</button>
+                </div>
+            </header>
+
+            <form class="dash-filters" id="dashFilters" aria-label="{% trans 'Filters' %}">
+                <details class="dash-filter" data-month>
+                    <summary><span>{% trans "Month" %}:</span><strong></strong></summary>
+                    <div class="dash-menu">
+                        {% for value, label, jobs, shown in months %}
+                            <label><input type="radio" name="month" value="{% if not forloop.first %}{{ value }}{% endif %}" data-label="{{ label }}"{% if forloop.first %} checked{% endif %}> <span>{{ label }}</span><small>{% blocktrans count total=jobs %}{{ shown }} job{% plural %}{{ shown }} jobs{% endblocktrans %}</small></label>
+                        {% endfor %}
+                    </div>
+                </details>
+                <details class="dash-filter" data-date hidden>
+                    <summary><span>{% trans "Posted date" %}</span><b hidden></b></summary>
+                    <div class="dash-menu">
+                        <button type="button" data-days="">{% trans "All time" %}</button>
+                        <button type="button" data-days="30">{% trans "Last 30 days" %}</button>
+                        <button type="button" data-days="90">{% trans "Last 90 days" %}</button>
+                        <button type="button" data-days="180">{% trans "Last 180 days" %}</button>
+                        <label class="dash-date">{% trans "From" %} <input type="date" name="from"></label>
+                        <label class="dash-date">{% trans "To" %} <input type="date" name="to"></label>
+                    </div>
+                </details>
+                {% for filter in filters %}
+                    <details class="dash-filter" data-filter="{{ filter.name }}">
+                        <summary><span>{{ filter.title }}</span><b hidden></b></summary>
+                        <div class="dash-menu">
+                            {% for value, label in filter.options %}
+                                <label><input type="checkbox" name="{{ filter.name }}" value="{{ value }}"> <span>{{ label }}</span></label>
+                            {% endfor %}
+                        </div>
+                    </details>
+                {% endfor %}
+                <button type="button" class="dash-clear" id="dashClear" hidden>{% trans "Clear filters" %}</button>
+            </form>
+
+            <p class="dash-message" id="dashMessage" role="status" hidden></p>
+            <noscript><p class="dash-message">{% trans "The charts need JavaScript." %}</p></noscript>
+
+            <section id="panel-overview" class="dash-panel" role="tabpanel" aria-labelledby="tab-overview">
+                <div class="stats-grid">
+                    <article class="stat-card"><p class="stat-card-label" data-note="{% trans 'Jobs posted in {month}' %}">&nbsp;</p><p class="stat-card-value" data-card="jobs">–</p><p class="stat-card-sub" data-sub="jobs">&nbsp;</p></article>
+                    <article class="stat-card"><p class="stat-card-label">{% trans "Median minimum salary" %}</p><p class="stat-card-value" data-card="min_salary">–</p><p class="stat-card-sub" data-sub="min_salary">&nbsp;</p></article>
+                    <article class="stat-card"><p class="stat-card-label">{% trans "Median maximum salary" %}</p><p class="stat-card-value" data-card="max_salary">–</p><p class="stat-card-sub" data-sub="max_salary">&nbsp;</p></article>
+                    <article class="stat-card"><p class="stat-card-label">{% trans "Experience required" %}</p><p class="stat-card-value" data-card="experience">–</p><p class="stat-card-sub">{% trans "Average, jobs of all months" %}</p></article>
+                </div>
+                <div class="dash-grid">
+                    {% trans "Jobs per month" as title %}{% trans "Jobs posted in the 6 months up to {month}, by job position" as note %}
+                    {% include "core/partials/dashboard_card.html" with id="jobTrend" wide=True height="tall" %}
+                    {% trans "Seniority level" as title %}{% trans "Share of the jobs posted in {month}" as note %}
+                    {% include "core/partials/dashboard_card.html" with id="seniority" %}
+                    {% trans "Work type" as title %}
+                    {% include "core/partials/dashboard_card.html" with id="workType" %}
+                    {% trans "Industry" as title %}{% trans "Number of jobs posted in {month}" as note %}
+                    {% include "core/partials/dashboard_card.html" with id="industry" height="tall" %}
+                    {% trans "City" as title %}{% trans "Number of jobs posted in {month}; a job can be in several cities" as note %}
+                    {% include "core/partials/dashboard_card.html" with id="city" list=True %}
+                    {% trans "Education level" as title %}{% trans "Number of jobs posted in {month}" as note %}
+                    {% include "core/partials/dashboard_card.html" with id="education" wide=True %}
+                </div>
+            </section>
+
+            <section id="panel-salary" class="dash-panel" role="tabpanel" aria-labelledby="tab-salary" hidden>
+                <div class="stats-grid">
+                    <article class="stat-card"><p class="stat-card-label">{% trans "Median salary" %}</p><p class="stat-card-value" data-card="median_salary">–</p><p class="stat-card-sub">{% trans "Only jobs that show a salary" %}</p></article>
+                    <article class="stat-card"><p class="stat-card-label">{% trans "Jobs that show a salary" %}</p><p class="stat-card-value" data-card="coverage">–</p><p class="stat-card-sub" data-sub="coverage">&nbsp;</p></article>
+                    <article class="stat-card"><p class="stat-card-label">{% trans "Skills per job" %}</p><p class="stat-card-value" data-card="skills_per_job">–</p><p class="stat-card-sub">{% trans "Average" %}</p></article>
+                    <article class="stat-card"><p class="stat-card-label">{% trans "Most wanted skill" %}</p><p class="stat-card-value" data-card="top_skill">–</p><p class="stat-card-sub" data-sub="top_skill">&nbsp;</p></article>
+                </div>
+                <div class="dash-grid">
+                    {% trans "Salary per month" as title %}{% trans "Median salary in 6 months, by job position (million VND per month)" as note %}
+                    {% include "core/partials/dashboard_card.html" with id="salaryTrend" wide=True height="tall" %}
+                    {% trans "Jobs by salary" as title %}{% trans "Salary in VND per month" as note %}
+                    {% include "core/partials/dashboard_card.html" with id="buckets" height="tall" %}
+                    {% trans "Salary by industry" as title %}{% trans "Median salary (million VND per month)" as note %}
+                    {% include "core/partials/dashboard_card.html" with id="industrySalary" height="tall" %}
+                    {% trans "Salary by seniority level" as title %}{% trans "The box holds the middle half of the jobs, the line in it is the median (million VND per month)" as note %}
+                    {% include "core/partials/dashboard_card.html" with id="distribution" height="tall" %}
+                    {% trans "Top 10 skills" as title %}{% trans "Number of jobs that ask for the skill" as note %}
+                    {% include "core/partials/dashboard_card.html" with id="skills" list=True %}
+                    {% trans "Proficiency by skill group" as title %}{% trans "How often each level is asked for, in percent" as note %}
+                    {% include "core/partials/dashboard_card.html" with id="proficiency" wide=True list=True %}
+                </div>
+                <p class="dash-note">{% trans "Salaries are the middle of the range in each job, converted to VND per month. The charts by salary and by seniority level leave out amounts below 3 million or above 300 million." %}</p>
+            </section>
+        </div>
+    </main>
+{% endblock %}
+{% block scripts %}
+    {{ labels|json_script:"dashLabels" }}
+    {{ proficiency_levels|json_script:"dashLevels" }}
+    <script id="dashText" type="application/json">{
+        "month": "{% trans 'Month' as t %}{{ t|escapejs }}",
+        "jobs": "{% trans 'Jobs' as t %}{{ t|escapejs }}",
+        "share": "{% trans 'Share' as t %}{{ t|escapejs }}",
+        "skillGroup": "{% trans 'Skill group' as t %}{{ t|escapejs }}",
+        "median": "{% trans 'Median' as t %}{{ t|escapejs }}",
+        "quarter": "{% trans 'Lower quarter' as t %}{{ t|escapejs }}",
+        "threeQuarters": "{% trans 'Upper quarter' as t %}{{ t|escapejs }}",
+        "low": "{% trans 'Lowest' as t %}{{ t|escapejs }}",
+        "high": "{% trans 'Highest' as t %}{{ t|escapejs }}",
+        "years": "{% trans 'years' as t %}{{ t|escapejs }}",
+        "compact": "{% trans 'M' as t %}{{ t|escapejs }}",
+        "salaryUnit": "{% trans 'VND/month' as t %}{{ t|escapejs }}",
+        "vsMonth": "{% trans 'vs {month}' as t %}{{ t|escapejs }}",
+        "vsDays": "{% trans 'vs the same days of {month}' as t %}{{ t|escapejs }}",
+        "ofJobs": "{% trans 'of {total} jobs' as t %}{{ t|escapejs }}",
+        "inJobs": "{% trans 'in {total} jobs' as t %}{{ t|escapejs }}",
+        "overviewPeriod": "{% trans 'Jobs posted in {month}, up to {day}' as t %}{{ t|escapejs }}",
+        "salaryPeriod": "{% trans 'All jobs up to {day}' as t %}{{ t|escapejs }}",
+        "salaryRange": "{% trans 'Jobs posted from {from} to {to}' as t %}{{ t|escapejs }}",
+        "showTable": "{% trans 'Table' as t %}{{ t|escapejs }}",
+        "showChart": "{% trans 'Chart' as t %}{{ t|escapejs }}",
+        "empty": "{% trans 'No jobs match these filters.' as t %}{{ t|escapejs }}",
+        "error": "{% trans 'The data could not be loaded. Please try again in a moment.' as t %}{{ t|escapejs }}"
+    }</script>
+    <script src="{% static 'vendor/echarts-6.1.0.min.js' %}" defer></script>
+    <script src="{% static 'js/dashboard.js' %}?v=20270101" defer></script>
 {% endblock %}
