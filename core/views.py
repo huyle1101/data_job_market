@@ -4,8 +4,10 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
 from django.contrib.auth.forms import SetPasswordForm, UserCreationForm
 from django.urls import reverse
-from django.utils.translation import gettext as _
+from django.utils.formats import date_format
+from django.utils.translation import get_language, gettext as _
 from django.views.decorators.cache import never_cache
+from .dashboard_queries import fetch_dashboard, fetch_filter_options, value_labels
 from .queries import (
     count_jobs,
     fetch_cities,
@@ -379,7 +381,46 @@ def site_stats(request):
 
 
 def dashboard(request):
-    return render(request, "core/dashboard.html")
+    options = fetch_filter_options()
+    labels = value_labels()
+    titles = {
+        "keyword": _("Job position"),
+        "city": _("City"),
+        "seniority": _("Seniority level"),
+        "industry": _("Industry"),
+        "work_type": _("Work type"),
+        "education": _("Education level"),
+    }
+    vietnamese = get_language() == "vi"
+    month_format = "m/Y" if vietnamese else "M Y"
+    thousands = "." if vietnamese else ","
+    return render(request, "core/dashboard.html", {
+        "months": [
+            (f"{month:%Y-%m}", date_format(month, month_format), jobs, f"{jobs:,}".replace(",", thousands))
+            for month, jobs in options["months"]
+        ],
+        "filters": [
+            {
+                "name": name,
+                "title": title,
+                "options": [(value, labels.get(value, value)) for value in options["filters"][name]],
+            }
+            for name, title in titles.items()
+        ],
+        "labels": labels,
+        "proficiency_levels": [
+            _("Basic"), _("Intermediate"), _("Advanced"), _("Expert"), _("Nice to have"), _("Not mentioned"),
+        ],
+    })
+
+
+@require_GET
+def dashboard_data(request):
+    tab = "salary" if request.GET.get("tab") == "salary" else "overview"
+    data = fetch_dashboard(tab, request.GET)
+    if data is None:
+        return JsonResponse({"error": "no data"}, status=503)
+    return JsonResponse(data)
 
 
 @login_required(login_url="/")
