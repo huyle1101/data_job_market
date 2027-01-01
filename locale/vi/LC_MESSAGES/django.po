@@ -1965,3 +1965,294 @@ msgstr "DataGuida không yêu cầu địa chỉ email của bạn. Để đặt
 #: templates/core/terms.html
 msgid "Keep your recovery code safe: together with your username it can reset your password. DataGuida has no email to reach you, so without the code a forgotten password can only be reset by the administrator."
 msgstr "Hãy giữ mã khôi phục an toàn: cùng với tên đăng nhập, mã này có thể đặt lại mật khẩu của bạn. DataGuida không có email để liên hệ bạn, nên nếu không có mã, chỉ quản trị viên mới đặt lại được mật khẩu đã quên."
+
+#: templates/core/dashboard.html core/dashboard_queries.py core/views.py
+msgid "Data job market"
+msgstr "Thị trường việc làm ngành Data"
+
+msgid "Overview"
+msgstr "Tổng quan"
+
+msgid "Salary & skills"
+msgstr "Lương & kỹ năng"
+
+msgid "Filters"
+msgstr "Bộ lọc"
+
+msgid "Posted date"
+msgstr "Ngày đăng"
+
+msgid "All time"
+msgstr "Tất cả"
+
+msgid "Last 30 days"
+msgstr "30 ngày qua"
+
+msgid "Last 90 days"
+msgstr "90 ngày qua"
+
+msgid "Last 180 days"
+msgstr "180 ngày qua"
+
+msgid "From"
+msgstr "Từ"
+
+msgid "To"
+msgstr "Đến"
+
+msgid "Clear filters"
+msgstr "Xóa bộ lọc"
+
+msgid "The charts need JavaScript."
+msgstr "Cần bật JavaScript để xem biểu đồ."
+
+msgid "Jobs posted in {month}"
+msgstr "Tin đăng trong tháng {month}"
+
+msgid "Median minimum salary"
+msgstr "Lương tối thiểu (trung vị)"
+
+msgid "Median maximum salary"
+msgstr "Lương tối đa (trung vị)"
+
+msgid "Experience required"
+msgstr "Kinh nghiệm yêu cầu"
+
+msgid "Average, jobs of all months"
+msgstr "Trung bình, tính trên tin của mọi tháng"
+
+msgid "Jobs per month"
+msgstr "Số tin theo tháng"
+
+msgid "Jobs posted in the 6 months up to {month}, by job position"
+msgstr "Tin đăng trong 6 tháng tính đến tháng {month}, theo vị trí công việc"
+
+msgid "Share of the jobs posted in {month}"
+msgstr "Tỷ lệ trong số tin đăng tháng {month}"
+
+msgid "Work type"
+msgstr "Hình thức làm việc"
+
+msgid "Number of jobs posted in {month}"
+msgstr "Số tin đăng trong tháng {month}"
+
+msgid "City"
+msgstr "Thành phố"
+
+msgid "Number of jobs posted in {month}; a job can be in several cities"
+msgstr "Số tin đăng trong tháng {month}; một tin có thể thuộc nhiều thành phố"
+
+msgid "Education level"
+msgstr "Trình độ học vấn"
+
+msgid "Median salary"
+msgstr "Lương trung vị"
+
+msgid "VND/month"
+msgstr "VND/tháng"
+
+msgid "Jobs that show a salary"
+msgstr "Tin có công khai lương"
+
+msgid "Skills per job"
+msgstr "Số kỹ năng mỗi tin"
+
+msgid "Average"
+msgstr "Trung bình"
+
+msgid "Most wanted skill"
+msgstr "Kỹ năng được cần nhất"
+
+msgid "Salary per month"
+msgstr "Lương theo tháng đăng tin"
+
+msgid "Median salary in 6 months, by job position (million VND per month)"
+msgstr "Lương trung vị trong 6 tháng, theo vị trí công việc (triệu VND mỗi tháng)"
+
+msgid "Jobs by salary"
+msgstr "Số tin theo mức lương"
+
+msgid "Salary in VND per month"
+msgstr "Mức lương tính bằng VND mỗi tháng"
+
+msgid "Salary by industry"
+msgstr "Lương theo lĩnh vực"
+
+msgid "Median salary (million VND per month)"
+msgstr "Lương trung vị (triệu VND mỗi tháng)"
+
+msgid "Salary by seniority level"
+msgstr "Lương theo cấp bậc"
+
+msgid "The box holds the middle half of the jobs, the line in it is the median (million VND per month)"
+msgstr "Hộp chứa một nửa số tin ở giữa, vạch trong hộp là trung vị (triệu VND mỗi tháng)"
+
+msgid "Top 10 skills"
+msgstr "10 kỹ năng hàng đầu"
+
+msgid "Number of jobs that ask for the skill"
+msgstr "Số tin yêu cầu kỹ năng đó"
+
+msgid "Proficiency by skill group"
+msgstr "Mức thành thạo theo nhóm kỹ năng"
+
+msgid "How often each level is asked for, in percent"
+msgstr "Tỷ lệ mỗi mức được yêu cầu, tính theo phần trăm"
+
+msgid "Salaries are the middle of the range in each job, converted to VND per month. The charts by salary and by seniority level leave out amounts below 3 million or above 300 million."
+msgstr "Lương của mỗi tin là điểm giữa của khoảng lương, quy đổi về VND mỗi tháng. Biểu đồ theo mức lương và theo cấp bậc không tính các mức dưới 3 triệu hoặc trên 300 triệu."
+
+msgid "Month"
+msgstr "Tháng"
+
+msgid "Jobs"
+msgstr "Số tin"
+
+msgid "Share"
+msgstr "Tỷ lệ"
+
+msgid "Skill group"
+msgstr "Nhóm kỹ năng"
+
+msgid "Median"
+msgstr "Trung vị"
+
+msgid "Lower quarter"
+msgstr "Tứ phân vị dưới"
+
+msgid "Upper quarter"
+msgstr "Tứ phân vị trên"
+
+msgid "Lowest"
+msgstr "Thấp nhất"
+
+msgid "Highest"
+msgstr "Cao nhất"
+
+msgid "years"
+msgstr "năm"
+
+msgid "M"
+msgstr "triệu"
+
+msgid "vs {month}"
+msgstr "so với tháng {month}"
+
+msgid "vs the same days of {month}"
+msgstr "so với cùng số ngày của tháng {month}"
+
+msgid "of {total} jobs"
+msgstr "trên {total} tin"
+
+msgid "in {total} jobs"
+msgstr "trong {total} tin"
+
+msgid "Jobs posted in {month}, up to {day}"
+msgstr "Tin đăng trong tháng {month}, tính đến {day}"
+
+msgid "All jobs up to {day}"
+msgstr "Tất cả tin tính đến {day}"
+
+msgid "Jobs posted from {from} to {to}"
+msgstr "Tin đăng từ {from} đến {to}"
+
+msgid "Table"
+msgstr "Bảng"
+
+msgid "Chart"
+msgstr "Biểu đồ"
+
+msgid "No jobs match these filters."
+msgstr "Không có tin nào khớp với bộ lọc."
+
+msgid "The data could not be loaded. Please try again in a moment."
+msgstr "Không tải được dữ liệu. Bạn thử lại sau ít phút nhé."
+
+msgid "Job position"
+msgstr "Vị trí công việc"
+
+msgid "Basic"
+msgstr "Cơ bản"
+
+msgid "Intermediate"
+msgstr "Trung bình"
+
+msgid "Advanced"
+msgstr "Nâng cao"
+
+msgid "Expert"
+msgstr "Chuyên gia"
+
+msgid "Nice to have"
+msgstr "Ưu tiên có"
+
+msgid "Not mentioned"
+msgstr "Không nêu"
+
+msgid "Others"
+msgstr "Khác"
+
+msgid "Not required"
+msgstr "Không yêu cầu"
+
+msgid "High school"
+msgstr "THPT"
+
+msgid "Associate degree"
+msgstr "Cao đẳng"
+
+msgid "Bachelor's degree"
+msgstr "Đại học"
+
+msgid "Master's degree"
+msgstr "Thạc sĩ"
+
+msgid "Doctorate"
+msgstr "Tiến sĩ"
+
+msgid "IT & Telecom"
+msgstr "CNTT & Viễn thông"
+
+msgid "Finance & Banking"
+msgstr "Tài chính & Ngân hàng"
+
+msgid "Retail & Consumer"
+msgstr "Bán lẻ & Tiêu dùng"
+
+msgid "Healthcare"
+msgstr "Y tế"
+
+msgid "Manufacturing"
+msgstr "Sản xuất"
+
+msgid "Logistics"
+msgstr "Logistics"
+
+msgid "Education & Training"
+msgstr "Giáo dục & Đào tạo"
+
+msgid "Real Estate"
+msgstr "Bất động sản"
+
+msgid "Media & Marketing"
+msgstr "Truyền thông & Marketing"
+
+msgid "Business Services"
+msgstr "Dịch vụ doanh nghiệp"
+
+msgid "Energy & Utilities"
+msgstr "Năng lượng & Tiện ích"
+
+msgid "Hospitality & Travel"
+msgstr "Du lịch & Khách sạn"
+
+msgid "Uncategorized"
+msgstr "Chưa phân loại"
+
+msgid "Only jobs that show a salary"
+msgstr "Chỉ tính tin có công khai lương"
+
+#, python-format
+msgid "%(shown)s job"
+msgid_plural "%(shown)s jobs"
+msgstr[0] "%(shown)s tin"
