@@ -3,6 +3,7 @@ from django.urls import path
 from .views import (
     about,
     dashboard,
+    dashboard_data,
     exit_guest,
     forgot_password,
     guest_access,
@@ -48,6 +49,7 @@ urlpatterns = [
     path("guest/", guest_access, name="guest_access"),
     path("guest/exit/", exit_guest, name="exit_guest"),
     path("dashboard/", dashboard, name="dashboard"),
+    path("api/dashboard/", dashboard_data, name="dashboard_data"),
     path("stats/", site_stats, name="site_stats"),
     path("job-tracker/", job_tracker, name="job_tracker"),
     path("job-tracker/<str:job_id>/update/", update_job_tracker, name="update_job_tracker"),
