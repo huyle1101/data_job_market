@@ -1,0 +1,12 @@
+{% load i18n %}
+<section class="stats-panel dash-card{% if wide %} dash-card--wide{% endif %}" data-chart="{{ id }}">
+    <div class="dash-card-head">
+        <div>
+            <h2>{{ title }}</h2>
+            {% if "{month}" in note %}<p class="stats-panel-sub" data-note="{{ note }}">&nbsp;</p>{% else %}<p class="stats-panel-sub">{{ note }}</p>{% endif %}
+        </div>
+        {% if not list %}<button type="button" class="dash-toggle" aria-pressed="false">{% trans "Table" %}</button>{% endif %}
+    </div>
+    {% if not list %}<div class="dash-plot{% if height == 'tall' %} dash-plot--tall{% endif %}" role="img" aria-label="{{ title }}"></div>{% endif %}
+    <div class="dash-table"{% if not list %} hidden{% endif %}></div>
+</section>
