@@ -68,7 +68,7 @@
     const percent = value => value === null ? "–" : `${value.toLocaleString(locale)}%`;
     const fill = (template, values) => template.replace(/\{(\w+)\}/g, (_, key) => values[key]);
     const asDate = iso => new Date(`${iso}T00:00:00`);
-    const day = iso => asDate(iso).toLocaleDateString(locale, {day: "numeric", month: "numeric", year: "numeric"});
+    const day = iso => iso.slice(0, 10).split("-").reverse().join("/");  // dd/mm/yyyy in both languages
     const month = (iso, size = "short") => locale === "vi-VN"
         ? `${iso.slice(5, 7)}/${iso.slice(0, 4)}`
         : asDate(iso).toLocaleDateString(locale, {month: size, year: "numeric"});
