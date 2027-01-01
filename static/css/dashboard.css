@@ -117,21 +117,24 @@
     overflow-y: auto;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow-md);
+    border-radius: 14px;
+    box-shadow: var(--shadow-lg);
+    animation: dg-drop-in 0.22s var(--ease-out);
 }
 
+/* The menus look like the ones of the Find Jobs page (.custom-select-menu). */
 .dash-menu label,
 .dash-menu button {
+    position: relative;
     display: flex;
-    min-height: 36px;
-    padding: 6px 10px;
+    min-height: 38px;
+    padding: 8px 10px;
     gap: 10px;
     align-items: center;
     color: var(--text);
     background: none;
     border: 0;
-    border-radius: 8px;
+    border-radius: 7px;
     font: 400 13.5px var(--font-sans);
     text-align: left;
     cursor: pointer;
@@ -139,12 +142,31 @@
 
 .dash-menu label:hover,
 .dash-menu button:hover {
-    background: var(--primary-soft);
+    background: var(--background);
 }
 
+.dash-menu label:has(input:checked),
 .dash-menu button[aria-pressed="true"] {
     color: var(--primary);
-    font-weight: 600;
+    background: var(--primary-light);
+    font-weight: 500;
+}
+
+.dash-menu button[data-days]::after,
+[data-month] .dash-menu label::after {
+    width: 13px;
+    flex: none;
+    font-size: 13px;
+    content: "";
+}
+
+.dash-menu button[data-days]::after {
+    margin-left: auto;
+}
+
+.dash-menu button[data-days][aria-pressed="true"]::after,
+[data-month] .dash-menu label:has(input:checked)::after {
+    content: "✓";
 }
 
 .dash-menu input[type="checkbox"],
@@ -167,17 +189,139 @@
     font-variant-numeric: tabular-nums;
 }
 
-.dash-menu .dash-date {
-    justify-content: space-between;
+/* A month is one choice: the tick shows it, the radio button stays for the keyboard. */
+.dash-menu input[type="radio"] {
+    position: absolute;
+    opacity: 0;
 }
 
-.dash-date input {
-    padding: 5px 8px;
-    color: var(--text);
+.dash-menu label:has(input[type="radio"]:focus-visible) {
+    outline: 3px solid rgba(70, 136, 189, 0.35);
+    outline-offset: -3px;
+}
+
+.dash-menu-date {
+    width: 288px;
+    max-height: none;
+}
+
+.dash-dates {
+    display: grid;
+    margin-top: 6px;
+    padding: 10px 4px 4px;
+    gap: 8px;
+    grid-template-columns: 1fr 1fr;
+    border-top: 1px solid var(--border);
+}
+
+.dash-dates button {
+    min-height: 52px;
+    padding: 6px 12px;
+    gap: 1px;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
     background: var(--surface);
     border: 1px solid var(--border-strong);
-    border-radius: 8px;
-    font: 400 13px var(--font-sans);
+    border-radius: 12px;
+    font-variant-numeric: tabular-nums;
+}
+
+.dash-dates button small {
+    margin: 0;
+    font-size: 12px;
+}
+
+.dash-dates button.is-empty span {
+    color: var(--text-muted);
+}
+
+.dash-dates button[aria-expanded="true"] {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px var(--primary-light);
+}
+
+.dash-calendar {
+    padding: 8px 4px 4px;
+}
+
+.dash-calendar[hidden] {
+    display: none;
+}
+
+.dash-calendar-head {
+    display: flex;
+    margin-bottom: 4px;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 14px;
+}
+
+.dash-calendar-head strong {
+    font-weight: 600;
+}
+
+.dash-calendar-head button {
+    width: 36px;
+    min-height: 36px;
+    padding: 0;
+    justify-content: center;
+}
+
+.dash-calendar-head button::before {
+    width: 7px;
+    height: 7px;
+    border: solid var(--text-muted);
+    border-width: 0 0 2px 2px;
+    content: "";
+    transform: translateX(2px) rotate(45deg);
+}
+
+.dash-calendar-head button[data-step="1"]::before {
+    transform: translateX(-2px) rotate(225deg);
+}
+
+.dash-calendar-grid {
+    display: grid;
+    row-gap: 2px;
+    grid-template-columns: repeat(7, 1fr);
+}
+
+.dash-calendar-names span {
+    padding: 4px 0;
+    color: var(--text-muted);
+    font-size: 12px;
+    text-align: center;
+}
+
+.dash-calendar-grid button {
+    min-height: 36px;
+    padding: 0;
+    justify-content: center;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+
+.dash-calendar-grid button.is-today {
+    color: var(--primary);
+    font-weight: 700;
+}
+
+.dash-calendar-grid button.is-between {
+    background: var(--primary-light);
+    border-radius: 0;
+}
+
+.dash-calendar-grid button[aria-pressed="true"] {
+    color: #FFFFFF;
+    background: var(--primary);
+    font-weight: 600;
+}
+
+.dash-calendar button:disabled {
+    background: none;
+    opacity: 0.35;
+    cursor: default;
 }
 
 .dash-clear {
