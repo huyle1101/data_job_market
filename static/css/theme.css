@@ -267,14 +267,6 @@ textarea,
     width: min(1280px, calc(100% - 48px));
 }
 
-/* flex: none, or .app-main > main { flex: 1 } makes the height indefinite
-   and the iframe falls back to its default 150px. */
-.app-main > .dashboard-main {
-    flex: none;
-    height: calc(100vh - var(--header-height));
-    height: calc(100dvh - var(--header-height));
-}
-
 .jarvis-main {
     min-height: calc(100dvh - var(--header-height));
     background: var(--background);
@@ -392,11 +384,6 @@ textarea,
 
     .jobs-container {
         width: calc(100% - 32px);
-    }
-
-    .app-main > .dashboard-main {
-        height: calc(100vh - var(--header-height) - var(--tabbar-height) - env(safe-area-inset-bottom, 0px));
-        height: calc(100dvh - var(--header-height) - var(--tabbar-height) - env(safe-area-inset-bottom, 0px));
     }
 
     .jv-widget {
