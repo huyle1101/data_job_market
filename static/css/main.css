@@ -550,44 +550,6 @@ textarea {
     background: var(--primary);
 }
 
-/* Dashboard */
-.dashboard-page {
-    overflow: hidden;
-}
-
-.dashboard-main {
-    width: min(88vw, 1200px);
-    height: calc(100dvh - 70px);
-    margin: 0 auto;
-    background: var(--background);
-}
-
-@media (max-width: 1440px) {
-    .dashboard-main {
-        width: min(80vw, 950px);
-    }
-}
-
-@media (max-width: 1024px) {
-    .dashboard-main {
-        width: calc(100% - 24px);
-    }
-}
-
-@media (max-width: 768px) {
-    .dashboard-main {
-        width: 100%;
-        height: calc(100dvh - 64px);
-    }
-}
-
-.dashboard-frame {
-    display: block;
-    width: 100%;
-    height: 100%;
-    border: 0;
-}
-
 /* Job Tracker */
 .tracker-main {
     min-height: calc(100vh - 70px);
