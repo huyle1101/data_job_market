@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static i18n %}
 {% block title %}Dashboard | DataGuida{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=20270101">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=20270101c">{% endblock %}
 {% block content %}
     <main class="dash" id="dashboard" data-url="{% url 'dashboard_data' %}" data-lang="{{ LANGUAGE_CODE }}">
         <div class="jobs-container">
@@ -27,13 +27,26 @@
                 </details>
                 <details class="dash-filter" data-date hidden>
                     <summary><span>{% trans "Posted date" %}</span><b hidden></b></summary>
-                    <div class="dash-menu">
+                    <div class="dash-menu dash-menu-date">
                         <button type="button" data-days="">{% trans "All time" %}</button>
                         <button type="button" data-days="30">{% trans "Last 30 days" %}</button>
                         <button type="button" data-days="90">{% trans "Last 90 days" %}</button>
                         <button type="button" data-days="180">{% trans "Last 180 days" %}</button>
-                        <label class="dash-date">{% trans "From" %} <input type="date" name="from"></label>
-                        <label class="dash-date">{% trans "To" %} <input type="date" name="to"></label>
+                        <div class="dash-dates">
+                            <button type="button" data-field="from" aria-expanded="false" aria-controls="dashCalendar"><small>{% trans "From" %}</small><span></span></button>
+                            <button type="button" data-field="to" aria-expanded="false" aria-controls="dashCalendar"><small>{% trans "To" %}</small><span></span></button>
+                        </div>
+                        <input type="hidden" name="from">
+                        <input type="hidden" name="to">
+                        <div class="dash-calendar" id="dashCalendar" hidden>
+                            <div class="dash-calendar-head">
+                                <button type="button" data-step="-1" aria-label="{% trans 'Previous' %}"></button>
+                                <strong aria-live="polite"></strong>
+                                <button type="button" data-step="1" aria-label="{% trans 'Next' %}"></button>
+                            </div>
+                            <div class="dash-calendar-grid dash-calendar-names" aria-hidden="true"></div>
+                            <div class="dash-calendar-grid" data-days-grid></div>
+                        </div>
                     </div>
                 </details>
                 {% for filter in filters %}
@@ -130,5 +143,5 @@
         "error": "{% trans 'The data could not be loaded. Please try again in a moment.' as t %}{{ t|escapejs }}"
     }</script>
     <script src="{% static 'vendor/echarts-6.1.0.min.js' %}" defer></script>
-    <script src="{% static 'js/dashboard.js' %}?v=20270101b" defer></script>
+    <script src="{% static 'js/dashboard.js' %}?v=20270101c" defer></script>
 {% endblock %}
