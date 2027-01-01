@@ -74,6 +74,13 @@
         : asDate(iso).toLocaleDateString(locale, {month: size, year: "numeric"});
     const range = label => locale === "vi-VN" ? label.replace("M", " tr") : label;
 
+    const cell = (tag, content) => {
+        const element = document.createElement(tag);
+        if (content instanceof Node) element.append(content);
+        else element.textContent = content;
+        return element;
+    };
+
     /* ---------- Filters ---------- */
 
     const boxes = filter => [...form.querySelectorAll(`input[type=checkbox][name="${filter}"]`)];
@@ -114,6 +121,7 @@
             active = active || count > 0;
         });
         clearButton.hidden = !active;
+        showDates();
     }
 
     function chooseMonth(value) {
@@ -127,8 +135,10 @@
             box.checked = query.getAll(box.name).includes(box.value);
         });
         chooseMonth(query.get("month"));
-        form.elements.from.value = query.get("from") || "";
-        form.elements.to.value = query.get("to") || "";
+        ["from", "to"].forEach(side => {
+            const value = query.get(side) || "";
+            form.elements[side].value = isoDay(asDate(value)) === value ? value : "";
+        });
         showTab(query.get("tab") === "salary" ? "salary" : "overview");
     }
 
@@ -144,14 +154,101 @@
         monthFilter.hidden = tab !== "overview";
     }
 
-    /* ---------- Drawing ---------- */
+    /* ---------- Calendar of the posted date ---------- */
 
-    const cell = (tag, content) => {
-        const element = document.createElement(tag);
-        if (content instanceof Node) element.append(content);
-        else element.textContent = content;
-        return element;
+    const isoDay = date =>
+        `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    const daysAgo = days => {
+        const date = new Date();
+        date.setDate(date.getDate() - days);
+        return isoDay(date);
     };
+    const calendar = document.getElementById("dashCalendar");
+    const dayGrid = calendar.querySelector("[data-days-grid]");
+    const fields = [...dateFilter.querySelectorAll("[data-field]")];
+    const presets = [...dateFilter.querySelectorAll("[data-days]")];
+    const oldest = months.length ? months[months.length - 1].value : "";
+    const firstDay = oldest ? `${oldest}-01` : "";  // the first month that has jobs
+    let side = null;  // the end being chosen: "from", "to", or null when the calendar is closed
+    let page = "";  // the month on show, as its first day
+
+    /* Monday first; 4 January 2027 is a Monday. */
+    calendar.querySelector(".dash-calendar-names").append(...[4, 5, 6, 7, 8, 9, 10].map(date => {
+        const day = new Date(2027, 0, date);
+        return cell("span", locale === "vi-VN"
+            ? day.toLocaleDateString(locale, {weekday: "narrow"})
+            : day.toLocaleDateString(locale, {weekday: "short"}).slice(0, 2));
+    }));
+
+    function showDates() {
+        const from = form.elements.from.value;
+        const to = form.elements.to.value;
+        fields.forEach(button => {
+            const value = form.elements[button.dataset.field].value;
+            button.querySelector("span").textContent = value ? day(value) : "dd/mm/yyyy";
+            button.classList.toggle("is-empty", !value);
+            button.setAttribute("aria-expanded", button.dataset.field === side);
+        });
+        presets.forEach(button => button.setAttribute("aria-pressed",
+            !to && from === (button.dataset.days ? daysAgo(Number(button.dataset.days)) : "")));
+        calendar.hidden = !side;
+        if (!side) return;
+
+        const today = daysAgo(0);
+        const start = asDate(page);
+        calendar.querySelector("strong").textContent =
+            locale === "vi-VN" ? `${text.month} ${month(page)}` : month(page, "long");
+        calendar.querySelector("[data-step='-1']").disabled = Boolean(firstDay) && page <= firstDay;
+        calendar.querySelector("[data-step='1']").disabled = page.slice(0, 7) >= today.slice(0, 7);
+        const count = new Date(start.getFullYear(), start.getMonth() + 1, 0).getDate();
+        const days = Array.from({length: count}, (_, index) => {
+            const iso = `${page.slice(0, 8)}${String(index + 1).padStart(2, "0")}`;
+            const button = cell("button", index + 1);
+            button.type = "button";
+            button.dataset.day = iso;
+            button.disabled = iso > today;
+            button.setAttribute("aria-label", day(iso));
+            button.setAttribute("aria-pressed", iso === from || iso === to);
+            button.classList.toggle("is-between", Boolean(from && to) && iso > from && iso < to);
+            button.classList.toggle("is-today", iso === today);
+            button.tabIndex = -1;
+            return button;
+        });
+        days[0].style.gridColumnStart = (start.getDay() + 6) % 7 + 1;
+        (days.find(button => button.dataset.day === form.elements[side].value) || days[0]).tabIndex = 0;
+        dayGrid.replaceChildren(...days);
+    }
+
+    function openCalendar(next) {
+        side = next;
+        if (!side) { showDates(); return; }
+        const value = form.elements.from.value && form.elements.to.value
+            ? form.elements[side].value
+            : form.elements.from.value || form.elements.to.value;
+        page = `${(value || daysAgo(0)).slice(0, 7)}-01`;
+        showDates();
+    }
+
+    function focusDay(iso) {
+        if (iso > daysAgo(0) || (firstDay && iso < firstDay)) return;
+        page = `${iso.slice(0, 7)}-01`;
+        showDates();
+        dayGrid.querySelector(`[data-day="${iso}"]`).focus();
+    }
+
+    /* After "from" the calendar goes on to "to"; an end on the wrong side of the other one clears it. */
+    function chooseDay(iso) {
+        const chosen = side;
+        const other = chosen === "from" ? "to" : "from";
+        const end = form.elements[other];
+        if (end.value && (chosen === "from" ? iso > end.value : iso < end.value)) end.value = "";
+        form.elements[chosen].value = iso;
+        side = end.value ? null : other;
+        load();
+        fields.find(button => button.dataset.field === (side || chosen)).focus();
+    }
+
+    /* ---------- Drawing ---------- */
 
     function table(card, head, rows) {
         const element = document.createElement("table");
@@ -530,11 +627,28 @@
         form.elements.from.value = form.elements.to.value = "";
         load();
     });
-    dateFilter.querySelectorAll("[data-days]").forEach(button => button.addEventListener("click", () => {
-        const start = new Date();
-        start.setDate(start.getDate() - Number(button.dataset.days));
-        const iso = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, "0")}-${String(start.getDate()).padStart(2, "0")}`;
-        form.elements.from.value = button.dataset.days ? iso : "";
+    fields.forEach(button => button.addEventListener("click", () => openCalendar(button.dataset.field)));
+    calendar.querySelectorAll("[data-step]").forEach(button => button.addEventListener("click", () => {
+        const start = asDate(page);
+        page = isoDay(new Date(start.getFullYear(), start.getMonth() + Number(button.dataset.step), 1));
+        showDates();
+    }));
+    dayGrid.addEventListener("click", event => {
+        if (event.target.dataset.day) chooseDay(event.target.dataset.day);
+    });
+    dayGrid.addEventListener("keydown", event => {
+        const step = {ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7}[event.key];
+        if (!step || !event.target.dataset.day) return;
+        event.preventDefault();
+        const next = asDate(event.target.dataset.day);
+        next.setDate(next.getDate() + step);
+        focusDay(isoDay(next));
+    });
+    dateFilter.addEventListener("toggle", () => {
+        if (!dateFilter.open && side) openCalendar(null);
+    });
+    presets.forEach(button => button.addEventListener("click", () => {
+        form.elements.from.value = button.dataset.days ? daysAgo(Number(button.dataset.days)) : "";
         form.elements.to.value = "";
         dateFilter.open = false;
         load();
@@ -553,7 +667,8 @@
     const closeMenus = except => form.querySelectorAll("details[open]").forEach(menu => {
         if (menu !== except) menu.open = false;
     });
-    document.addEventListener("click", event => closeMenus(event.target.closest(".dash-filter")));
+    document.addEventListener("click", event => closeMenus(  // the path still holds a day that was redrawn
+        event.composedPath().find(item => item instanceof Element && item.matches(".dash-filter"))));
     document.addEventListener("keydown", event => {
         if (event.key !== "Escape") return;
         const open = form.querySelector("details[open]");
