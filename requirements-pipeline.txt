@@ -1,0 +1,37 @@
+# Everything the pipeline needs. The website's packages are in requirements.txt, which
+# its Docker image installs. That file is not included here: google-generativeai needs
+# protobuf below 6, and dbt-core needs 6 or newer.
+
+# Shared with the website
+psycopg2-binary==2.9.12
+python-dotenv==1.2.2
+google-genai==2.5.0
+
+# Orchestration
+prefect==3.7.6
+
+# Scraping
+nodriver==0.50.3
+beautifulsoup4==4.14.3
+requests==2.34.2
+httpx==0.28.1
+
+# Processing and extraction
+numpy==2.3.5
+pandas==2.3.3
+pyarrow==24.0.0
+pandera==0.32.1
+rapidfuzz==3.14.5
+json_repair==0.64.10
+python-dateutil==2.9.0.post0
+tiktoken==0.14.0
+
+# Warehouse
+SQLAlchemy==2.0.51
+dbt-core==1.12.0
+dbt-postgres==1.10.2
+
+# Storage and reports
+minio==7.2.20
+google-auth==2.53.0
+certifi==2026.5.20
