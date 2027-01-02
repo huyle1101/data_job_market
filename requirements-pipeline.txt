@@ -1,6 +1,5 @@
-# Everything the pipeline needs. The website's packages are in requirements.txt, which
-# its Docker image installs. That file is not included here: google-generativeai needs
-# protobuf below 6, and dbt-core needs 6 or newer.
+# Everything the pipeline needs. Kept apart from requirements.txt, which the website's
+# Docker image installs, so that the server does not get packages it never uses.
 
 # Shared with the website
 psycopg2-binary==2.9.12
