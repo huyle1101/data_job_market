@@ -788,14 +788,6 @@ msgstr ""
 " dụng khác nhau giữa dịch vụ Gemini trả phí và miễn phí, vì vậy người dùng không nên đưa vào "
 "thông tin nhạy cảm, bí mật hoặc không cần thiết."
 
-#: .\templates\core\privacy.html:100
-msgid ""
-"DataGuida uses Metabase to display job market dashboards. Loading a dashboard may generate "
-"technical requests and logs needed to deliver the visualization."
-msgstr ""
-"DataGuida sử dụng Metabase để hiển thị dashboard thị trường việc làm. Việc tải dashboard có thể "
-"tạo ra các yêu cầu kỹ thuật và log cần thiết để cung cấp phần trực quan hóa."
-
 #: .\templates\core\privacy.html:105
 msgid "Recruitment platforms and external links"
 msgstr "Nền tảng tuyển dụng và liên kết bên ngoài"
