@@ -2,7 +2,7 @@
 # - Tên project mới (`dataguida`), container và volume mới: KHÔNG đụng tới container/volume cũ
 #   của project `data_job_market` (giữ làm bằng chứng). Không khai báo volume cũ ở đây để
 #   `docker compose down -v` không thể xoá nhầm chúng.
-# - Bí mật DB/Metabase nằm NGOÀI thư mục repo (../dataguida-secrets/, quyền 700/600), vì
+# - Bí mật DB/MinIO nằm NGOÀI thư mục repo (../dataguida-secrets/, quyền 700/600), vì
 #   container Django mount cả thư mục repo vào /app.
 name: dataguida
 
@@ -85,50 +85,6 @@ services:
       - web   # Django cần ra internet (Gemini API)
     restart: unless-stopped
 
-  metabase:
-    image: metabase/metabase:v0.65.8
-    container_name: dg_metabase
-    ports:
-      - "127.0.0.1:3000:3000"
-    env_file:
-      - ../dataguida-secrets/metabase.env   # MB_DB_PASS, MB_ENCRYPTION_SECRET_KEY
-    environment:
-      MB_DB_TYPE: postgres
-      MB_DB_HOST: db
-      MB_DB_PORT: "5432"
-      MB_DB_DBNAME: metabase_db
-      MB_DB_USER: metabase_app          # chủ sở hữu metabase_db, KHÔNG phải superuser
-      JAVA_OPTS: "-Xmx768m -XX:-UseBASE64Intrinsics"   # giảm thiểu Java4Shell, giữ cả khi JRE đã vá
-      MB_SITE_URL: https://dashboard.dataguida.vn
-      MB_PASSWORD_COMPLEXITY: strong
-      MAX_SESSION_AGE: "720"            # phút; biến này không có tiền tố MB_
-      MB_SESSION_TIMEOUT: '{"amount":2,"unit":"hours"}'
-      MB_ENABLE_PUBLIC_SHARING: "true"  # cần cho dashboard nhúng trên website
-      MB_ENABLE_EMBEDDING_MODULAR: "false"
-      MB_ENABLE_EMBEDDING_SDK: "false"
-      MB_ENABLE_EMBEDDING_INTERACTIVE: "false"
-      MB_ENABLE_XRAYS: "false"
-      MB_CHECK_FOR_UPDATES: "false"
-      MB_ANON_TRACKING_ENABLED: "false"
-      TZ: Asia/Ho_Chi_Minh
-    depends_on:
-      db:
-        condition: service_healthy
-    mem_limit: 1536m   # 1280m chạm trần liên tục với Metabase 0.65 (Xmx768m + metaspace/code cache)
-    security_opt:
-      - no-new-privileges:true
-    healthcheck:
-      test: ["CMD-SHELL", "curl --fail -sI http://localhost:3000/api/health || exit 1"]
-      interval: 15s
-      timeout: 5s
-      retries: 5
-      start_period: 180s
-    logging: *default-logging
-    networks:
-      - db
-      - mb_front
-    restart: unless-stopped
-
   # Kho lưu data/ và logs/ của pipeline. Không publish cổng.
   minio:
     image: pgsty/silo:RELEASE.2026-12-07T07-00-00Z   # bản fork còn được vá lỗi của MinIO (bản gốc đã ngừng bảo trì)
@@ -163,12 +119,8 @@ networks:
       config:
         - subnet: 172.30.0.0/24
   web: {}
-  mb_front:
-    # Chỉ để publish 127.0.0.1:3000; tắt NAT nên Metabase không ra được internet.
-    driver_opts:
-      com.docker.network.bridge.enable_ip_masquerade: "false"
   storage:
-    internal: true          # mạng riêng của MinIO: không ra internet, không thấy DB/Django/Metabase
+    internal: true          # mạng riêng của MinIO: không ra internet, không thấy DB/Django
     ipam:
       config:
         - subnet: 172.30.1.0/24
